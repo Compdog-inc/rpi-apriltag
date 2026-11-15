@@ -1,0 +1,93 @@
+#pragma once
+
+#include <string>
+#include <opencv2/opencv.hpp>
+
+enum class CameraFormat : uint8_t
+{
+    MJPEG,
+    YUYV,
+    GRAY8
+};
+
+enum class CameraEncoding : uint8_t
+{
+    GRAY,
+    BGR
+};
+
+enum class BacklightCompensation : uint8_t
+{
+    OFF = 0,
+    LOW = 1,
+    HIGH = 2
+};
+
+struct CameraMode
+{
+    CameraFormat format;
+    CameraEncoding encoding;
+    uint16_t width;
+    uint16_t height;
+    uint16_t framerate;
+};
+
+struct CameraDevice
+{
+    std::string name;
+    std::string path;
+
+    std::vector<CameraMode> supportedModes;
+
+    std::string autoExposureControl;
+    std::string exposureControl;
+    std::string backlightCompensationControl;
+    std::string brightnessControl;
+    std::string gainControl;
+};
+
+struct CameraSettings
+{
+    CameraDevice device;
+
+    uint8_t modeIndex;
+    bool autoExposure;
+    int16_t exposure;
+    BacklightCompensation backlightCompensation;
+    int16_t brightness;
+    int16_t gain;
+
+    const CameraMode &getMode() const
+    {
+        if (modeIndex >= device.supportedModes.size())
+            throw std::runtime_error("Invalid camera mode index");
+
+        return device.supportedModes[modeIndex];
+    }
+};
+
+class Camera
+{
+public:
+    Camera(const CameraSettings &settings);
+    ~Camera() = default;
+
+    bool isOpened() const;
+
+    bool grabFrame();
+
+    cv::Mat &getGrayFrame();
+    cv::Mat &getBgrFrame();
+
+    CameraSettings &getSettings();
+
+private:
+    CameraSettings settings;
+    cv::VideoCapture cap;
+
+    cv::Mat grayFrame;
+    cv::Mat bgrFrame;
+
+    bool grabbed = false;
+    bool retrieved = false;
+};

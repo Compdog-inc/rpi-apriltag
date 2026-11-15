@@ -1,6 +1,13 @@
 cmake_minimum_required(VERSION 3.16)
 project(rpiapriltag LANGUAGES ASM C CXX)
 
+set(PLATFORM "" CACHE STRING "Platform implementation to compile")
+
+set_property(CACHE PLATFORM PROPERTY STRINGS
+    orangepi_zero_2w
+    windows
+)
+
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 set(CMAKE_SKIP_INSTALL_RULES ON)
 
@@ -27,6 +34,32 @@ file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/src/**/*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp"
 )
+
+# Exclude platform implementations from the default sources
+list(FILTER SOURCES EXCLUDE REGEX
+    "/src/platform/"
+)
+
+# Include exactly one platform implementation when selected
+if(PLATFORM)
+    message(STATUS "Building for platform: ${PLATFORM}")
+
+    set(PLATFORM_SOURCE
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/platform/platform_${PLATFORM}.cpp"
+    )
+
+    if(NOT EXISTS "${PLATFORM_SOURCE}")
+        message(FATAL_ERROR
+            "Platform '${PLATFORM}' does not exist: ${PLATFORM_SOURCE}"
+        )
+    endif()
+
+    list(APPEND SOURCES "${PLATFORM_SOURCE}")
+else()
+    message(FATAL_ERROR
+        "No platform implementation selected. Please set the 'PLATFORM' CMake variable."
+    )
+endif()
 
 include(cmake/fetch_external_dependencies.cmake)
 

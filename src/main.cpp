@@ -5,9 +5,12 @@
 
 extern "C"
 {
-#include "apriltag.h"
-#include "tagCircle21h7.h"
+#include <apriltag.h>
+#include <tagCircle21h7.h>
 }
+
+#include "platform.h"
+#include "camera.h"
 
 using namespace std;
 using namespace cv;
@@ -20,18 +23,17 @@ int main(int argc, char *argv[])
     meter.start();
 
     // Initialize camera
+    Camera camera({
+        .device = platform::getAvailableCameras()[0],
+        .modeIndex = 0,
+        .autoExposure = false,
+        .exposure = -9,
+        .backlightCompensation = BacklightCompensation::HIGH,
+        .brightness = 0,
+        .gain = 30,
+    });
 
-    std::string pipeline =
-        "v4l2src device=/dev/video0 "
-        "extra-controls=s,auto_exposure=1,exposure_time_absolute=10,backlight_compensation=2,brightness=0,gain=30 ! "
-        "image/jpeg,width=640,height=480,framerate=120/1 ! "
-        "jpegdec ! "
-        "videoconvert ! "
-        "video/x-raw,format=GRAY8 ! "
-        "appsink max-buffers=1 drop=true sync=false";
-
-    VideoCapture cap(pipeline, cv::CAP_GSTREAMER);
-    if (!cap.isOpened())
+    if (!camera.isOpened())
     {
         cerr << "Couldn't open video capture device" << endl;
         return -1;
@@ -57,18 +59,18 @@ int main(int argc, char *argv[])
     meter.stop();
     cout << "Detector initialized in "
          << std::fixed << std::setprecision(3) << meter.getTimeSec() << " seconds" << endl;
-#if CV_MAJOR_VERSION > 3
-    cout << "  " << cap.get(CAP_PROP_FRAME_WIDTH) << "x" << cap.get(CAP_PROP_FRAME_HEIGHT) << " @" << cap.get(CAP_PROP_FPS) << "FPS" << endl;
-#else
-    cout << "  " << cap.get(CV_CAP_PROP_FRAME_WIDTH) << "x" << cap.get(CV_CAP_PROP_FRAME_HEIGHT) << " @" << cap.get(CV_CAP_PROP_FPS) << "FPS" << endl;
-#endif
     meter.reset();
 
-    Mat gray;
     while (true)
     {
         errno = 0;
-        cap >> gray;
+        if (!camera.grabFrame())
+        {
+            cerr << "Failed to grab frame" << endl;
+            break;
+        }
+
+        cv::Mat &gray = camera.getGrayFrame();
 
         // Make an image_u8_t header for the Mat data
         image_u8_t im = {gray.cols, gray.rows, gray.cols, gray.data};
@@ -81,6 +83,8 @@ int main(int argc, char *argv[])
             exit(-1);
         }
 
+        cv::Mat &bgr = camera.getBgrFrame();
+
         // Draw detection outlines
         for (int i = 0; i < zarray_size(detections); i++)
         {
@@ -90,16 +94,16 @@ int main(int argc, char *argv[])
             if (det->decision_margin < 30)
                 continue;
 
-            line(gray, Point(det->p[0][0], det->p[0][1]),
+            line(bgr, Point(det->p[0][0], det->p[0][1]),
                  Point(det->p[1][0], det->p[1][1]),
                  Scalar(0, 0xff, 0), 2);
-            line(gray, Point(det->p[0][0], det->p[0][1]),
+            line(bgr, Point(det->p[0][0], det->p[0][1]),
                  Point(det->p[3][0], det->p[3][1]),
                  Scalar(0, 0, 0xff), 2);
-            line(gray, Point(det->p[1][0], det->p[1][1]),
+            line(bgr, Point(det->p[1][0], det->p[1][1]),
                  Point(det->p[2][0], det->p[2][1]),
                  Scalar(0xff, 0, 0), 2);
-            line(gray, Point(det->p[2][0], det->p[2][1]),
+            line(bgr, Point(det->p[2][0], det->p[2][1]),
                  Point(det->p[3][0], det->p[3][1]),
                  Scalar(0xff, 0, 0), 2);
 
@@ -111,12 +115,12 @@ int main(int argc, char *argv[])
             int baseline;
             Size textsize = getTextSize(text, fontface, fontscale, 2,
                                         &baseline);
-            putText(gray, text, Point(det->c[0] - textsize.width / 2, det->c[1] + textsize.height / 2),
+            putText(bgr, text, Point(det->c[0] - textsize.width / 2, det->c[1] + textsize.height / 2),
                     fontface, fontscale, Scalar(0xff, 0x99, 0), 2);
         }
         apriltag_detections_destroy(detections);
 
-        imshow("Tag Detections", gray);
+        imshow("Tag Detections", bgr);
         if (waitKey(1) >= 0)
             break;
     }
