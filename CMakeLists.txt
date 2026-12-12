@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.20)
 project(rpiapriltag LANGUAGES ASM C CXX)
 
 set(PLATFORM "" CACHE STRING "Platform implementation to compile")
@@ -67,8 +67,13 @@ add_executable(rpiapriltag ${SOURCES})
 
 target_link_libraries(rpiapriltag PRIVATE
     apriltag
+    uWebSockets
     ${OPENCV_MODULES_BUILD}
 )
+
+if(WIN32)
+    target_link_libraries(rpiapriltag PRIVATE ws2_32)
+endif()
 
 target_include_directories(rpiapriltag PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 

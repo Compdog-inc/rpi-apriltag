@@ -12,12 +12,49 @@ extern "C"
 #include "platform.h"
 #include "camera.h"
 
+#include "mjpeg/MJPEGWriter.h"
+
+#include <App.h>
+#include "aio/AsyncFileStreamer.h"
+
+#include <string>
+
+using namespace std::string_literals;
+
 using namespace std;
 using namespace cv;
 
+constexpr int STREAM_WIDTH = 640;
+constexpr int STREAM_HEIGHT = 480;
+constexpr int STREAM_FRAMERATE = 30;
+
 int main(int argc, char *argv[])
 {
-    cout << "Enabling video capture" << endl;
+    cv::Mat noCameraFrame = cv::Mat(STREAM_HEIGHT, STREAM_WIDTH, CV_8UC3, cv::Scalar(0, 0, 0));
+    cv::putText(noCameraFrame, "No camera detected", cv::Point(50, STREAM_HEIGHT / 2), cv::FONT_HERSHEY_SIMPLEX, 1.0, cv::Scalar(0, 0, 255), 2);
+
+    std::thread webServerThread([]()
+                                { 
+            constexpr int port = 5800;
+            std::string root = "E:/GitHub/rpi-apriltag/web";
+
+            AsyncFileStreamer asyncFileStreamer(root);
+
+            uWS::App().get("/*", [&asyncFileStreamer](auto *res, auto *req)
+                                                 {
+                asyncFileStreamer.streamFile(res, req); })
+                                        .listen(port, [port, root](auto *token)
+                                                {
+                if (token) {
+                    std::cout << "Serving " << root << " over HTTP a " << port << std::endl;
+                } }).run(); });
+
+    MJPEGWriter stream(5801);
+    stream.write(noCameraFrame);
+    stream.start();
+    std::cout << "MJPEG server started on port 5801" << std::endl;
+
+    std::cout << "Enabling video capture" << std::endl;
 
     TickMeter meter;
     meter.start();
@@ -57,17 +94,20 @@ int main(int argc, char *argv[])
     td->refine_edges = true;
 
     meter.stop();
-    cout << "Detector initialized in "
-         << std::fixed << std::setprecision(3) << meter.getTimeSec() << " seconds" << endl;
+    std::cout << "Detector initialized in "
+              << std::fixed << std::setprecision(3) << meter.getTimeSec() << " seconds" << std::endl;
     meter.reset();
 
+    auto startTime = std::chrono::high_resolution_clock::now();
     while (true)
     {
         errno = 0;
         if (!camera.grabFrame())
         {
-            cerr << "Failed to grab frame" << endl;
-            break;
+            std::cerr << "Failed to grab frame" << std::endl;
+            stream.write(noCameraFrame);
+            Sleep(1000 / STREAM_FRAMERATE);
+            continue;
         }
 
         cv::Mat &gray = camera.getGrayFrame();
@@ -111,22 +151,30 @@ int main(int argc, char *argv[])
             ss << det->id;
             String text = ss.str();
             int fontface = FONT_HERSHEY_SCRIPT_SIMPLEX;
-            double fontscale = 1.0;
+            double fontscale = 1.2;
             int baseline;
             Size textsize = getTextSize(text, fontface, fontscale, 2,
                                         &baseline);
-            putText(bgr, text, Point(det->c[0] - textsize.width / 2, det->c[1] + textsize.height / 2),
-                    fontface, fontscale, Scalar(0xff, 0x99, 0), 2);
+            cv::putText(bgr, text, Point(det->c[0] - textsize.width / 2, det->c[1] + textsize.height / 2),
+                        fontface, fontscale, Scalar(0xff, 0x99, 0), 2);
         }
         apriltag_detections_destroy(detections);
 
-        imshow("Tag Detections", bgr);
-        if (waitKey(1) >= 0)
-            break;
+        auto currentTime = std::chrono::high_resolution_clock::now();
+        std::chrono::duration<double> elapsed = currentTime - startTime;
+        if (elapsed > std::chrono::duration<double>(1.0 / STREAM_FRAMERATE))
+        {
+            startTime = currentTime;
+            stream.write(bgr);
+        }
     }
+
+    stream.stop();
 
     apriltag_detector_destroy(td);
     tagCircle21h7_destroy(tf);
+
+    webServerThread.join();
 
     return 0;
 }

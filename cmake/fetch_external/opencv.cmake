@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.20)
 
 include(FetchContent)
 
@@ -23,7 +23,9 @@ set(WITH_LAPACK OFF CACHE BOOL "" FORCE)
 set(WITH_PROTOBUF OFF CACHE BOOL "" FORCE)
 set(WITH_FLATBUFFERS OFF CACHE BOOL "" FORCE)
 
-set(WITH_PTHREADS_PF OFF CACHE BOOL "" FORCE)
+set(WITH_EIGEN ON CACHE BOOL "" FORCE)
+
+set(WITH_PTHREADS_PF ON CACHE BOOL "" FORCE)
 
 set(BUILD_LIST "core,imgproc,videoio,highgui,geometry" CACHE STRING "OpenCV modules to build" FORCE)
 set(OPENCV_FORCE_3RDPARTY_BUILD ON CACHE BOOL "Force build of 3rd party libraries" FORCE)
