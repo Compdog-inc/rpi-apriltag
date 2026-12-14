@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.20)
+cmake_minimum_required(VERSION 3.28)
 project(rpiapriltag LANGUAGES ASM C CXX)
 
 set(PLATFORM "" CACHE STRING "Platform implementation to compile")
@@ -68,6 +68,7 @@ add_executable(rpiapriltag ${SOURCES})
 target_link_libraries(rpiapriltag PRIVATE
     apriltag
     uWebSockets
+    Eigen3::Eigen
     ${OPENCV_MODULES_BUILD}
 )
 
