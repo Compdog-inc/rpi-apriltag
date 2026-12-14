@@ -81,12 +81,18 @@ public:
 
     CameraSettings &getSettings();
 
+    uint16_t getWidth() const { return width; }
+    uint16_t getHeight() const { return height; }
+
 private:
     CameraSettings settings;
     cv::VideoCapture cap;
 
     cv::Mat grayFrame;
     cv::Mat bgrFrame;
+
+    uint16_t width;
+    uint16_t height;
 
     bool grabbed = false;
     bool retrieved = false;

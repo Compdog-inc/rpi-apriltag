@@ -37,7 +37,7 @@ file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS
 
 # Exclude platform implementations from the default sources
 list(FILTER SOURCES EXCLUDE REGEX
-    "/src/platform/"
+    "/src/device/platform/"
 )
 
 # Include exactly one platform implementation when selected
@@ -45,7 +45,7 @@ if(PLATFORM)
     message(STATUS "Building for platform: ${PLATFORM}")
 
     set(PLATFORM_SOURCE
-        "${CMAKE_CURRENT_SOURCE_DIR}/src/platform/platform_${PLATFORM}.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/device/platform/platform_${PLATFORM}.cpp"
     )
 
     if(NOT EXISTS "${PLATFORM_SOURCE}")

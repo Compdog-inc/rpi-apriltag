@@ -3,14 +3,8 @@
 
 #include <opencv2/opencv.hpp>
 
-extern "C"
-{
-#include <apriltag.h>
-#include <tagCircle21h7.h>
-}
-
-#include "platform.h"
-#include "camera.h"
+#include "device/platform.h"
+#include "device/camera.h"
 
 #include "mjpeg/MJPEGWriter.h"
 
@@ -19,7 +13,13 @@ extern "C"
 
 #include <string>
 
+#include "vision/CalibratedCamera.h"
+#include "apriltag/ApriltagPoseEstimator.h"
+
+#include "math/util/MathUtils.h"
+
 using namespace std::string_literals;
+using namespace units::time;
 
 using namespace std;
 using namespace cv;
@@ -27,6 +27,113 @@ using namespace cv;
 constexpr int STREAM_WIDTH = 640;
 constexpr int STREAM_HEIGHT = 480;
 constexpr int STREAM_FRAMERATE = 30;
+
+static void draw2DTagOutlines(CameraDetectionUpdate &update)
+{
+    // Draw detection outlines
+    for (auto &obj : update.objects)
+    {
+        if (obj.type != CameraDetectionType::Apriltag)
+            continue;
+
+        cv::line(update.bgrFrame, cv::Point(obj.corners[3].first, obj.corners[3].second),
+                 cv::Point(obj.corners[2].first, obj.corners[2].second),
+                 cv::Scalar(0, 0xff, 0), 2);
+        cv::line(update.bgrFrame, cv::Point(obj.corners[3].first, obj.corners[3].second),
+                 cv::Point(obj.corners[0].first, obj.corners[0].second),
+                 cv::Scalar(0, 0, 0xff), 2);
+        cv::line(update.bgrFrame, cv::Point(obj.corners[2].first, obj.corners[2].second),
+                 cv::Point(obj.corners[1].first, obj.corners[1].second),
+                 cv::Scalar(0xff, 0, 0), 2);
+        cv::line(update.bgrFrame, cv::Point(obj.corners[1].first, obj.corners[1].second),
+                 cv::Point(obj.corners[0].first, obj.corners[0].second),
+                 cv::Scalar(0xff, 0, 0), 2);
+
+        std::stringstream ss;
+        ss << (int)obj.id;
+        std::string text = ss.str();
+        auto fontface = cv::FONT_HERSHEY_SCRIPT_SIMPLEX;
+        double fontscale = 1.2;
+        int baseline;
+        cv::Size textsize = cv::getTextSize(text, fontface, fontscale, 2,
+                                            &baseline);
+        cv::putText(update.bgrFrame, text, cv::Point(obj.corners[0].first - textsize.width / 2, obj.corners[0].second + textsize.height / 2),
+                    fontface, fontscale, cv::Scalar(0xff, 0x99, 0), 2);
+    }
+}
+
+static void draw3DTagOutlines(const CalibratedCamera &camera, CameraDetectionUpdate &update, const std::vector<ApriltagPoseEstimate> &tags, std::array<cv::Point3f, 4> tagCorners)
+{
+    constexpr double tagDepth = 0.018; // 18 mm
+    constexpr double tagAxisLength = tagDepth;
+
+    std::vector<cv::Point3f>
+        tagCorners3D = {
+            tagCorners[0],
+            tagCorners[1],
+            tagCorners[2],
+            tagCorners[3],
+            cv::Point3f(tagCorners[0].x, tagCorners[0].y, tagDepth),
+            cv::Point3f(tagCorners[1].x, tagCorners[1].y, tagDepth),
+            cv::Point3f(tagCorners[2].x, tagCorners[2].y, tagDepth),
+            cv::Point3f(tagCorners[3].x, tagCorners[3].y, tagDepth),
+    };
+
+    std::vector<cv::Point3f> tagAxis3D = {
+        cv::Point3f(0, 0, 0),
+        cv::Point3f(-tagAxisLength, 0, 0),
+        cv::Point3f(0, -tagAxisLength, 0),
+        cv::Point3f(0, 0, tagAxisLength),
+    };
+
+    for (const auto &tag : tags)
+    {
+        std::vector<cv::Point2f> projectedCorners;
+
+        Transform3d tagPose = convertNWUToEDN(tag.poseBest);
+
+        Eigen::Vector3d rvec = tagPose.getRotation().toVector();
+        Eigen::Vector3d tvec = Eigen::Vector3d(tagPose.getTranslation().getX().to<double>(), tagPose.getTranslation().getY().to<double>(), tagPose.getTranslation().getZ().to<double>());
+
+        cv::Mat rvecMat(3, 1, CV_64F, rvec.data());
+        cv::Mat tvecMat(3, 1, CV_64F, tvec.data());
+
+        cv::projectPoints(tagCorners3D, rvecMat, tvecMat, camera.getCameraMatrix(), camera.getDistortionCoeffs(), projectedCorners);
+
+        // Draw axis
+        std::vector<cv::Point2f> projectedAxis;
+        cv::projectPoints(tagAxis3D, rvecMat, tvecMat, camera.getCameraMatrix(), camera.getDistortionCoeffs(), projectedAxis);
+        cv::line(update.bgrFrame, projectedAxis[0], projectedAxis[1], cv::Scalar(0, 255, 0), 2); // X-axis in green (actually y)
+        cv::line(update.bgrFrame, projectedAxis[0], projectedAxis[2], cv::Scalar(255, 0, 0), 2); // Y-axis in blue (actually z)
+        cv::line(update.bgrFrame, projectedAxis[0], projectedAxis[3], cv::Scalar(0, 0, 255), 2); // Z-axis in red (actually x)
+
+        // Draw the projected cube edges
+
+        // Green bottom square
+        for (int i = 0; i < 4; i++)
+        {
+            cv::line(update.bgrFrame, projectedCorners[i], projectedCorners[(i + 1) % 4], cv::Scalar(0, 255, 0), 2);
+        }
+
+        // Blue vertical edges
+        for (int i = 0; i < 4; i++)
+        {
+            cv::line(update.bgrFrame, projectedCorners[i], projectedCorners[i + 4], cv::Scalar(255, 0, 0), 2);
+        }
+
+        // Draw 2D corner circles
+        for (const auto &corner : update.objects[tag.cameraObjectIndex].corners)
+        {
+            cv::circle(update.bgrFrame, cv::Point(corner.first, corner.second), 2, cv::Scalar(0, 0, 255), -1);
+        }
+
+        // Yellow top square
+        for (int i = 4; i < 8; i++)
+        {
+            cv::line(update.bgrFrame, projectedCorners[i], projectedCorners[(i + 1) % 4 + 4], cv::Scalar(0, 255, 255), 2);
+        }
+    }
+}
 
 int main(int argc, char *argv[])
 {
@@ -56,10 +163,9 @@ int main(int argc, char *argv[])
 
     std::cout << "Enabling video capture" << std::endl;
 
-    TickMeter meter;
-    meter.start();
-
     // Initialize camera
+    cv::TickMeter cameraInitTimer;
+    cameraInitTimer.start();
     Camera camera({
         .device = platform::getAvailableCameras()[0],
         .modeIndex = 0,
@@ -76,103 +182,70 @@ int main(int argc, char *argv[])
         return -1;
     }
 
-    // Initialize tag detector
-    apriltag_family_t *tf = tagCircle21h7_create();
-    apriltag_detector_t *td = apriltag_detector_create();
-    apriltag_detector_add_family_bits(td, tf, 0);
+    cameraInitTimer.stop();
+    std::cout << "Camera initialized in "
+              << std::fixed << std::setprecision(3) << cameraInitTimer.getTimeSec() << " seconds" << std::endl;
 
-    if (errno == ENOMEM)
-    {
-        printf("Unable to add family to detector due to insufficient memory to allocate the tag-family decoder with a maximum hamming value of 0.\n");
-        exit(-1);
-    }
+    CalibratedCamera calibratedCamera(std::move(camera), Transform3d(), CalibratedCamera::createCameraMatrix(561.4052054242001, 548.4542019098574, 323.7463087237387, 238.28719811647105), {
+                                                                                                                                                                                               0.03691846735427928,
+                                                                                                                                                                                               -0.006713373793684708,
+                                                                                                                                                                                               0.0009452231539555336,
+                                                                                                                                                                                               -0.000627457819897576,
+                                                                                                                                                                                               -0.08803908015534953,
+                                                                                                                                                                                               -0.0014740327072223832,
+                                                                                                                                                                                               0.0005261688465554348,
+                                                                                                                                                                                               0.003619643592488205,
+                                                                                                                                                                                           });
+    calibratedCamera.setTagIdFilter({0, 1, 2, 3, 4});
 
-    td->quad_decimate = 1.0;
-    td->quad_sigma = 0.0;
-    td->nthreads = 4;
-    td->debug = false;
-    td->refine_edges = true;
-
-    meter.stop();
-    std::cout << "Detector initialized in "
-              << std::fixed << std::setprecision(3) << meter.getTimeSec() << " seconds" << std::endl;
-    meter.reset();
+    ApriltagPoseEstimator apriltagPoseEstimator =
+        ApriltagPoseEstimator(ApriltagFieldLayout::create2027OverrideFieldLayout());
 
     auto startTime = std::chrono::high_resolution_clock::now();
     while (true)
     {
-        errno = 0;
-        if (!camera.grabFrame())
-        {
-            std::cerr << "Failed to grab frame" << std::endl;
-            stream.write(noCameraFrame);
-            Sleep(1000 / STREAM_FRAMERATE);
-            continue;
-        }
-
-        cv::Mat &gray = camera.getGrayFrame();
-
-        // Make an image_u8_t header for the Mat data
-        image_u8_t im = {gray.cols, gray.rows, gray.cols, gray.data};
-
-        zarray_t *detections = apriltag_detector_detect(td, &im);
-
-        if (errno == EAGAIN)
-        {
-            printf("Unable to create the %d threads requested.\n", td->nthreads);
-            exit(-1);
-        }
-
-        cv::Mat &bgr = camera.getBgrFrame();
-
-        // Draw detection outlines
-        for (int i = 0; i < zarray_size(detections); i++)
-        {
-            apriltag_detection_t *det;
-            zarray_get(detections, i, &det);
-
-            if (det->decision_margin < 30)
-                continue;
-
-            line(bgr, Point(det->p[0][0], det->p[0][1]),
-                 Point(det->p[1][0], det->p[1][1]),
-                 Scalar(0, 0xff, 0), 2);
-            line(bgr, Point(det->p[0][0], det->p[0][1]),
-                 Point(det->p[3][0], det->p[3][1]),
-                 Scalar(0, 0, 0xff), 2);
-            line(bgr, Point(det->p[1][0], det->p[1][1]),
-                 Point(det->p[2][0], det->p[2][1]),
-                 Scalar(0xff, 0, 0), 2);
-            line(bgr, Point(det->p[2][0], det->p[2][1]),
-                 Point(det->p[3][0], det->p[3][1]),
-                 Scalar(0xff, 0, 0), 2);
-
-            stringstream ss;
-            ss << det->id;
-            String text = ss.str();
-            int fontface = FONT_HERSHEY_SCRIPT_SIMPLEX;
-            double fontscale = 1.2;
-            int baseline;
-            Size textsize = getTextSize(text, fontface, fontscale, 2,
-                                        &baseline);
-            cv::putText(bgr, text, Point(det->c[0] - textsize.width / 2, det->c[1] + textsize.height / 2),
-                        fontface, fontscale, Scalar(0xff, 0x99, 0), 2);
-        }
-        apriltag_detections_destroy(detections);
+        auto update = calibratedCamera.waitForUpdate();
 
         auto currentTime = std::chrono::high_resolution_clock::now();
         std::chrono::duration<double> elapsed = currentTime - startTime;
+
+        apriltagPoseEstimator.updateRobotOrientation(second_t(std::chrono::duration_cast<std::chrono::duration<double>>(currentTime.time_since_epoch()).count()), Rotation2d());
+
         if (elapsed > std::chrono::duration<double>(1.0 / STREAM_FRAMERATE))
         {
             startTime = currentTime;
-            stream.write(bgr);
+            if (update.has_value())
+            {
+                std::vector<ApriltagPoseEstimate> tags =
+                    apriltagPoseEstimator.estimateTagPoses(calibratedCamera, update.value());
+
+                Pose2d poseAtUpdate = Pose2d();
+
+                bool matchedTags = apriltagPoseEstimator.tryAssignTagDiscriminators(
+                    tags, calibratedCamera, update.value(), poseAtUpdate);
+
+                if (matchedTags)
+                {
+                    // If aligning to scoring element this is most accurate
+                    std::optional<EstimatedRobotPose> estimatedPose =
+                        apriltagPoseEstimator.estimateDistanceTrigSolve(calibratedCamera, update.value(), tags);
+                    if (estimatedPose.has_value())
+                    {
+                    }
+                }
+
+                draw3DTagOutlines(calibratedCamera, *update, tags, apriltagPoseEstimator.getFieldLayout().getLocalTagCorners());
+                auto bgr = update->bgrFrame;
+                stream.write(bgr);
+            }
+            else
+            {
+                stream.write(noCameraFrame);
+            }
         }
     }
 
     stream.stop();
-
-    apriltag_detector_destroy(td);
-    tagCircle21h7_destroy(tf);
 
     webServerThread.join();
 
