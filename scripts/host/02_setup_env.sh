@@ -1,5 +1,8 @@
 #!/bin/bash
 
+# Make sure script exits as soon as any command fails
+set -Eeuo pipefail
+
 # Setup environment variables
 
 # Repo root directory

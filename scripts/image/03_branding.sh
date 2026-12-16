@@ -1,5 +1,8 @@
 #!/bin/bash
 
+# Make sure script exits as soon as any command fails
+set -Eeuo pipefail
+
 # Update branding to include goatvision
 
 # Disable MOTD tips and updates

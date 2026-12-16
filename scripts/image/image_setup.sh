@@ -1,5 +1,8 @@
 #!/bin/bash
 
+# Make sure script exits as soon as any command fails
+set -Eeuo pipefail
+
 cd /usr/src/goatvision/scripts/image
 
 # Setup permissions

@@ -1,5 +1,8 @@
 #!/bin/bash
 
+# Make sure script exits as soon as any command fails
+set -Eeuo pipefail
+
 # Copy the source code from the host machine to the image's root filesystem
 export GOATVISION_SRC="$ROOTFS/usr/src/goatvision"
 git archive HEAD | tar -x -C "$GOATVISION_SRC"

@@ -1,5 +1,8 @@
 #!/bin/bash
 
+# Make sure script exits as soon as any command fails
+set -Eeuo pipefail
+
 # Purge unnecessary packages from the image to reduce size
 apt purge -y \
     docker-ce docker-ce-cli containerd.io \

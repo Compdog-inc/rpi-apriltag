@@ -1,5 +1,8 @@
 #!/bin/bash
 
+# Make sure script exits as soon as any command fails
+set -Eeuo pipefail
+
 # Copy goatvision systemd service file to systemd directory
 
 cp -f /usr/src/goatvision/scripts/image/goatvision.service /etc/systemd/system/goatvision.service

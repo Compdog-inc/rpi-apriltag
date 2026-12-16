@@ -1,5 +1,8 @@
 #!/bin/bash
 
+# Make sure script exits as soon as any command fails
+set -Eeuo pipefail
+
 # Copy qemu-aarch64-static binary to the image's root filesystem and register it with binfmt_misc for cross-architecture execution
 cp /usr/bin/qemu-aarch64-static \
     "$ROOTFS/usr/bin/"

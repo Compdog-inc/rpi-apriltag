@@ -1,5 +1,8 @@
 #!/bin/bash
 
+# Make sure script exits as soon as any command fails
+set -Eeuo pipefail
+
 # Disable unnecessary services to reduce boot time and resource usage
 systemctl disable --now \
  bluetooth.service \

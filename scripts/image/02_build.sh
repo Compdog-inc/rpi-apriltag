@@ -1,5 +1,8 @@
 #!/bin/bash
 
+# Make sure script exits as soon as any command fails
+set -Eeuo pipefail
+
 # Build wiringOP library (already installed in the base image)
 cd /usr/src/wiringOP
 ./build

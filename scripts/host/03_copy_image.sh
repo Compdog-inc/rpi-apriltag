@@ -1,5 +1,8 @@
 #!/bin/bash
 
+# Make sure script exits as soon as any command fails
+set -Eeuo pipefail
+
 # Create workspace directories and copy base image to output image
 mkdir -p "$WORKSPACE"/{images,rootfs,output}
 
