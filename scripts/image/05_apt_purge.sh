@@ -1,0 +1,31 @@
+#!/bin/bash
+
+# Purge unnecessary packages from the image to reduce size
+apt purge -y \
+    docker-ce docker-ce-cli containerd.io \
+    nfs-common rpcbind rpcsvc-proto \
+    openvpn network-manager-openvpn \
+    apt-file aptitude aptitude-common \
+    command-not-found \
+    lirc \
+    figlet toilet stress iozone3 f3 \
+    iperf3 hping3 fping \
+    iotop sysstat hdparm \
+    evtest bluetooth bluez bluez-tools alsa-utils autoconf automake bison flex m4 dkms \
+    git git-man git-lfs subversion mercurial \
+    build-essential gcc g++ cpp clang llvm lld lldb \
+    gfortran \
+    make cmake ninja-build meson \
+    libtool autotools-dev pkg-config \
+    binutils binutils-dev nasm yasm \
+    gdb gdbserver \
+    strace ltrace \
+    dpkg-dev fakeroot devscripts \
+    patch diffutils gettext gawk \
+    swig ccache \
+    cppcheck clang-tidy \
+    python3-dev python3-venv python3-pip
+
+apt autoremove --purge
+apt clean
+apt autoclean

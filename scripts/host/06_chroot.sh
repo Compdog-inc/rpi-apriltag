@@ -1,0 +1,22 @@
+#!/bin/bash
+
+# Copy qemu-aarch64-static binary to the image's root filesystem and register it with binfmt_misc for cross-architecture execution
+cp /usr/bin/qemu-aarch64-static \
+    "$ROOTFS/usr/bin/"
+
+sh -c 'echo ":qemu-aarch64:M:0:\x7fELF\x02\x01\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x02\x00\xb7\x00:\xff\xff\xff\xff\xff\xff\xff\x00\xff\xff\xff\xff\xff\xff\xff\xff\xfe\xff\xff\xff:/usr/bin/qemu-aarch64-static:F" > /proc/sys/fs/binfmt_misc/register'
+
+# Mount necessary filesystems for chroot environment
+mount --bind /dev "$ROOTFS/dev"
+mount --bind /dev/pts "$ROOTFS/dev/pts"
+mount -t proc proc "$ROOTFS/proc"
+mount -t sysfs sysfs "$ROOTFS/sys"
+mount --bind /run "$ROOTFS/run"
+
+echo "Mounted /dev, /dev/pts, /proc, /sys, and /run to $ROOTFS"
+
+# Run the image setup script inside the chroot environment
+echo "Running image setup script inside chroot environment"
+chroot "$ROOTFS" "$IMAGE_SETUP_SCRIPT"
+
+echo "Image setup script completed"

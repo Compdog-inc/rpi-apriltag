@@ -1,0 +1,21 @@
+[Unit]
+Description=GoatVision Service
+Wants=hostapd.service dnsmasq.service
+After=hostapd.service dnsmasq.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/goatvision
+ExecStart=/opt/goatvision/bin/goatvision
+Restart=always
+RestartSec=1
+TimeoutStartSec=15
+KillSignal=SIGINT
+StandardOutput=journal
+StandardError=journal
+
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target
