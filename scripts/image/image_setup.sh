@@ -12,23 +12,26 @@ chmod +x ./*.sh
 echo "Running 01_apt_install.sh"
 ./01_apt_install.sh
 
-echo "Running 02_build.sh"
-./02_build.sh
+echo "Running 02_install_cmake.sh"
+./02_install_cmake.sh
 
-echo "Running 03_branding.sh"
-./03_branding.sh
+echo "Running 03_build.sh"
+./03_build.sh
 
-echo "Running 04_systemd_disable.sh"
-./04_systemd_disable.sh
+echo "Running 04_branding.sh"
+./04_branding.sh
 
-echo "Running 05_apt_purge.sh"
-./05_apt_purge.sh
+echo "Running 05_systemd_disable.sh"
+./05_systemd_disable.sh
 
-echo "Running 06_systemd_service.sh"
-./06_systemd_service.sh
+echo "Running 06_apt_purge.sh"
+./06_apt_purge.sh
 
-echo "Running 07_cleanup.sh"
-./07_cleanup.sh
+echo "Running 07_systemd_service.sh"
+./07_systemd_service.sh
+
+echo "Running 08_cleanup.sh"
+./08_cleanup.sh
 
 # Do i need to disable uart0 output?? double check
 

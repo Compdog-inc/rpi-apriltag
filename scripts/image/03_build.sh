@@ -10,13 +10,13 @@ cd /usr/src/wiringOP
 # Build goatvision (pre-populated from host)
 cd /usr/src/goatvision
 
-cmake -S . -B build \
+/usr/local/bin/cmake -S . -B build \
     -G Ninja \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX=/opt/goatvision \
     -DPLATFORM=orangepi_zero_2w
 
-cmake --build build -j$(nproc)
+/usr/local/bin/cmake --build build -j$(nproc)
 
 # Install to /opt/goatvision
-cmake --install build
+/usr/local/bin/cmake --install build
