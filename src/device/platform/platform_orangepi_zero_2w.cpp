@@ -13,9 +13,9 @@ using namespace std::string_literals;
 
 // Orange Pi Zero 2W GPIO pin for the radio switch
 // GPIO 37 (wPi 25)
-constexpr int RADIO_SWITCH_GPIO_PIN = 25 // wPi number
+constexpr int RADIO_SWITCH_GPIO_PIN = 25; // wPi number
 
-    namespace platform
+namespace platform
 {
     std::string getName()
     {

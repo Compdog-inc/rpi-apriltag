@@ -7,13 +7,19 @@ set -Eeuo pipefail
 CMAKE_VERSION=3.31.6
 CMAKE_ARCH=aarch64
 
+# Download install script
 wget "https://github.com/Kitware/CMake/releases/download/v${CMAKE_VERSION}/cmake-${CMAKE_VERSION}-linux-${CMAKE_ARCH}.sh"
-
+# Make the script executable
 chmod +x "cmake-${CMAKE_VERSION}-linux-${CMAKE_ARCH}.sh"
 
+# Run the install script into /usr/local and skip license prompt
 ./"cmake-${CMAKE_VERSION}-linux-${CMAKE_ARCH}.sh" \
     --prefix=/usr/local \
     --skip-license \
     --exclude-subdir
 
+# Verify installation
 /usr/local/bin/cmake --version
+
+# Cleanup
+rm "cmake-${CMAKE_VERSION}-linux-${CMAKE_ARCH}.sh"
