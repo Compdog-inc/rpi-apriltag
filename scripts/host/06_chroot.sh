@@ -3,11 +3,20 @@
 # Make sure script exits as soon as any command fails
 set -Eeuo pipefail
 
-# Copy qemu-aarch64-static binary to the image's root filesystem and register it with binfmt_misc for cross-architecture execution
+# Copy qemu-aarch64-static binary to the image's root filesystem
 cp /usr/bin/qemu-aarch64-static \
     "$ROOTFS/usr/bin/"
 
-sh -c 'echo ":qemu-aarch64:M:0:\x7fELF\x02\x01\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x02\x00\xb7\x00:\xff\xff\xff\xff\xff\xff\xff\x00\xff\xff\xff\xff\xff\xff\xff\xff\xfe\xff\xff\xff:/usr/bin/qemu-aarch64-static:F" > /proc/sys/fs/binfmt_misc/register'
+# Register qemu-aarch64 with binfmt_misc for cross-architecture execution
+# Check if binfmt_misc is already registered for qemu-aarch64
+if [ ! -f /proc/sys/fs/binfmt_misc/qemu-aarch64 ]; then
+    echo "Registering qemu-aarch64 with binfmt_misc"
+    sh -c 'echo ":qemu-aarch64:M:0:\x7fELF\x02\x01\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x02\x00\xb7\x00:\xff\xff\xff\xff\xff\xff\xff\x00\xff\xff\xff\xff\xff\xff\xff\xff\xfe\xff\xff\xff:/usr/bin/qemu-aarch64-static:F" > /proc/sys/fs/binfmt_misc/register'
+else
+    echo "qemu-aarch64 is already registered with binfmt_misc"
+fi
+
+cat /proc/sys/fs/binfmt_misc/qemu-aarch64
 
 # Mount necessary filesystems for chroot environment
 mount --bind /dev "$ROOTFS/dev"
