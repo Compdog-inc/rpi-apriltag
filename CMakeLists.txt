@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.28)
-project(rpiapriltag LANGUAGES ASM C CXX)
+project(goatvision LANGUAGES ASM C CXX)
 
 set(PLATFORM "" CACHE STRING "Platform implementation to compile")
 
@@ -63,9 +63,9 @@ endif()
 
 include(cmake/fetch_external_dependencies.cmake)
 
-add_executable(rpiapriltag ${SOURCES})
+add_executable(goatvision ${SOURCES})
 
-target_link_libraries(rpiapriltag PRIVATE
+target_link_libraries(goatvision PRIVATE
     apriltag
     uWebSockets
     Eigen3::Eigen
@@ -73,12 +73,34 @@ target_link_libraries(rpiapriltag PRIVATE
 )
 
 if(WIN32)
-    target_link_libraries(rpiapriltag PRIVATE ws2_32)
+    target_link_libraries(goatvision PRIVATE ws2_32)
 endif()
 
-target_include_directories(rpiapriltag PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_include_directories(goatvision PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 
-target_compile_options(rpiapriltag
+if(PLATFORM STREQUAL "orangepi_zero_2w")
+    set(WIRINGOP_DIR "/usr/src/wiringOP")
+
+    if(NOT EXISTS "${WIRINGOP_DIR}")
+        message(FATAL_ERROR
+            "wiringOP source directory not found: ${WIRINGOP_DIR}"
+        )
+    endif()
+
+    message(STATUS "Using wiringOP: ${WIRINGOP_DIR}")
+
+    target_include_directories(goatvision PRIVATE
+        "${WIRINGOP_DIR}"
+        "${WIRINGOP_DIR}/wiringPi"
+        "${WIRINGOP_DIR}/devLib"
+    )
+
+    target_link_libraries(goatvision PRIVATE
+        wiringPi
+    )
+endif()
+
+target_compile_options(goatvision
     PRIVATE
         -Wall
         -Wextra

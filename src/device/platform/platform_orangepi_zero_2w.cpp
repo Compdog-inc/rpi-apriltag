@@ -1,10 +1,19 @@
 #include "device/platform.h"
 
 #include <format>
+#include <fstream>
+#include <filesystem>
+#include <string>
+
+#include <wiringPi.h>
 
 using namespace std::string_literals;
 
-namespace platform
+// Orange Pi Zero 2W GPIO pin for the radio switch
+// GPIO 37 (wPi 25)
+constexpr int RADIO_SWITCH_GPIO_PIN = 25 // wPi number
+
+    namespace platform
 {
     std::string getName()
     {
@@ -115,5 +124,76 @@ namespace platform
         pipeline += "appsink max-buffers=1 drop=true sync=false"s;
 
         return cv::VideoCapture(pipeline, cv::CAP_GSTREAMER);
+    }
+
+    bool isRadioSwitchEnabled()
+    {
+        return digitalRead(RADIO_SWITCH_GPIO_PIN) == LOW;
+    }
+
+    std::string getMacAddress(const std::string &interface)
+    {
+        std::ifstream file("/sys/class/net/" + interface + "/address");
+
+        std::string mac;
+        if (file.is_open())
+        {
+            std::getline(file, mac);
+        }
+
+        file.close();
+
+        return mac;
+    }
+
+    void setupAccessPoint()
+    {
+        std::string macAddress = getMacAddress("wlan0");
+        std::string ssid = std::format("GoatVision-{}", macAddress.substr(12, 2) + macAddress.substr(15, 2) + macAddress.substr(18, 2));
+        execl(
+            "/usr/bin/create_ap",
+            "create_ap",
+            "--no-virt",
+            "-W", "2",
+            "-c", "5",
+            "--redirect-to-localhost",
+            "--country", "US",
+            "--freq-band", "5",
+            "--daemon",
+            "-n",
+            "wlan0",
+            ssid.c_str(),
+            "goatvision",
+            nullptr);
+
+        // setup kill switch gpio
+        if (wiringPiSetup() == -1)
+        {
+            std::cerr << "WiringOP initialization failed\n";
+            return;
+        }
+
+        pinMode(RADIO_SWITCH_GPIO_PIN, INPUT);
+        pullUpDnControl(RADIO_SWITCH_GPIO_PIN, PUD_UP);
+    }
+
+    void enableRadio()
+    {
+        execl(
+            "/usr/bin/rfkill",
+            "rfkill",
+            "unblock",
+            "wifi",
+            nullptr);
+    }
+
+    void disableRadio()
+    {
+        execl(
+            "/usr/bin/rfkill",
+            "rfkill",
+            "block",
+            "wifi",
+            nullptr);
     }
 }

@@ -13,9 +13,9 @@ struct AsyncFileStreamer
 {
 
     std::map<std::string_view, AsyncFileReader *> asyncFileReaders;
-    std::string root;
+    std::filesystem::path root;
 
-    AsyncFileStreamer(std::string root) : root(root)
+    AsyncFileStreamer(std::filesystem::path root) : root(root)
     {
         // for all files in this path, init the map of AsyncFileReaders
         updateRootCache();
@@ -26,7 +26,7 @@ struct AsyncFileStreamer
         // todo: if the root folder changes, we want to reload the cache
         for (auto &p : std::filesystem::recursive_directory_iterator(root))
         {
-            std::string url = p.path().generic_string().substr(root.length());
+            std::string url = p.path().generic_string().substr(root.string().length());
             if (url == "/index.html")
             {
                 url = "/";

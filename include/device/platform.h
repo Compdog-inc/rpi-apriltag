@@ -12,4 +12,9 @@ namespace platform
 
     std::vector<CameraDevice> getAvailableCameras();
     cv::VideoCapture createVideoCapture(const CameraSettings &settings);
+
+    bool isRadioSwitchEnabled();
+    void setupAccessPoint();
+    void enableRadio();
+    void disableRadio();
 }

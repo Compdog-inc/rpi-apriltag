@@ -4,7 +4,7 @@
             "name": "(gdb) Launch",
             "type": "cppdbg",
             "request": "launch",
-            "program": "${workspaceFolder}/build/bin/rpiapriltag.exe",
+            "program": "${workspaceFolder}/build/bin/goatvision.exe",
             "args": [],
             "stopAtEntry": false,
             "cwd": "${workspaceFolder}",

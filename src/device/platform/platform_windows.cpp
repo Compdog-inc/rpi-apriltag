@@ -77,4 +77,28 @@ namespace platform
 
         return cap;
     }
+
+    bool isRadioSwitchEnabled()
+    {
+        // Windows doesn't have a radio switch
+        return false;
+    }
+
+    void setupAccessPoint()
+    {
+        // unimplemented
+        std::cout << "setupAccessPoint is not implemented on Windows" << std::endl;
+    }
+
+    void enableRadio()
+    {
+        // unimplemented
+        std::cout << "enableRadio is not implemented on Windows" << std::endl;
+    }
+
+    void disableRadio()
+    {
+        // unimplemented
+        std::cout << "disableRadio is not implemented on Windows" << std::endl;
+    }
 }
