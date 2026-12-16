@@ -28,10 +28,13 @@ FetchContent_MakeAvailable(uSockets)
 file(GLOB_RECURSE USOCKETS_SOURCES ${usockets_SOURCE_DIR}/src/*.c ${usockets_SOURCE_DIR}/src/eventing/*.c ${usockets_SOURCE_DIR}/src/crypto/*.c ${usockets_SOURCE_DIR}/src/io_uring/*.c)
 add_library(uSockets STATIC ${USOCKETS_SOURCES})
 target_include_directories(uSockets PUBLIC ${usockets_SOURCE_DIR}/src)
-target_link_libraries(uSockets PRIVATE
-    uv_a
-    ws2_32
-)
+
+target_link_libraries(uSockets PRIVATE uv_a)
+
+if(WIN32)
+    target_link_libraries(uSockets PRIVATE ws2_32)
+endif()
+
 target_compile_definitions(uSockets PRIVATE LIBUS_NO_SSL LIBUS_USE_LIBUV)
 
 FetchContent_Declare(
