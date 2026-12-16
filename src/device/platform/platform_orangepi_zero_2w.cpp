@@ -153,6 +153,11 @@ namespace platform
 
         file.close();
 
+        if (mac.length() != 17)
+        {
+            throw std::runtime_error(fmt::format("Invalid MAC address for interface {}: {}", interface, mac));
+        }
+
         return mac;
     }
 
@@ -160,9 +165,25 @@ namespace platform
     {
         auto logger = Logger::get("Platform");
 
-        std::string macAddress = getMacAddress("wlan0");
+        std::string macAddress;
+        try
+        {
+            macAddress = getMacAddress("wlan0");
+        }
+        catch (const std::exception &e)
+        {
+            logger->error("Failed to get MAC address: {}", e.what());
+            logger->critical("Could not initialize access point!");
+            return;
+        }
+
         logger->trace("MAC address of wlan0: {}", macAddress);
-        std::string ssid = fmt::format("GoatVision-{}", macAddress.substr(12, 2) + macAddress.substr(15, 2) + macAddress.substr(18, 2));
+
+        std::string ssid = fmt::format(
+            "GoatVision-{}",
+            macAddress.substr(12, 2) +
+                macAddress.substr(15, 2) +
+                macAddress.substr(15 + 3, 2));
 
         logger->info("Setting up access point with SSID: {}", ssid);
 
