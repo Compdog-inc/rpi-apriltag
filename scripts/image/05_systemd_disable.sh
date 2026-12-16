@@ -20,18 +20,17 @@ systemctl disable --now \
  rpcbind.socket \
  e2scrub_reap.service \
  bootsplash-hide-when-booted.service \
- bootsplash-show-on-shutdown.service
-
-systemctl disable --now chrony.service
-
-systemctl disable --now docker.socket docker.service
-
-systemctl set-default multi-user.target
-
-systemctl disable --now \
+ bootsplash-show-on-shutdown.service \
+ chrony.service \
+ docker.socket docker.service \
  apt-daily.timer \
  apt-daily-upgrade.timer \
- man-db.timer
+ man-db.timer \
+ || true
 
+# Set default target to multi-user.target (non-graphical)
+systemctl set-default multi-user.target
+
+# Disable wait online services
 systemctl disable --now NetworkManager-wait-online.service 2>/dev/null || true
 systemctl disable --now systemd-networkd-wait-online.service 2>/dev/null || true
