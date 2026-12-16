@@ -1,18 +1,16 @@
 #include "device/camera.h"
 #include "device/platform.h"
 
-#include <format>
-
 Camera::Camera(const CameraSettings &settings)
     : settings(settings), cap(platform::createVideoCapture(settings))
 {
     width = static_cast<uint16_t>(cap.get(cv::CAP_PROP_FRAME_WIDTH));
     height = static_cast<uint16_t>(cap.get(cv::CAP_PROP_FRAME_HEIGHT));
 
-    logger->info(std::format("Camera '{}' ({}) initialized with {}x{} {:.2f} fps",
-                             settings.device.name, settings.device.path,
-                             width, height,
-                             cap.get(cv::CAP_PROP_FPS)));
+    logger->info("Camera '{}' ({}) initialized with {}x{} {:.2f} fps",
+                 settings.device.name, settings.device.path,
+                 width, height,
+                 cap.get(cv::CAP_PROP_FPS));
 }
 
 bool Camera::isOpened() const

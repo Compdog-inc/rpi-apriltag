@@ -27,7 +27,9 @@ apt purge -y \
     patch diffutils gettext gawk \
     swig ccache \
     cppcheck clang-tidy \
-    python3-dev python3-venv python3-pip
+    python3-dev python3-venv python3-pip \
+    libgstreamer1.0-dev \
+    libgstreamer-plugins-base1.0-dev
 
 apt autoremove --purge
 apt clean

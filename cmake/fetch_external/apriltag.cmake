@@ -41,6 +41,13 @@ set(BUILD_TESTING  OFF CACHE BOOL "" FORCE)
 
 FetchContent_MakeAvailable(apriltag)
 
+if(UNIX AND NOT APPLE)
+    target_compile_definitions(apriltag PRIVATE
+        _DEFAULT_SOURCE
+        _POSIX_C_SOURCE=200809L
+    )
+endif()
+
 target_compile_options(apriltag PRIVATE
     -Wno-pedantic
 )

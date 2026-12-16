@@ -1,6 +1,6 @@
 #include "device/platform.h"
 
-#include <format>
+#include <fmt/format.h>
 #include <fstream>
 #include <filesystem>
 #include <string>
@@ -85,7 +85,7 @@ constexpr int RADIO_SWITCH_GPIO_PIN = 25 // wPi number
     cv::VideoCapture createVideoCapture(const CameraSettings &settings)
     {
         // Device settings
-        std::string pipeline = std::format("v4l2src device={} "
+        std::string pipeline = fmt::format("v4l2src device={} "
                                            "extra-controls=s,{}={},{}={},{}={},{}={},{}={} ! "
                                            "{},width={},height={},framerate={}/1 ! ",
                                            settings.device.path,
@@ -94,7 +94,7 @@ constexpr int RADIO_SWITCH_GPIO_PIN = 25 // wPi number
                                            settings.device.backlightCompensationControl, static_cast<uint8_t>(settings.backlightCompensation),
                                            settings.device.brightnessControl, settings.brightness,
                                            settings.device.gainControl, settings.gain,
-                                           settings.getMode().format == CameraFormat::MJPEG ? "image/jpeg" : std::format("video/x-raw,format={}", cameraFormatToString(settings.getMode().format)),
+                                           settings.getMode().format == CameraFormat::MJPEG ? "image/jpeg" : fmt::format("video/x-raw,format={}", cameraFormatToString(settings.getMode().format)),
                                            settings.getMode().width, settings.getMode().height, settings.getMode().framerate);
 
         // Decoding pipeline
@@ -102,7 +102,7 @@ constexpr int RADIO_SWITCH_GPIO_PIN = 25 // wPi number
         {
         case CameraFormat::MJPEG:
             pipeline +=
-                std::format(
+                fmt::format(
                     "jpegdec ! "
                     "videoconvert ! "
                     "video/x-raw,format={} ! ",
@@ -110,7 +110,7 @@ constexpr int RADIO_SWITCH_GPIO_PIN = 25 // wPi number
             break;
         case CameraFormat::YUYV:
             pipeline +=
-                std::format(
+                fmt::format(
                     "videoconvert ! "
                     "video/x-raw,format={} ! ",
                     cameraEncodingToString(settings.getMode().encoding));
@@ -156,7 +156,7 @@ constexpr int RADIO_SWITCH_GPIO_PIN = 25 // wPi number
 
         std::string macAddress = getMacAddress("wlan0");
         logger->trace("MAC address of wlan0: {}", macAddress);
-        std::string ssid = std::format("GoatVision-{}", macAddress.substr(12, 2) + macAddress.substr(15, 2) + macAddress.substr(18, 2));
+        std::string ssid = fmt::format("GoatVision-{}", macAddress.substr(12, 2) + macAddress.substr(15, 2) + macAddress.substr(18, 2));
 
         logger->info("Setting up access point with SSID: {}", ssid);
 

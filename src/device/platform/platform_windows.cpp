@@ -1,8 +1,6 @@
 #include "device/platform.h"
 #include "logger.h"
 
-#include <format>
-
 using namespace std::string_literals;
 
 namespace platform
@@ -47,10 +45,10 @@ namespace platform
     cv::VideoCapture createVideoCapture(const CameraSettings &settings)
     {
         auto logger = Logger::get("Platform");
-        logger->trace(std::format("Creating VideoCapture for camera '{}' ({}) with settings: modeIndex={}, autoExposure={}, exposure={}, backlightCompensation={}, brightness={}, gain={}",
-                                  settings.device.name, settings.device.path,
-                                  settings.modeIndex, settings.autoExposure, settings.exposure,
-                                  static_cast<uint8_t>(settings.backlightCompensation), settings.brightness, settings.gain));
+        logger->trace("Creating VideoCapture for camera '{}' ({}) with settings: modeIndex={}, autoExposure={}, exposure={}, backlightCompensation={}, brightness={}, gain={}",
+                      settings.device.name, settings.device.path,
+                      settings.modeIndex, settings.autoExposure, settings.exposure,
+                      static_cast<uint8_t>(settings.backlightCompensation), settings.brightness, settings.gain);
 
         cv::VideoCapture cap = cv::VideoCapture(std::stoi(settings.device.path), cv::CAP_DSHOW);
 

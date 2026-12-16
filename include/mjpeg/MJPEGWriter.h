@@ -1,6 +1,8 @@
 
 #pragma once
 
+#include "logger.h"
+
 #ifdef _WIN32
 
 // Windows / MinGW-w64
@@ -13,8 +15,6 @@
 #include <windows.h>
 
 #include <pthread.h>
-
-#include "logger.h"
 
 #define PORT unsigned short
 #define HOSTENT struct hostent
