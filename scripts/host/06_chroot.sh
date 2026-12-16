@@ -29,6 +29,6 @@ echo "Mounted /dev, /dev/pts, /proc, /sys, and /run to $ROOTFS"
 
 # Run the image setup script inside the chroot environment
 echo "Running image setup script inside chroot environment"
-chroot "$ROOTFS" "$IMAGE_SETUP_SCRIPT"
+chroot "$ROOTFS" "/usr/src/goatvision/scripts/image/image_setup.sh"
 
 echo "Image setup script completed"
