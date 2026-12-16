@@ -24,6 +24,10 @@ static apriltag_detector_t *createTagDetector()
     }
 
     // Initialize tag detector
+    auto logger = Logger::get("CalibratedCamera");
+
+    logger->info("Initializing apriltag detector");
+
     cv::TickMeter meter;
     meter.start();
 
@@ -33,7 +37,7 @@ static apriltag_detector_t *createTagDetector()
 
     if (errno == ENOMEM)
     {
-        printf("Unable to add family to detector due to insufficient memory to allocate the tag-family decoder with a maximum hamming value of 0.\n");
+        logger->error("Unable to add family to detector due to insufficient memory to allocate the tag-family decoder with a maximum hamming value of 0.");
         exit(-1);
     }
 
@@ -44,8 +48,7 @@ static apriltag_detector_t *createTagDetector()
     td->refine_edges = true;
 
     meter.stop();
-    std::cout << "Detector initialized in "
-              << std::fixed << std::setprecision(3) << meter.getTimeSec() << " seconds" << std::endl;
+    logger->info("Detector initialized in {:.3f} seconds", meter.getTimeSec());
     return td;
 }
 
@@ -149,7 +152,7 @@ std::optional<CameraDetectionUpdate> CalibratedCamera::waitForUpdate()
     errno = 0;
     if (!camera.grabFrame())
     {
-        std::cerr << "Failed to grab frame" << std::endl;
+        logger->error("Failed to grab frame");
         return std::nullopt;
     }
 
@@ -162,7 +165,7 @@ std::optional<CameraDetectionUpdate> CalibratedCamera::waitForUpdate()
     }
     catch (const cv::Exception &e)
     {
-        std::cerr << "Failed to retrieve frame: " << e.what() << std::endl;
+        logger->error("Failed to retrieve frame: {}", e.what());
         return std::nullopt;
     }
 
@@ -175,7 +178,7 @@ std::optional<CameraDetectionUpdate> CalibratedCamera::waitForUpdate()
 
     if (errno == EAGAIN)
     {
-        printf("Unable to create the %d threads requested.\n", td->nthreads);
+        logger->error("Unable to create the {} threads requested.", td->nthreads);
         exit(-1);
     }
 
@@ -189,7 +192,7 @@ std::optional<CameraDetectionUpdate> CalibratedCamera::waitForUpdate()
     }
     catch (const cv::Exception &e)
     {
-        std::cerr << "Failed to retrieve frame: " << e.what() << std::endl;
+        logger->error("Failed to retrieve frame: {}", e.what());
         return std::nullopt;
     }
 

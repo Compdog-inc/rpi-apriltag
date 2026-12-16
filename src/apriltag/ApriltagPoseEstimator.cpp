@@ -102,6 +102,8 @@ bool ApriltagPoseEstimator::tryAssignTagDiscriminators(std::vector<ApriltagPoseE
                                                        const CameraDetectionUpdate &update,
                                                        const Pose2d &robotPose)
 {
+    (void)update; // Unused parameter
+
     const std::vector<ApriltagFieldPosition> &allTags = fieldLayout.getAllTags();
     bool allAssigned = true;
 
@@ -534,5 +536,11 @@ std::optional<EstimatedRobotPose> ApriltagPoseEstimator::estimatePnpConstrained(
     // TODO: implement by copying CasADi script from photonvision
     // TODO: probably wont use tho at least for override bcuz camera resolution
     // means we can't see multiple tags most of the time
+    (void)camera;
+    (void)update;
+    (void)tagPoses;
+    (void)seedPose;
+    (void)headingFree;
+    (void)headingScaleFactor;
     return std::nullopt;
 }

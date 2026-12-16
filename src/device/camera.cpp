@@ -9,11 +9,10 @@ Camera::Camera(const CameraSettings &settings)
     width = static_cast<uint16_t>(cap.get(cv::CAP_PROP_FRAME_WIDTH));
     height = static_cast<uint16_t>(cap.get(cv::CAP_PROP_FRAME_HEIGHT));
 
-    printf(std::format("Camera '{}' ({}) initialized with {}x{} {:.2f} fps\n",
-                       settings.device.name, settings.device.path,
-                       width, height,
-                       cap.get(cv::CAP_PROP_FPS))
-               .c_str());
+    logger->info(std::format("Camera '{}' ({}) initialized with {}x{} {:.2f} fps",
+                             settings.device.name, settings.device.path,
+                             width, height,
+                             cap.get(cv::CAP_PROP_FPS)));
 }
 
 bool Camera::isOpened() const

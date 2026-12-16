@@ -93,7 +93,7 @@ void MJPEGWriter::Listener()
         }
 
         pthread_mutex_lock(&mutex_cout);
-        cout << "new client " << client << endl;
+        logger->trace("new client {}", client);
         pthread_mutex_unlock(&mutex_cout);
 
         char headers[4096];
@@ -246,7 +246,7 @@ void MJPEGWriter::ClientWrite(clientFrame &cf)
 
     if (failed)
     {
-        cerr << "kill client " << cf.client << endl;
+        logger->trace("kill client {}", cf.client);
 
         auto it = std::find(
             clients.begin(),

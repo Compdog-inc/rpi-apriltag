@@ -14,6 +14,8 @@
 
 #include <pthread.h>
 
+#include "logger.h"
+
 #define PORT unsigned short
 #define HOSTENT struct hostent
 #define SOCKADDR struct sockaddr
@@ -104,6 +106,7 @@ inline void socket_sleep_us(unsigned int us)
 inline int socket_select(SOCKET s, fd_set *r,
                          struct timeval *tv)
 {
+    (void)s;
     return select(0, r, NULL, NULL, tv);
 }
 
@@ -228,10 +231,12 @@ public:
         FD_ZERO(&master);
 
 #ifdef _WIN32
+        logger->trace("Initializing Winsock");
         winsock_initialized = SOCKET_INIT();
         if (!winsock_initialized)
-            cerr << "WSAStartup failed!" << endl;
+            logger->error("WSAStartup failed!");
 #else
+        logger->trace("Ignoring SIGPIPE signals");
         signal(SIGPIPE, SIG_IGN);
 #endif
     }
@@ -266,14 +271,18 @@ public:
 
 #ifdef _WIN32
         if (!winsock_initialized)
+        {
+            logger->error("Winsock not initialized!");
             return false;
+        }
 #endif
 
+        logger->trace("Creating socket");
         sock = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
 
         if (sock == INVALID_SOCKET)
         {
-            cerr << "socket creation failed!" << endl;
+            logger->error("socket creation failed!");
             return release();
         }
 
@@ -283,23 +292,24 @@ public:
         address.sin_family = AF_INET;
         address.sin_port = htons(port);
 
+        logger->trace("Binding socket to port {}", port);
         if (::bind(sock, (SOCKADDR *)&address,
                    sizeof(SOCKADDR_IN)) == SOCKET_ERROR)
         {
-            cerr << "error: couldn't bind socket to port "
-                 << port << "!" << endl;
+            logger->error("couldn't bind socket to port {}!", port);
 
             return release();
         }
 
+        logger->trace("Listening with {} max connections", NUM_CONNECTIONS);
         if (listen(sock, NUM_CONNECTIONS) == SOCKET_ERROR)
         {
-            cerr << "error: couldn't listen on port "
-                 << port << "!" << endl;
+            logger->error("couldn't listen on port {}!", port);
 
             return release();
         }
 
+        logger->trace("Socket opened and listening on port {}", port);
         FD_SET(sock, &master);
 
         return true;
@@ -315,16 +325,20 @@ public:
         if (!open())
             return;
 
+        logger->trace("Starting listen thread");
         if (pthread_create(&thread_listen, NULL,
                            listen_Helper, this) != 0)
         {
+            logger->error("couldn't create listen thread!");
             release();
             return;
         }
 
+        logger->trace("Starting write thread");
         if (pthread_create(&thread_write, NULL,
                            writer_Helper, this) != 0)
         {
+            logger->error("couldn't create write thread!");
             release();
             pthread_join(thread_listen, NULL);
             return;
@@ -335,7 +349,10 @@ public:
     {
         release();
 
+        logger->trace("Joining listen thread");
         pthread_join(thread_listen, NULL);
+
+        logger->trace("Joining write thread");
         pthread_join(thread_write, NULL);
     }
 
@@ -356,4 +373,6 @@ private:
     void Listener();
     void Writer();
     void ClientWrite(clientFrame &cf);
+
+    std::shared_ptr<spdlog::logger> logger = Logger::get("MJPEGWriter");
 };

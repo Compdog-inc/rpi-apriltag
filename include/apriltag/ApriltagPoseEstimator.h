@@ -167,7 +167,6 @@ private:
      */
     std::optional<Rotation2d> getRobotOrientationAt(units::time::second_t timestamp) const;
 
-    TimeInterpolatableBuffer<Rotation2d> orientationBuffer;
-
     ApriltagFieldLayout fieldLayout;
+    TimeInterpolatableBuffer<Rotation2d> orientationBuffer;
 };

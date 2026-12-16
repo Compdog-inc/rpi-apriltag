@@ -66,6 +66,8 @@ add_executable(goatvision ${SOURCES})
 
 target_link_libraries(goatvision PRIVATE
     apriltag
+    fmt::fmt
+    spdlog::spdlog
     uWebSockets
     Eigen3::Eigen
     ${OPENCV_MODULES_BUILD}

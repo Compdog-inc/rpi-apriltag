@@ -13,6 +13,8 @@
 
 #include "device/camera.h"
 
+#include "logger.h"
+
 /**
  * @brief Wrapper class around a camera that includes calibration
  * data and update timestamping.
@@ -154,4 +156,6 @@ private:
     std::unordered_set<uint8_t> tagIdFilter;
 
     uint64_t lastUpdateTimestampUs = 0;
+
+    std::shared_ptr<spdlog::logger> logger = Logger::get("CalibratedCamera");
 };

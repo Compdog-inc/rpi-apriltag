@@ -1,7 +1,9 @@
 #pragma once
 
 #include <string>
+#include <vector>
 #include <opencv2/opencv.hpp>
+#include "logger.h"
 
 enum class CameraFormat : uint8_t
 {
@@ -96,4 +98,6 @@ private:
 
     bool grabbed = false;
     bool retrieved = false;
+
+    std::shared_ptr<spdlog::logger> logger = Logger::get("Camera");
 };

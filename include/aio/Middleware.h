@@ -3,6 +3,7 @@
 #include <App.h>
 #include <string>
 #include <algorithm>
+#include "logger.h"
 
 /* Middleware to fill out content-type */
 inline bool hasExt(std::string_view file, std::string_view ext)
@@ -18,31 +19,42 @@ inline bool hasExt(std::string_view file, std::string_view ext)
 template <bool SSL>
 uWS::HttpResponse<SSL> *serveFile(uWS::HttpResponse<SSL> *res, uWS::HttpRequest *req)
 {
+    auto logger = Logger::get("Middleware");
     res->writeStatus(uWS::HTTP_200_OK);
 
     if (hasExt(req->getUrl(), ".svg"))
     {
+        logger->trace("Serving SVG file: {}", req->getUrl());
         res->writeHeader("Content-Type", "image/svg+xml");
     }
     else if (hasExt(req->getUrl(), ".html"))
     {
+        logger->trace("Serving HTML file: {}", req->getUrl());
         res->writeHeader("Content-Type", "text/html");
     }
     else if (hasExt(req->getUrl(), ".js"))
     {
+        logger->trace("Serving JS file: {}", req->getUrl());
         res->writeHeader("Content-Type", "application/javascript");
     }
     else if (hasExt(req->getUrl(), ".css"))
     {
+        logger->trace("Serving CSS file: {}", req->getUrl());
         res->writeHeader("Content-Type", "text/css");
     }
     else if (hasExt(req->getUrl(), ".png"))
     {
+        logger->trace("Serving PNG file: {}", req->getUrl());
         res->writeHeader("Content-Type", "image/png");
     }
     else if (hasExt(req->getUrl(), ".jpg") || hasExt(req->getUrl(), ".jpeg"))
     {
+        logger->trace("Serving JPEG file: {}", req->getUrl());
         res->writeHeader("Content-Type", "image/jpeg");
+    }
+    else
+    {
+        logger->trace("Serving file with unknown content type: {}", req->getUrl());
     }
 
     return res;

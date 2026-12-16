@@ -7,6 +7,8 @@
 
 #include <wiringPi.h>
 
+#include "logger.h"
+
 using namespace std::string_literals;
 
 // Orange Pi Zero 2W GPIO pin for the radio switch
@@ -123,6 +125,8 @@ constexpr int RADIO_SWITCH_GPIO_PIN = 25 // wPi number
         // Sink settings
         pipeline += "appsink max-buffers=1 drop=true sync=false"s;
 
+        logger->trace("Opening GStreamer pipeline: {}", pipeline);
+
         return cv::VideoCapture(pipeline, cv::CAP_GSTREAMER);
     }
 
@@ -148,8 +152,14 @@ constexpr int RADIO_SWITCH_GPIO_PIN = 25 // wPi number
 
     void setupAccessPoint()
     {
+        auto logger = Logger::get("Platform");
+
         std::string macAddress = getMacAddress("wlan0");
+        logger->trace("MAC address of wlan0: {}", macAddress);
         std::string ssid = std::format("GoatVision-{}", macAddress.substr(12, 2) + macAddress.substr(15, 2) + macAddress.substr(18, 2));
+
+        logger->info("Setting up access point with SSID: {}", ssid);
+
         execl(
             "/usr/bin/create_ap",
             "create_ap",
@@ -166,34 +176,46 @@ constexpr int RADIO_SWITCH_GPIO_PIN = 25 // wPi number
             "goatvision",
             nullptr);
 
+        logger->info("Access point setup complete");
+
         // setup kill switch gpio
         if (wiringPiSetup() == -1)
         {
-            std::cerr << "WiringOP initialization failed\n";
+            logger->error("WiringOP initialization failed");
             return;
         }
 
+        logger->info("WiringOP initialized successfully");
+
+        logger->trace("Setting up GPIO pin {} for radio switch", RADIO_SWITCH_GPIO_PIN);
         pinMode(RADIO_SWITCH_GPIO_PIN, INPUT);
         pullUpDnControl(RADIO_SWITCH_GPIO_PIN, PUD_UP);
+        logger->info("GPIO pin {} set up for radio switch", RADIO_SWITCH_GPIO_PIN);
     }
 
     void enableRadio()
     {
+        auto logger = Logger::get("Platform");
+        logger->info("Enabling radio");
         execl(
             "/usr/bin/rfkill",
             "rfkill",
             "unblock",
             "wifi",
             nullptr);
+        logger->info("Radio enabled");
     }
 
     void disableRadio()
     {
+        auto logger = Logger::get("Platform");
+        logger->info("Disabling radio");
         execl(
             "/usr/bin/rfkill",
             "rfkill",
             "block",
             "wifi",
             nullptr);
+        logger->info("Radio disabled");
     }
 }

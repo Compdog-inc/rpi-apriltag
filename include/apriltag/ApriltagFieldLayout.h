@@ -89,6 +89,6 @@ public:
     static ApriltagFieldLayout create2027OverrideFieldLayout();
 
 private:
-    units::length::meter_t tagSize;
     std::vector<ApriltagFieldPosition> positions;
+    units::length::meter_t tagSize;
 };

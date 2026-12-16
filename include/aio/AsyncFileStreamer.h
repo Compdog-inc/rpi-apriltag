@@ -6,12 +6,17 @@
 #include <iostream>
 #include <App.h>
 
+#include "logger.h"
+
 #include "AsyncFileReader.h"
 #include "Middleware.h"
 
 struct AsyncFileStreamer
 {
+private:
+    std::shared_ptr<spdlog::logger> logger = Logger::get("AsyncFileStreamer");
 
+public:
     std::map<std::string_view, AsyncFileReader *> asyncFileReaders;
     std::filesystem::path root;
 
@@ -46,7 +51,7 @@ struct AsyncFileStreamer
         auto it = asyncFileReaders.find(url);
         if (it == asyncFileReaders.end())
         {
-            std::cout << "Did not find file: " << url << std::endl;
+            logger->error("Did not find file: {}", url);
             res->writeStatus("404 Not Found")->end();
         }
         else
@@ -106,7 +111,9 @@ struct AsyncFileStreamer
                 // todo: I don't really know what this is supposed to mean?
                 return false; })
                 ->onAborted([]()
-                            { std::cout << "ABORTED!" << std::endl; });
+                            {
+                                auto logger = Logger::get("AsyncFileStreamer");
+                                 logger->error("ABORTED!"); });
         }
     }
 };
