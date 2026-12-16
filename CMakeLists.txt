@@ -9,7 +9,6 @@ set_property(CACHE PLATFORM PROPERTY STRINGS
 )
 
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
-set(CMAKE_SKIP_INSTALL_RULES ON)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -106,3 +105,57 @@ target_compile_options(goatvision
         -Wextra
         -Wpedantic
 )
+
+set_target_properties(goatvision PROPERTIES
+    INSTALL_RPATH "$ORIGIN/../lib"
+    BUILD_RPATH_USE_ORIGIN ON
+)
+
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    install(TARGETS goatvision
+        RUNTIME_DEPENDENCIES
+            PRE_EXCLUDE_REGEXES
+                "linux-vdso.*"
+                "ld-linux.*"
+            POST_EXCLUDE_REGEXES
+                ".*/libc\\.so.*"
+                ".*/libm\\.so.*"
+                ".*/libpthread\\.so.*"
+                ".*/libdl\\.so.*"
+                ".*/librt\\.so.*"
+                ".*/libutil\\.so.*"
+                ".*/libresolv\\.so.*"
+                ".*/libgcc_s\\.so.*"
+                ".*/libstdc\\+\\+\\.so.*"
+
+        RUNTIME DESTINATION bin
+        LIBRARY DESTINATION lib
+    )
+else()
+    install(TARGETS goatvision
+        RUNTIME DESTINATION bin
+    )
+endif()
+# Install web assets.
+install(DIRECTORY
+    "${CMAKE_CURRENT_SOURCE_DIR}/web/"
+    DESTINATION web
+)
+    
+if(UNIX AND NOT APPLE)
+
+    # Create /usr/bin/goatvision symlink.
+    install(CODE [[
+        set(link "$ENV{DESTDIR}/usr/bin/goatvision")
+
+        file(MAKE_DIRECTORY "$ENV{DESTDIR}/usr/bin")
+        file(REMOVE "${link}")
+
+        file(CREATE_LINK
+            "/opt/goatvision/bin/goatvision"
+            "${link}"
+            SYMBOLIC
+        )
+    ]])
+
+endif()

@@ -43,7 +43,13 @@ int main(int argc, char *argv[])
     std::jthread webServerThread([](std::stop_token stop_token)
                                  { 
             constexpr int port = 5800;
-            std::filesystem::path root = executable_directory() / "web";
+            std::filesystem::path root = executable_directory().parent_path() / "web";
+
+            if(!std::filesystem::exists(root))
+            {
+                std::cerr << "Web root directory does not exist: " << root << std::endl;
+                return;
+            }
 
             AsyncFileStreamer asyncFileStreamer(root);
 
