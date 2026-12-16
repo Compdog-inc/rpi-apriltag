@@ -18,14 +18,16 @@ fi
 
 cat /proc/sys/fs/binfmt_misc/qemu-aarch64
 
-# Mount necessary filesystems for chroot environment
+# Mount virtual filesystems for chroot environment
+echo "Mounting virtual filesystems to $ROOTFS"
+
 mount --bind /dev "$ROOTFS/dev"
 mount --bind /dev/pts "$ROOTFS/dev/pts"
 mount -t proc proc "$ROOTFS/proc"
 mount -t sysfs sysfs "$ROOTFS/sys"
 mount --bind /run "$ROOTFS/run"
 
-echo "Mounted /dev, /dev/pts, /proc, /sys, and /run to $ROOTFS"
+echo "Mounted virtual filesystems"
 
 # Run the image setup script inside the chroot environment
 echo "Running image setup script inside chroot environment"

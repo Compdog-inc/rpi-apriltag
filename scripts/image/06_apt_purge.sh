@@ -32,3 +32,7 @@ apt purge -y \
 apt autoremove --purge
 apt clean
 apt autoclean
+
+# Remove apt lists to reduce image size
+echo "Removing apt lists"
+rm -rf /var/lib/apt/lists/*
