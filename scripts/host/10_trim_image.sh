@@ -19,6 +19,23 @@ if [[ "$TYPE" != "ext4" ]]; then
     exit 1
 fi
 
+echo "Checking whether partition is mounted..."
+
+if findmnt -rn -S "$ROOTFS_PARTITION" >/dev/null; then
+    echo "ERROR: Partition is still mounted:"
+    findmnt -S "$ROOTFS_PARTITION"
+    exit 1
+fi
+
+echo "Checking for processes using partition..."
+
+if fuser "$ROOTFS_PARTITION" 2>/dev/null; then
+    echo "ERROR: Partition is still being used by another process"
+    exit 1
+fi
+
+echo "Filesystem is available"
+
 echo "Checking filesystem..."
 e2fsck -f "$ROOTFS_PARTITION"
 

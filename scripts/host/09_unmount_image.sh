@@ -25,3 +25,16 @@ echo "Used bytes: $USED_BYTES"
 
 echo "Unmounting root filesystem"
 umount "$ROOTFS"
+
+sync
+udevadm settle
+
+echo "Verifying root filesystem is unmounted..."
+
+if findmnt -rn -S "$ROOTFS_PARTITION" >/dev/null; then
+    echo "ERROR: $ROOTFS_PARTITION is still mounted:"
+    findmnt -S "$ROOTFS_PARTITION"
+    exit 1
+fi
+
+echo "Root filesystem successfully unmounted"
