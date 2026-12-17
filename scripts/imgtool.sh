@@ -126,8 +126,6 @@ is_cache_image() {
     [[ "$1" == *.cache.img ]]
 }
 
-# Version
-
 load_version() {
     [[ -f "$VERSION_FILE" ]] || die "Version file not found: $VERSION_FILE"
 
@@ -143,8 +141,6 @@ load_version() {
 
     info "Goatvision version: $version"
 }
-
-# Base image selection
 
 find_base_image() {
     local use_cache="$1"
@@ -225,6 +221,13 @@ configure_image_copy() {
     fi
 }
 
+run_build_script() {
+    (
+        cd "$REPO_ROOT/scripts/host"
+        "$BUILD_SCRIPT"
+    )
+}
+
 # Targets
 
 clean() {
@@ -297,7 +300,7 @@ build() {
     configure_base_image_environment
     configure_image_copy
 
-    "$BUILD_SCRIPT"
+    run_build_script
 
     info "Build completed successfully"
     info "Build image: $OUTPUT_IMAGE"
@@ -358,7 +361,7 @@ package() {
         export REMOVE_OUTPUT_IMAGE=1
     fi
 
-    "$BUILD_SCRIPT"
+    run_build_script
 
     info "Packaging completed successfully"
 
