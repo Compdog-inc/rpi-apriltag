@@ -29,8 +29,14 @@ mount --bind /run "$ROOTFS/run"
 
 echo "Mounted virtual filesystems"
 
-# Run the image setup script inside the chroot environment
-echo "Running image setup script inside chroot environment"
-chroot "$ROOTFS" "/usr/src/goatvision/scripts/image/image_setup.sh"
+if [[ "$SKIP_IMAGE_SETUP" == 1 ]]; then
+    echo "Skipping image setup script inside chroot environment"
+else
 
-echo "Image setup script completed"
+    # Run the image setup script inside the chroot environment
+    echo "Running image setup script inside chroot environment"
+    echo "Set SKIP_IMAGE_SETUP=1 to skip image setup"
+    chroot "$ROOTFS" "/usr/src/goatvision/scripts/image/image_setup.sh"
+
+    echo "Image setup script completed"
+fi
