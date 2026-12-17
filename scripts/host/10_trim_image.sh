@@ -7,7 +7,7 @@ set -Eeuo pipefail
 echo "Flushing filesystem writes"
 sync
 
-PADDING_BYTES=$((512 * 1024 * 1024))  # 512 MiB
+PADDING_BYTES=$((256 * 1024 * 1024))  # 256 MiB
 SECTOR_SIZE=512
 ALIGN_SECTORS=8192  # 4 MiB alignment
 
