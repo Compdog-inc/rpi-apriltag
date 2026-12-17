@@ -29,11 +29,12 @@ apt purge -y \
     cppcheck clang-tidy \
     python3-dev python3-venv python3-pip \
     libgstreamer1.0-dev \
-    libgstreamer-plugins-base1.0-dev
+    libgstreamer-plugins-base1.0-dev \
+    2>/dev/null || true
 
-apt autoremove --purge
-apt clean
-apt autoclean
+apt autoremove --purge || true
+apt clean  || true
+apt autoclean || true
 
 # Remove apt lists to reduce image size
 echo "Removing apt lists"

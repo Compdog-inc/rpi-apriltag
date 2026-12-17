@@ -26,6 +26,7 @@ systemctl disable --now \
  apt-daily.timer \
  apt-daily-upgrade.timer \
  man-db.timer \
+ 2>/dev/null \
  || true
 
 # Set default target to multi-user.target (non-graphical)
