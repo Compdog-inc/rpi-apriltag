@@ -3,13 +3,26 @@
 # Make sure script exits as soon as any command fails
 set -Eeuo pipefail
 
-# Build wiringOP library (already installed in the base image)
-cd /usr/src/wiringOP
-./build
+# If BUILD_FROM_CACHE is set to 1, skip building libraries
+BUILD_FROM_CACHE="${BUILD_FROM_CACHE:-0}"
+
+if [[ "$BUILD_FROM_CACHE" == "1" ]]; then
+    echo "BUILD_FROM_CACHE is set to 1, skipping building wiringOP."
+else
+    echo "Building wiringOP library..."
+    echo "Set BUILD_FROM_CACHE=1 to skip this step."
+
+    # Build wiringOP library (already installed in the base image)
+    cd /usr/src/wiringOP
+    ./build
+fi
 
 # Build goatvision (pre-populated from host)
 cd /usr/src/goatvision
 
+echo "Building goatvision..."
+
+# Always reconfigure cmake even from cache just to be safe
 /usr/local/bin/cmake -S . -B build \
     -G Ninja \
     -DCMAKE_BUILD_TYPE=Release \
@@ -17,6 +30,17 @@ cd /usr/src/goatvision
     -DPLATFORM=orangepi_zero_2w
 
 /usr/local/bin/cmake --build build -j$(nproc)
+
+# If BUILD_ONLY is set to 1, skip the install step
+BUILD_ONLY="${BUILD_ONLY:-0}"
+
+if [[ "$BUILD_ONLY" == "1" ]]; then
+    echo "BUILD_ONLY is set to 1, skipping install step."
+    exit 0
+fi
+
+echo "Installing goatvision to /opt/goatvision..."
+echo "Set BUILD_ONLY=1 to skip this step."
 
 # Install to /opt/goatvision
 /usr/local/bin/cmake --install build

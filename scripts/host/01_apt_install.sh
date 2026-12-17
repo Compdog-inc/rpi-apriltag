@@ -3,17 +3,26 @@
 # Make sure script exits as soon as any command fails
 set -Eeuo pipefail
 
-# Install required packages for building the image
-apt update
+SKIP_PACKAGE_INSTALL="${SKIP_PACKAGE_INSTALL:-0}"
 
-apt install -y \
-    git \
-    qemu-user-static \
-    binfmt-support \
-    debootstrap \
-    parted \
-    fdisk \
-    kpartx \
-    rsync \
-    file \
-    util-linux
+if [[ "$SKIP_PACKAGE_INSTALL" == "1" ]]; then
+    echo "SKIP_PACKAGE_INSTALL is set to 1, skipping package update and installation."
+else
+    echo "Installing required packages for building the image..."
+    echo "Set SKIP_PACKAGE_INSTALL=1 to skip this step."
+
+    # Install required packages for building the image
+    apt update
+
+    apt install -y \
+        git \
+        qemu-user-static \
+        binfmt-support \
+        debootstrap \
+        parted \
+        fdisk \
+        kpartx \
+        rsync \
+        file \
+        util-linux
+fi

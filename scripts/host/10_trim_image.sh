@@ -111,5 +111,5 @@ losetup -d "$LOOP_DEVICE"
 
 echo
 echo "Image trimming complete."
-echo "Final image size: $((FINAL_BYTES / 1024 / 1024)) MiB"
+echo "Final image size: $((FINAL_BYTES / 1024 / 1024 / 1024)) GiB"
 echo "Image: $OUTPUT_IMAGE"

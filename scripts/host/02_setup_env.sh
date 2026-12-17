@@ -13,12 +13,25 @@ echo "Repo root directory: $REPO_ROOT"
 export WORKSPACE="$REPO_ROOT/build/orangepi-build"
 echo "Workspace directory: $WORKSPACE"
 
-# Base image path
-export BASE_IMAGE="$WORKSPACE/images/Orangepizero2w_1.0.0_debian_bookworm_server_linux6.1.31.img"
+# Ensure base image is defined and exists
+if [[ -z "${BASE_IMAGE:-}" ]]; then
+    echo "BASE_IMAGE environment variable is not set. Please set it to the path of the base image."
+    exit 1
+fi
+
+if [[ ! -f "$BASE_IMAGE" ]]; then
+    echo "Base image file does not exist: $BASE_IMAGE"
+    exit 1
+fi
+
 echo "Base image path: $BASE_IMAGE"
 
-# Output image path
-export OUTPUT_IMAGE="$WORKSPACE/output/goatvision-v1.0.0-linuxarm64_orangepizero2w.img"
+# Ensure output image path is defined
+if [[ -z "${OUTPUT_IMAGE:-}" ]]; then
+    echo "OUTPUT_IMAGE environment variable is not set. Please set it to the desired output image path."
+    exit 1
+fi
+
 echo "Output image path: $OUTPUT_IMAGE"
 
 # Root filesystem mount point

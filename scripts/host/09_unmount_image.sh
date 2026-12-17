@@ -34,6 +34,7 @@ echo "Verifying root filesystem is unmounted..."
 if findmnt -rn -S "$ROOTFS_PARTITION" >/dev/null; then
     echo "ERROR: $ROOTFS_PARTITION is still mounted:"
     findmnt -S "$ROOTFS_PARTITION"
+    echo "Please continue later with 'sudo SKIP_IMAGE_COPY=1 SKIP_IMAGE_SETUP=1 ./build_image.sh'"
     exit 1
 fi
 
