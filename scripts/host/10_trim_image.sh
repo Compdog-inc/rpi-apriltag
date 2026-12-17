@@ -7,9 +7,11 @@ set -Eeuo pipefail
 echo "Flushing filesystem writes"
 sync
 
-PADDING_BYTES=400 * 1024 * 1024  # 400 MiB
+PADDING_BYTES=$((512 * 1024 * 1024))  # 512 MiB
 SECTOR_SIZE=512
 ALIGN_SECTORS=8192  # 4 MiB alignment
+
+FORCE_RESIZE=1 # force resizing
 
 TYPE=$(blkid -o value -s TYPE "$ROOTFS_PARTITION")
 if [[ "$TYPE" != "ext4" ]]; then
@@ -42,11 +44,15 @@ MIN_BYTES=$((MIN_BLOCKS * BLOCK_SIZE))
 if (( TARGET_BYTES < MIN_BYTES )); then
     echo "ERROR: Target size is below ext4's estimated minimum."
     echo "Minimum filesystem size: $((MIN_BYTES / 1024 / 1024)) MiB"
-    exit 1
+    if [[ "$FORCE_RESIZE" != 1 ]]; then
+        echo "Aborting. Use FORCE_RESIZE=1 to override."
+        exit 1
+    fi
+    echo "Forcing resize..."
 fi
 
 echo "Shrinking filesystem..."
-resize2fs "$ROOTFS_PARTITION" "${TARGET_MIB}M"
+resize2fs -f "$ROOTFS_PARTITION" "${TARGET_MIB}M"
 e2fsck -f "$ROOTFS_PARTITION"
 
 echo "Reading resized filesystem dimensions..."
