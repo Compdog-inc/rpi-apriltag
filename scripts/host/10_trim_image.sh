@@ -82,7 +82,7 @@ END=$((START + PARTITION_SECTORS - 1))
 FINAL_BYTES=$(((END + 1) * SECTOR_SIZE))
 
 echo "Resizing partition..."
-parted "$OUTPUT_IMAGE" --script unit s resizepart 1 "${END}s"
+parted ---pretend-input-tty "$OUTPUT_IMAGE" unit s resizepart 1 "${END}s" <<< "Yes"
 
 echo "Trimming image file..."
 truncate -s "$FINAL_BYTES" "$OUTPUT_IMAGE"
