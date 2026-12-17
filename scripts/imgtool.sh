@@ -361,7 +361,12 @@ package() {
     "$BUILD_SCRIPT"
 
     info "Packaging completed successfully"
-    info "Output image: $OUTPUT_IMAGE"
+
+    if [[ "$no_compress" == "1" ]]; then
+        info "Output image: $OUTPUT_IMAGE"
+    else
+        info "Output image: ${OUTPUT_IMAGE}.xz"
+    fi
 }
 
 # Argument parsing
