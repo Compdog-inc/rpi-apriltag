@@ -15,12 +15,12 @@ echo "Workspace directory: $WORKSPACE"
 
 # Ensure base image is defined and exists
 if [[ -z "${BASE_IMAGE:-}" ]]; then
-    echo "BASE_IMAGE environment variable is not set. Please set it to the path of the base image."
+    echo "BASE_IMAGE environment variable is not set. Please set it to the path of the base image." >&2
     exit 1
 fi
 
 if [[ ! -f "$BASE_IMAGE" ]]; then
-    echo "Base image file does not exist: $BASE_IMAGE"
+    echo "Base image file does not exist: $BASE_IMAGE" >&2
     exit 1
 fi
 
@@ -28,7 +28,7 @@ echo "Base image path: $BASE_IMAGE"
 
 # Ensure output image path is defined
 if [[ -z "${OUTPUT_IMAGE:-}" ]]; then
-    echo "OUTPUT_IMAGE environment variable is not set. Please set it to the desired output image path."
+    echo "OUTPUT_IMAGE environment variable is not set. Please set it to the desired output image path." >&2
     exit 1
 fi
 

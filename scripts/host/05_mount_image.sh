@@ -18,7 +18,7 @@ blkid "$ROOTFS_PARTITION"
 
 TYPE=$(blkid -o value -s TYPE "$ROOTFS_PARTITION")
 if [[ "$TYPE" != "ext4" ]]; then
-    echo "Expected ext4, found: $TYPE"
+    echo "Expected ext4, found: $TYPE" >&2
     exit 1
 fi
 

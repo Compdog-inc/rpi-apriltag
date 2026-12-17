@@ -15,22 +15,22 @@ FORCE_RESIZE=1 # force resizing
 
 TYPE=$(blkid -o value -s TYPE "$ROOTFS_PARTITION")
 if [[ "$TYPE" != "ext4" ]]; then
-    echo "Expected ext4, found: $TYPE"
+    echo "Expected ext4, found: $TYPE" >&2
     exit 1
 fi
 
 echo "Checking whether partition is mounted..."
 
 if findmnt -rn -S "$ROOTFS_PARTITION" >/dev/null; then
-    echo "ERROR: Partition is still mounted:"
-    findmnt -S "$ROOTFS_PARTITION"
+    echo "ERROR: Partition is still mounted:" >&2
+    findmnt -S "$ROOTFS_PARTITION" >&2
     exit 1
 fi
 
 echo "Checking for processes using partition..."
 
 if fuser "$ROOTFS_PARTITION" 2>/dev/null; then
-    echo "ERROR: Partition is still being used by another process"
+    echo "ERROR: Partition is still being used by another process" >&2
     exit 1
 fi
 
@@ -52,20 +52,20 @@ BLOCK_SIZE=$(dumpe2fs -h "$ROOTFS_PARTITION" 2>/dev/null |
     awk -F: '/^Block size:/ {gsub(/ /,"",$2); print $2}')
 
 if [[ -z "$MIN_BLOCKS" || -z "$BLOCK_SIZE" ]]; then
-    echo "Could not determine filesystem minimum size."
+    echo "Could not determine filesystem minimum size." >&2
     exit 1
 fi
 
 MIN_BYTES=$((MIN_BLOCKS * BLOCK_SIZE))
 
 if (( TARGET_BYTES < MIN_BYTES )); then
-    echo "ERROR: Target size is below ext4's estimated minimum."
-    echo "Minimum filesystem size: $((MIN_BYTES / 1024 / 1024)) MiB"
+    echo "ERROR: Target size is below ext4's estimated minimum." >&2
+    echo "Minimum filesystem size: $((MIN_BYTES / 1024 / 1024)) MiB" >&2
     if [[ "$FORCE_RESIZE" != 1 ]]; then
-        echo "Aborting. Use FORCE_RESIZE=1 to override."
+        echo "Aborting. Use FORCE_RESIZE=1 to override." >&2
         exit 1
     fi
-    echo "Forcing resize..."
+    echo "Forcing resize anyway" >&2
 fi
 
 echo "Shrinking filesystem..."
@@ -89,7 +89,7 @@ START=$(parted -m "$OUTPUT_IMAGE" unit s print |
     awk -F: '$1=="1" {gsub(/s/,"",$2); print $2}')
 
 if [[ -z "$START" ]]; then
-    echo "Could not determine partition start."
+    echo "Could not determine partition start." >&2
     exit 1
 fi
 

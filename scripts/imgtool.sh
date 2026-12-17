@@ -1,12 +1,466 @@
-#!/bin/bash
+#!/usr/bin/env bash
+
+#
+# imgtool.sh - Build toolchain for goatvision
+#
+# Usage: sudo imgtool.sh [target] [options]
+#
+# Targets:
+#   clean       Clean the build workspace
+#   build       Build a reusable goatvision cache image
+#   package     Build and package the goatvision image
+#
+# Shared options (build and package):
+#   -b, --base-image <path>     Base image relative to workspace/images
+#   --no-cache                  Do not use cache images
+#   -o, --output-image <path>   Output image relative to workspace/output
+#
+# Package options:
+#   --no-trim                   Skip image trimming
+#   --no-compress               Skip image compression
+#   --keep-uncompressed         Keep uncompressed output after compression
+#
+
+# Setup
 
 # Make sure script exits as soon as any command fails
 set -Eeuo pipefail
 
-# Repo root directory
-export REPO_ROOT=$(git rev-parse --show-toplevel)
-# Workspace directory for building the image
-export WORKSPACE="$REPO_ROOT/build/orangepi-build"
+SCRIPT_NAME="$(basename "$0")"
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
-export BASE_IMAGE="$WORKSPACE/images/Orangepizero2w_1.0.0_debian_bookworm_server_linux6.1.31.img"
-export OUTPUT_IMAGE="$WORKSPACE/output/goatvision-v1.0.0-linuxarm64_orangepizero2w.img"
+# Make sure we are running as root
+if [[ "$EUID" -ne 0 ]]; then
+    echo "$SCRIPT_NAME must be run as root. Please run with sudo or as root user." >&2
+    exit 1
+fi
+
+REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel)"
+
+WORKSPACE="$REPO_ROOT/build/orangepi-build"
+
+IMAGES_DIR="$WORKSPACE/images"
+OUTPUT_DIR="$WORKSPACE/output"
+ROOTFS_DIR="$WORKSPACE/rootfs"
+
+BUILD_SCRIPT="$REPO_ROOT/scripts/host/build_image.sh"
+VERSION_FILE="$REPO_ROOT/version"
+
+DEFAULT_OUTPUT_IMAGE=""
+
+BASE_IMAGE=""
+OUTPUT_IMAGE=""
+
+# Helpers
+
+die() {
+    echo "Error: $*" >&2
+    exit 1
+}
+
+info() {
+    echo "[imgtool] $*"
+}
+
+usage() {
+    cat <<EOF
+Usage: sudo $SCRIPT_NAME <target> [options]
+
+Targets:
+  clean                       Clean the build workspace
+  build                       Build a reusable cache image
+  package                     Build and package the goatvision image
+
+Shared options (build and package):
+  -b, --base-image <path>     Base image relative to images directory
+      --no-cache              Do not use cache images
+  -o, --output-image <path>   Output image relative to output directory
+
+Package options:
+      --no-trim               Skip image trimming
+      --no-compress           Skip image compression
+      --keep-uncompressed     Keep uncompressed output after compression
+
+General options:
+  -h, --help                  Show this help message
+
+Examples:
+  sudo $SCRIPT_NAME clean
+  sudo $SCRIPT_NAME build
+  sudo $SCRIPT_NAME build --no-cache
+  sudo $SCRIPT_NAME build -b goatvision.cache.img
+  sudo $SCRIPT_NAME build -o custom-cache.img
+  sudo $SCRIPT_NAME package
+  sudo $SCRIPT_NAME package --no-trim
+  sudo $SCRIPT_NAME package --no-compress
+  sudo $SCRIPT_NAME package --keep-uncompressed
+  sudo $SCRIPT_NAME package -b goatvision.cache.img -o custom.img
+EOF
+}
+
+require_argument() {
+    local option="$1"
+    local value="${2:-}"
+
+    [[ -n "$value" ]] || die "Option '$option' requires an argument."
+}
+
+validate_build_script() {
+    [[ -f "$BUILD_SCRIPT" ]] || die "Build script not found: $BUILD_SCRIPT"
+
+    chmod +x "$BUILD_SCRIPT"
+}
+
+resolve_image_path() {
+    local directory="$1"
+    local path="$2"
+
+    if [[ "$path" = /* ]]; then
+        echo "$path"
+    else
+        echo "$directory/$path"
+    fi
+}
+
+is_cache_image() {
+    [[ "$1" == *.cache.img ]]
+}
+
+# Version
+
+load_version() {
+    [[ -f "$VERSION_FILE" ]] || die "Version file not found: $VERSION_FILE"
+
+    local version
+
+    version="$(<"$VERSION_FILE")"
+    version="${version//$'\r'/}"
+    version="${version//$'\n'/}"
+
+    [[ -n "$version" ]] || die "Version file is empty: $VERSION_FILE"
+
+    DEFAULT_OUTPUT_IMAGE="goatvision-${version}-linuxarm64_orangepizero2w.img"
+
+    info "Goatvision version: $version"
+}
+
+# Base image selection
+
+find_base_image() {
+    local use_cache="$1"
+
+    local cache_images=()
+    local regular_images=()
+    local image
+
+    [[ -d "$IMAGES_DIR" ]] || die "Images directory not found: $IMAGES_DIR"
+
+    shopt -s nullglob
+
+    for image in "$IMAGES_DIR"/*.img; do
+        if is_cache_image "$image"; then
+            cache_images+=("$image")
+        else
+            regular_images+=("$image")
+        fi
+    done
+
+    shopt -u nullglob
+
+    if [[ "$use_cache" == "1" && ${#cache_images[@]} -gt 0 ]]; then
+        echo "${cache_images[0]}"
+    elif [[ ${#regular_images[@]} -gt 0 ]]; then
+        echo "${regular_images[0]}"
+    else
+        die "No suitable base images found in $IMAGES_DIR"
+    fi
+}
+
+select_base_image() {
+    local use_cache="$1"
+
+    if [[ -n "$BASE_IMAGE" ]]; then
+        BASE_IMAGE="$(resolve_image_path "$IMAGES_DIR" "$BASE_IMAGE")"
+    else
+        BASE_IMAGE="$(find_base_image "$use_cache")"
+    fi
+
+    [[ -f "$BASE_IMAGE" ]] || die "Base image not found: $BASE_IMAGE"
+}
+
+# Build script environment configuration
+
+reset_build_environment() {
+    # Prevent inherited environment variables from changing pipeline behavior
+
+    unset BUILD_ONLY
+    unset BUILD_FROM_CACHE
+    unset SKIP_PACKAGE_INSTALL
+    unset SKIP_IMAGE_COPY
+    unset SKIP_IMAGE_SETUP
+    unset SKIP_IMAGE_TRIM
+    unset SKIP_IMAGE_COMPRESS
+    unset REMOVE_OUTPUT_IMAGE
+}
+
+configure_base_image_environment() {
+    # Both build and package reuse the configured environment when
+    # the selected base image is a cache image
+
+    if is_cache_image "$BASE_IMAGE"; then
+        export BUILD_FROM_CACHE=1
+        export SKIP_PACKAGE_INSTALL=1
+        info "Using build cache image"
+    else
+        info "Using regular base image"
+    fi
+}
+
+configure_image_copy() {
+    # Only skip image copying when input and output are the same
+
+    if [[ "$BASE_IMAGE" == "$OUTPUT_IMAGE" ]]; then
+        export SKIP_IMAGE_COPY=1
+        info "Skipping image copy (base and output images are identical)"
+    fi
+}
+
+# Targets
+
+clean() {
+    info "Cleaning build workspace"
+
+    # Remove rootfs and output directories
+    if [[ -d "$ROOTFS_DIR" ]]; then
+        rm -rf -- "$ROOTFS_DIR"
+        info "Removed $ROOTFS_DIR"
+    fi
+
+    if [[ -d "$OUTPUT_DIR" ]]; then
+        rm -rf -- "$OUTPUT_DIR"
+        info "Removed $OUTPUT_DIR"
+    fi
+
+    # Remove cache images
+    if [[ -d "$IMAGES_DIR" ]]; then
+        local cache_images=()
+
+        shopt -s nullglob
+        cache_images=("$IMAGES_DIR"/*.cache.img)
+        shopt -u nullglob
+
+        if [[ ${#cache_images[@]} -gt 0 ]]; then
+            rm -f -- "${cache_images[@]}"
+            info "Removed ${#cache_images[@]} cache image(s)"
+        else
+            info "No cache images to remove"
+        fi
+    fi
+
+    info "Clean completed"
+}
+
+build() {
+    local use_cache="$1"
+
+    validate_build_script
+    select_base_image "$use_cache"
+
+    # Determines output image based on if base image is a cache image or not
+    # If the base image is a cache image, the output defaults to the same cache image
+    # Otherwise, the output defaults to a new cache image with the same name as the base image but with a .cache.img extension
+
+    if [[ -n "$OUTPUT_IMAGE" ]]; then
+        OUTPUT_IMAGE="$(resolve_image_path "$OUTPUT_DIR" "$OUTPUT_IMAGE")"
+    elif is_cache_image "$BASE_IMAGE"; then
+        OUTPUT_IMAGE="$BASE_IMAGE"
+    else
+        OUTPUT_IMAGE="${BASE_IMAGE%.img}.cache.img"
+    fi
+
+    info "Building goatvision cache"
+    info "Base image:   $BASE_IMAGE"
+    info "Output image: $OUTPUT_IMAGE"
+
+    reset_build_environment
+
+    export BASE_IMAGE
+    export OUTPUT_IMAGE
+
+    # Don't finalize or clean up the image
+    export BUILD_ONLY=1
+
+    # Don't package the image
+    export SKIP_IMAGE_TRIM=1
+    export SKIP_IMAGE_COMPRESS=1
+
+    configure_base_image_environment
+    configure_image_copy
+
+    "$BUILD_SCRIPT"
+
+    info "Build completed successfully"
+    info "Build image: $OUTPUT_IMAGE"
+}
+
+package() {
+    local use_cache="$1"
+    local no_trim="$2"
+    local no_compress="$3"
+    local keep_uncompressed="$4"
+
+    validate_build_script
+    select_base_image "$use_cache"
+
+    # Determine output image
+    if [[ -n "$OUTPUT_IMAGE" ]]; then
+        OUTPUT_IMAGE="$(resolve_image_path "$OUTPUT_DIR" "$OUTPUT_IMAGE")"
+    else
+        OUTPUT_IMAGE="$(resolve_image_path "$OUTPUT_DIR" "$DEFAULT_OUTPUT_IMAGE")"
+    fi
+
+    mkdir -p "$OUTPUT_DIR"
+
+    info "Packaging goatvision image"
+    info "Base image:   $BASE_IMAGE"
+    info "Output image: $OUTPUT_IMAGE"
+
+    reset_build_environment
+
+    export BASE_IMAGE
+    export OUTPUT_IMAGE
+
+    # Reuse cache if applicable
+    configure_base_image_environment
+
+    # Skip image copying only when base and output are identical
+    configure_image_copy
+
+    # Don't set BUILD_ONLY in order to package the image
+
+    # Trimming
+    if [[ "$no_trim" == "1" ]]; then
+        export SKIP_IMAGE_TRIM=1
+        info "Image trimming disabled"
+    fi
+
+    # Compression
+    if [[ "$no_compress" == "1" ]]; then
+        export SKIP_IMAGE_COMPRESS=1
+        info "Image compression disabled"
+    fi
+
+    # Remove uncompressed output by default
+    if [[ "$keep_uncompressed" == "1" ]]; then
+        export REMOVE_OUTPUT_IMAGE=0
+        info "Keeping uncompressed output image"
+    else
+        export REMOVE_OUTPUT_IMAGE=1
+    fi
+
+    "$BUILD_SCRIPT"
+
+    info "Packaging completed successfully"
+    info "Output image: $OUTPUT_IMAGE"
+}
+
+# Argument parsing
+
+TARGET="${1:-}"
+
+if [[ -z "$TARGET" ]]; then
+    usage
+    exit 1
+fi
+
+if [[ "$TARGET" == "-h" || "$TARGET" == "--help" ]]; then
+    usage
+    exit 0
+fi
+
+shift
+
+case "$TARGET" in
+    clean)
+        [[ $# -eq 0 ]] || die "The clean target does not accept options."
+
+        clean
+        ;;
+
+    build|package)
+
+        NO_CACHE=0
+        NO_TRIM=0
+        NO_COMPRESS=0
+        KEEP_UNCOMPRESSED=0
+
+        while [[ $# -gt 0 ]]; do
+            case "$1" in
+
+                -b|--base-image)
+                    require_argument "$1" "${2:-}"
+                    BASE_IMAGE="$2"
+                    shift 2
+                    ;;
+
+                --no-cache)
+                    NO_CACHE=1
+                    shift
+                    ;;
+
+                -o|--output-image)
+                    require_argument "$1" "${2:-}"
+                    OUTPUT_IMAGE="$2"
+                    shift 2
+                    ;;
+
+                --no-trim)
+                    [[ "$TARGET" == "package" ]] ||
+                        die "'--no-trim' is only available for package."
+
+                    NO_TRIM=1
+                    shift
+                    ;;
+
+                --no-compress)
+                    [[ "$TARGET" == "package" ]] ||
+                        die "'--no-compress' is only available for package."
+
+                    NO_COMPRESS=1
+                    shift
+                    ;;
+
+                --keep-uncompressed)
+                    [[ "$TARGET" == "package" ]] ||
+                        die "'--keep-uncompressed' is only available for package."
+
+                    KEEP_UNCOMPRESSED=1
+                    shift
+                    ;;
+
+                -h|--help)
+                    usage
+                    exit 0
+                    ;;
+
+                *)
+                    die "Unknown $TARGET option: $1"
+                    ;;
+            esac
+        done
+
+        if [[ "$TARGET" == "build" ]]; then
+            build "$((1 - NO_CACHE))"
+        else
+            load_version
+            package "$((1 - NO_CACHE))" "$NO_TRIM" "$NO_COMPRESS" "$KEEP_UNCOMPRESSED"
+        fi
+        ;;
+
+    # Invalid target
+
+    *)
+        die "Unknown target: $TARGET. Use '$SCRIPT_NAME --help' for usage."
+        ;;
+
+esac
