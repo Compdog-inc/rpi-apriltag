@@ -90,6 +90,9 @@ SKIP_IMAGE_TRIM="${SKIP_IMAGE_TRIM:-0}"
 
 if [[ "$SKIP_IMAGE_TRIM" == "1" ]]; then
     echo "Skipping image trim step"
+
+    echo "Unmounting loop device..."
+    losetup -d "$LOOP_DEVICE"
 else
     echo "Trimming image..."
     echo "Set SKIP_IMAGE_TRIM=1 to skip this step."
