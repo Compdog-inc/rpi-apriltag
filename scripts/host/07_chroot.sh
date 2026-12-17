@@ -29,7 +29,9 @@ mount --bind /run "$ROOTFS/run"
 
 echo "Mounted virtual filesystems"
 
-if [[ "$SKIP_IMAGE_SETUP" == 1 ]]; then
+SKIP_IMAGE_SETUP="${SKIP_IMAGE_SETUP:-0}"
+
+if [[ "$SKIP_IMAGE_SETUP" == "1" ]]; then
     echo "Skipping image setup script inside chroot environment"
 else
 

@@ -6,7 +6,9 @@ set -Eeuo pipefail
 # Create workspace directories and copy base image to output image
 mkdir -p "$WORKSPACE"/{images,rootfs,output}
 
-if [[ "$SKIP_IMAGE_COPY" == 1 ]]; then
+SKIP_IMAGE_COPY="${SKIP_IMAGE_COPY:-0}"
+
+if [[ "$SKIP_IMAGE_COPY" == "1" ]]; then
     echo "Skipping image copy step"
 else
     echo "Copying base image to output image"
