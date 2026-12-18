@@ -93,7 +93,7 @@ protected:
         output += timestamp;
         output += '.';
 
-        char ms[4]{};
+        char ms[5]{};
         std::snprintf(ms, sizeof(ms), "%03lld",
                       static_cast<long long>(milliseconds));
 
