@@ -90,8 +90,12 @@
 #endif
 
 #include <iostream>
+#include <map>
 #include <stdio.h>
 #include <string.h>
+#include <string>
+#include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #ifdef _WIN32
@@ -137,6 +141,7 @@ struct clientFrame
     uchar *outbuf;
     int outlen;
     SOCKET client;
+    std::string cameraId;
 };
 
 struct clientPayload
@@ -153,6 +158,7 @@ class MJPEGWriter
     int quality;
 
     std::vector<SOCKET> clients;
+    std::unordered_map<SOCKET, std::string> clientCameraIds;
 
     pthread_t thread_listen, thread_write;
 
@@ -160,7 +166,8 @@ class MJPEGWriter
     pthread_mutex_t mutex_cout = PTHREAD_MUTEX_INITIALIZER;
     pthread_mutex_t mutex_writer = PTHREAD_MUTEX_INITIALIZER;
 
-    Mat lastFrame;
+    std::unordered_map<std::string, Mat> lastFrames;
+    std::unordered_map<std::string, std::string> cameraNames;
     int port;
 
     bool winsock_initialized = false;
@@ -356,20 +363,74 @@ public:
         pthread_join(thread_write, NULL);
     }
 
-    void write(Mat frame)
+    void registerCamera(const std::string &cameraId, const std::string &cameraName)
+    {
+        pthread_mutex_lock(&mutex_writer);
+        cameraNames[cameraId] = cameraName;
+        if (lastFrames.find(cameraId) == lastFrames.end())
+            lastFrames[cameraId] = createDisconnectedFrame(cameraId, cameraName);
+        pthread_mutex_unlock(&mutex_writer);
+    }
+
+    void unregisterCamera(const std::string &cameraId)
+    {
+        pthread_mutex_lock(&mutex_client);
+        for (auto client = clients.begin(); client != clients.end();)
+        {
+            const auto mapped = clientCameraIds.find(*client);
+            if (mapped != clientCameraIds.end() && mapped->second == cameraId)
+            {
+                SHUTDOWN_SOCKET(*client);
+                CLOSE_SOCKET(*client);
+                clientCameraIds.erase(mapped);
+                client = clients.erase(client);
+            }
+            else
+            {
+                ++client;
+            }
+        }
+        pthread_mutex_unlock(&mutex_client);
+
+        pthread_mutex_lock(&mutex_writer);
+        cameraNames.erase(cameraId);
+        lastFrames.erase(cameraId);
+        pthread_mutex_unlock(&mutex_writer);
+    }
+
+    void write(const std::string &cameraId, Mat frame)
     {
         pthread_mutex_lock(&mutex_writer);
 
         if (!frame.empty())
         {
-            lastFrame.release();
-            lastFrame = frame.clone();
+            lastFrames[cameraId] = frame.clone();
         }
 
         pthread_mutex_unlock(&mutex_writer);
     }
 
+    void setDisconnected(const std::string &cameraId, const std::string &cameraName)
+    {
+        pthread_mutex_lock(&mutex_writer);
+        cameraNames[cameraId] = cameraName;
+        lastFrames[cameraId] = createDisconnectedFrame(cameraId, cameraName);
+        pthread_mutex_unlock(&mutex_writer);
+    }
+
 private:
+    static Mat createDisconnectedFrame(const std::string &cameraId, const std::string &cameraName)
+    {
+        Mat frame(480, 640, CV_8UC3, Scalar(10, 12, 16));
+        putText(frame, "CAMERA NOT CONNECTED", Point(75, 215),
+                FONT_HERSHEY_SIMPLEX, 1.0, Scalar(80, 120, 245), 2, LINE_AA);
+        putText(frame, cameraName, Point(75, 265),
+                FONT_HERSHEY_SIMPLEX, 0.65, Scalar(220, 220, 220), 1, LINE_AA);
+        putText(frame, cameraId, Point(75, 305),
+                FONT_HERSHEY_SIMPLEX, 0.45, Scalar(145, 150, 160), 1, LINE_AA);
+        return frame;
+    }
+
     void Listener();
     void Writer();
     void ClientWrite(clientFrame &cf);

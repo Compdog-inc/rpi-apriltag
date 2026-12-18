@@ -2,9 +2,16 @@
 
 #include <array>
 #include <optional>
+#include <string>
 
 #include <thread>
 #include <unordered_set>
+
+extern "C"
+{
+#include <apriltag.h>
+#include <tagCircle21h7.h>
+}
 
 #include "Eigen/Dense"
 #include "opencv2/geometry.hpp"
@@ -15,6 +22,18 @@
 
 #include "logger.h"
 
+struct ApriltagDetectorSettings
+{
+    double decimate = 1.0;
+    double blur = 0.0;
+    uint8_t threads = 4;
+    double decisionMargin = 30.0;
+    bool refineEdges = true;
+    bool poseEstimation = false;
+    bool alwaysUseSingleTagPoseEstimation = false;
+    std::string singleTagPoseAlgorithm = "closestToFloor";
+};
+
 /**
  * @brief Wrapper class around a camera that includes calibration
  * data and update timestamping.
@@ -24,6 +43,7 @@ class CalibratedCamera
 public:
     CalibratedCamera(Camera &&camera, Transform3d robotToCamera,
                      Eigen::Matrix3d cameraMatrix, std::array<double, 8> distortionCoeffs);
+    ~CalibratedCamera();
 
     static Eigen::Matrix3d createCameraMatrix(double fx, double fy, double cx, double cy);
 
@@ -63,6 +83,28 @@ public:
      * @brief Returns true if the camera is connected and responding.
      */
     bool isConnected();
+
+    CameraSettings getCameraSettings() const
+    {
+        return camera.getSettings();
+    }
+
+    bool setCameraSettings(const CameraSettings &settings)
+    {
+        return camera.setSettings(settings);
+    }
+
+    void setCameraMatrix(const Eigen::Matrix3d &cameraMatrix);
+
+    ApriltagDetectorSettings getDetectorSettings() const
+    {
+        return detectorSettings;
+    }
+
+    void setDetectorSettings(const ApriltagDetectorSettings &settings)
+    {
+        detectorSettings = settings;
+    }
 
     /**
      * @brief Sets the transform from the robot to the camera frame.
@@ -154,6 +196,10 @@ private:
     std::pair<double, double> cursor = {0.0, 0.0};
 
     std::unordered_set<uint8_t> tagIdFilter;
+
+    apriltag_detector_t *detector = nullptr;
+    apriltag_family_t *tagFamily = nullptr;
+    ApriltagDetectorSettings detectorSettings;
 
     uint64_t lastUpdateTimestampUs = 0;
 

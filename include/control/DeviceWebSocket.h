@@ -1,0 +1,38 @@
+#pragma once
+
+#include <filesystem>
+#include <functional>
+#include <mutex>
+#include <nlohmann/json.hpp>
+#include <stop_token>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+class DeviceWebSocket
+{
+public:
+    explicit DeviceWebSocket(std::filesystem::path webRoot, int port);
+    ~DeviceWebSocket() = default;
+
+    void run(std::stop_token stopToken);
+    void publish(nlohmann::json state);
+    void publishCameraTelemetry(const std::string &cameraId, const nlohmann::json &snapshot);
+    bool hasCameraSubscribers(const std::string &cameraId) const;
+    void respond(nlohmann::json message);
+    std::vector<nlohmann::json> takeCommands();
+
+private:
+    std::filesystem::path webRoot;
+    int port;
+    std::mutex stateMutex;
+    std::mutex commandMutex;
+    std::mutex loopMutex;
+    mutable std::mutex subscriptionMutex;
+    nlohmann::json latestState;
+    std::vector<nlohmann::json> commands;
+    std::unordered_map<std::string, size_t> cameraSubscribers;
+    void *loop = nullptr;
+    std::function<void(const std::string &)> broadcast;
+    std::function<void(const std::string &, const std::string &)> broadcastCameraTelemetry;
+};

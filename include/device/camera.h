@@ -38,6 +38,7 @@ struct CameraDevice
 {
     std::string name;
     std::string path;
+    std::string id;
 
     std::vector<CameraMode> supportedModes;
 
@@ -77,11 +78,13 @@ public:
     bool isOpened() const;
 
     bool grabFrame();
+    bool setSettings(const CameraSettings &settings);
 
     cv::Mat &getGrayFrame();
     cv::Mat &getBgrFrame();
 
     CameraSettings &getSettings();
+    const CameraSettings &getSettings() const;
 
     uint16_t getWidth() const { return width; }
     uint16_t getHeight() const { return height; }

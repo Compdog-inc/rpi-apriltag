@@ -1,0 +1,318 @@
+#include "control/DeviceWebSocket.h"
+
+#include <App.h>
+
+#include <algorithm>
+#include <functional>
+#include <string_view>
+
+#include "aio/AsyncFileStreamer.h"
+#include "logger.h"
+
+namespace
+{
+    struct SocketData
+    {
+        std::string dashboardCameraId;
+    };
+
+    using Socket = uWS::WebSocket<false, true, SocketData>;
+
+    nlohmann::json stateMessage(const nlohmann::json &state)
+    {
+        return {{"type", "state"}, {"data", state}};
+    }
+}
+
+void DeviceWebSocket::publishCameraTelemetry(
+    const std::string &cameraId, const nlohmann::json &snapshot)
+{
+    if (!hasCameraSubscribers(cameraId))
+        return;
+
+    const nlohmann::json vision = snapshot.value("vision", nlohmann::json::object());
+    const nlohmann::json message = {
+        {"type", "cameraTelemetry"},
+        {"cameraId", cameraId},
+        {"metrics", snapshot.value("metrics", nlohmann::json::object())},
+        {"vision",
+         {
+             {"targets", vision.value("targets", nlohmann::json::array())},
+             {"robotPose", vision.value("robotPose", nlohmann::json(nullptr))},
+         }},
+    };
+    const std::string payload = message.dump();
+    std::lock_guard lock(loopMutex);
+    if (loop != nullptr)
+    {
+        static_cast<uWS::Loop *>(loop)->defer([this, cameraId, payload]
+                                             {
+                                                 if (broadcastCameraTelemetry)
+                                                     broadcastCameraTelemetry(cameraId, payload);
+                                             });
+    }
+}
+
+bool DeviceWebSocket::hasCameraSubscribers(const std::string &cameraId) const
+{
+    std::lock_guard lock(subscriptionMutex);
+    return cameraSubscribers.contains(cameraId);
+}
+
+DeviceWebSocket::DeviceWebSocket(std::filesystem::path webRoot, int port)
+    : webRoot(std::move(webRoot)), port(port)
+{
+}
+
+void DeviceWebSocket::run(std::stop_token stopToken)
+{
+    auto logger = Logger::get("WebSocket");
+    std::vector<Socket *> clients;
+    AsyncFileStreamer fileStreamer(webRoot);
+
+    uWS::App app;
+    uWS::Loop *eventLoop = uWS::Loop::get();
+    {
+        std::lock_guard lock(loopMutex);
+        loop = eventLoop;
+    }
+    std::stop_callback stopOnRequest(stopToken, [eventLoop, &app]
+                                     {
+                                         eventLoop->defer([&app]
+                                                          { app.close(); });
+                                     });
+
+    broadcast = [&clients](const std::string &message)
+    {
+        for (Socket *client : clients)
+        {
+            client->send(message, uWS::OpCode::TEXT);
+        }
+    };
+
+    broadcastCameraTelemetry = [&clients](const std::string &cameraId, const std::string &message)
+    {
+        for (Socket *client : clients)
+        {
+            if (client->getUserData()->dashboardCameraId == cameraId)
+                client->send(message, uWS::OpCode::TEXT);
+        }
+    };
+
+    const auto updateSubscription = [this](Socket *socket, std::string cameraId)
+    {
+        SocketData *data = socket->getUserData();
+        std::lock_guard lock(subscriptionMutex);
+        if (data->dashboardCameraId == cameraId)
+            return;
+
+        if (!data->dashboardCameraId.empty())
+        {
+            auto previous = cameraSubscribers.find(data->dashboardCameraId);
+            if (previous != cameraSubscribers.end() && --previous->second == 0)
+                cameraSubscribers.erase(previous);
+        }
+        data->dashboardCameraId = std::move(cameraId);
+        if (!data->dashboardCameraId.empty())
+            ++cameraSubscribers[data->dashboardCameraId];
+    };
+
+    app.ws<SocketData>("/ws", {
+                                  .compression = uWS::CompressOptions::DISABLED,
+                                  .maxPayloadLength = 256 * 1024,
+                                  .idleTimeout = 60,
+                                  .open = [this, &clients](Socket *socket)
+                                  {
+                                      clients.push_back(socket);
+                                      nlohmann::json state;
+                                      {
+                                          std::lock_guard lock(stateMutex);
+                                          state = latestState;
+                                      }
+                                      if (!state.is_null())
+                                      {
+                                          socket->send(stateMessage(state).dump(), uWS::OpCode::TEXT);
+                                      }
+                                  },
+                                  .message = [this, &updateSubscription](Socket *socket, std::string_view payload, uWS::OpCode)
+                                  {
+                                      try
+                                      {
+                                          const nlohmann::json message = nlohmann::json::parse(payload);
+                                          if (!message.is_object() || !message.contains("type") || !message["type"].is_string())
+                                          {
+                                              socket->send(R"({"type":"error","message":"Expected a message type."})", uWS::OpCode::TEXT);
+                                              return;
+                                          }
+
+                                          const std::string type = message["type"].get<std::string>();
+                                          if (type == "getState")
+                                          {
+                                              nlohmann::json state;
+                                              {
+                                                  std::lock_guard lock(stateMutex);
+                                                  state = latestState;
+                                              }
+                                              if (!state.is_null())
+                                              {
+                                                  socket->send(stateMessage(state).dump(), uWS::OpCode::TEXT);
+                                              }
+                                              return;
+                                          }
+
+                                          if (type == "subscribeCamera")
+                                          {
+                                              if (!message.contains("requestId") || !message["requestId"].is_string() ||
+                                                  !message.contains("cameraId") || !message["cameraId"].is_string())
+                                              {
+                                                  socket->send(R"({"type":"error","message":"subscribeCamera requires requestId and cameraId."})", uWS::OpCode::TEXT);
+                                                  return;
+                                              }
+
+                                              updateSubscription(
+                                                  socket, message["cameraId"].get<std::string>());
+                                              socket->send(nlohmann::json{
+                                                                   {"type", "ack"},
+                                                                   {"requestId", message["requestId"]},
+                                                                   {"ok", true}}
+                                                               .dump(),
+                                                           uWS::OpCode::TEXT);
+                                              return;
+                                          }
+
+                                          const bool changesSettings =
+                                              type == "setCameraSettings" || type == "setDetectionSettings";
+                                          const bool changesActivation =
+                                              type == "activateCamera" || type == "deactivateCamera";
+                                          const bool importsSettings = type == "importSettings";
+                                          const bool maintenanceAction =
+                                              type == "restartSoftware" || type == "rebootDevice";
+                                          if (!changesSettings && !changesActivation &&
+                                              !importsSettings && !maintenanceAction)
+                                          {
+                                              socket->send(nlohmann::json{
+                                                                       {"type", "error"},
+                                                                        {"requestId", message.value("requestId", std::string{})},
+                                                                       {"message", "Unknown request type."}}
+                                                               .dump(),
+                                                           uWS::OpCode::TEXT);
+                                              return;
+                                          }
+
+                                          if (!message.contains("requestId") || !message["requestId"].is_string() ||
+                                              ((!importsSettings && !maintenanceAction) &&
+                                               (!message.contains("cameraId") || !message["cameraId"].is_string())) ||
+                                              ((changesSettings || importsSettings) &&
+                                               (!message.contains("settings") || !message["settings"].is_object())))
+                                          {
+                                              socket->send(nlohmann::json{
+                                                                       {"type", "error"},
+                                                                        {"requestId", message.value("requestId", std::string{})},
+                                                                        {"message", "This request is missing a required requestId, cameraId, or settings object."}}
+                                                               .dump(),
+                                                           uWS::OpCode::TEXT);
+                                              return;
+                                          }
+
+                                          {
+                                              std::lock_guard lock(commandMutex);
+                                              commands.push_back(message);
+                                          }
+                                      }
+                                      catch (const nlohmann::json::exception &)
+                                      {
+                                          socket->send(R"({"type":"error","message":"Invalid JSON message."})", uWS::OpCode::TEXT);
+                                      }
+                                  },
+                                  .close = [&clients, &updateSubscription](Socket *socket, int, std::string_view)
+                                  {
+                                      updateSubscription(socket, {});
+                                      clients.erase(std::remove(clients.begin(), clients.end(), socket), clients.end());
+                                  },
+                              })
+        .get("/*", [&fileStreamer, logger](auto *response, auto *request)
+             {
+                 logger->trace("Serving file: {}", request->getUrl());
+                 fileStreamer.streamFile(response, request);
+             })
+        .listen(port, [listenPort = port, logger](auto *token)
+                {
+                    if (token)
+                    {
+                        logger->info("Serving the frontend and WebSocket API on port {}", listenPort);
+                    }
+                    else
+                    {
+                        logger->error("Unable to listen on port {}", listenPort);
+                    }
+                })
+        .run();
+
+    broadcast = {};
+    broadcastCameraTelemetry = {};
+    {
+        std::lock_guard lock(loopMutex);
+        loop = nullptr;
+    }
+}
+
+void DeviceWebSocket::publish(nlohmann::json state)
+{
+    state["protocolVersion"] = 1;
+    const auto clearDetection = [](nlohmann::json &vision)
+    {
+        if (!vision.is_object())
+            return;
+        if (vision.contains("targets"))
+            vision["targets"] = nlohmann::json::array();
+        if (vision.contains("robotPose"))
+            vision["robotPose"] = nullptr;
+    };
+    if (state.contains("cameras") && state["cameras"].is_array())
+    {
+        for (nlohmann::json &camera : state["cameras"])
+        {
+            if (camera.is_object() && camera.contains("vision"))
+                clearDetection(camera["vision"]);
+        }
+    }
+    if (state.contains("vision"))
+        clearDetection(state["vision"]);
+    const std::string message = stateMessage(state).dump();
+    {
+        std::lock_guard lock(stateMutex);
+        latestState = std::move(state);
+    }
+
+    std::lock_guard lock(loopMutex);
+    if (loop != nullptr)
+    {
+        static_cast<uWS::Loop *>(loop)->defer([this, message]
+                                             {
+                                                 if (broadcast)
+                                                     broadcast(message);
+                                             });
+    }
+}
+
+void DeviceWebSocket::respond(nlohmann::json message)
+{
+    const std::string payload = message.dump();
+    std::lock_guard lock(loopMutex);
+    if (loop != nullptr)
+    {
+        static_cast<uWS::Loop *>(loop)->defer([this, payload]
+                                             {
+                                                 if (broadcast)
+                                                     broadcast(payload);
+                                             });
+    }
+}
+
+std::vector<nlohmann::json> DeviceWebSocket::takeCommands()
+{
+    std::lock_guard lock(commandMutex);
+    std::vector<nlohmann::json> pending;
+    pending.swap(commands);
+    return pending;
+}

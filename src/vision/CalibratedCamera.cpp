@@ -4,53 +4,8 @@
 #include "math/util/MathUtils.h"
 
 #include <numbers>
-
-extern "C"
-{
-#include <apriltag.h>
-#include <tagCircle21h7.h>
-}
-
-#include <string>
-#include <iostream>
-#include <iomanip>
-
-static apriltag_detector_t *createTagDetector()
-{
-    static apriltag_detector_t *td = nullptr;
-    if (td != nullptr)
-    {
-        return td;
-    }
-
-    // Initialize tag detector
-    auto logger = Logger::get("CalibratedCamera");
-
-    logger->info("Initializing apriltag detector");
-
-    cv::TickMeter meter;
-    meter.start();
-
-    apriltag_family_t *tf = tagCircle21h7_create();
-    td = apriltag_detector_create();
-    apriltag_detector_add_family_bits(td, tf, 0);
-
-    if (errno == ENOMEM)
-    {
-        logger->error("Unable to add family to detector due to insufficient memory to allocate the tag-family decoder with a maximum hamming value of 0.");
-        exit(-1);
-    }
-
-    td->quad_decimate = 1.0;
-    td->quad_sigma = 0.0;
-    td->nthreads = 4;
-    td->debug = false;
-    td->refine_edges = true;
-
-    meter.stop();
-    logger->info("Detector initialized in {:.3f} seconds", meter.getTimeSec());
-    return td;
-}
+#include <memory>
+#include <stdexcept>
 
 CalibratedCamera::CalibratedCamera(Camera &&camera, Transform3d robotToCamera,
                                    Eigen::Matrix3d cameraMatrix,
@@ -63,11 +18,58 @@ CalibratedCamera::CalibratedCamera(Camera &&camera, Transform3d robotToCamera,
 
     this->distortionCoeffs = cv::Mat(1, 8, CV_64F);
     std::memcpy(this->distortionCoeffs.data, distortionCoeffs.data(), 8 * sizeof(double));
+
+    tagFamily = tagCircle21h7_create();
+    detector = apriltag_detector_create();
+    if (tagFamily == nullptr || detector == nullptr)
+    {
+        if (detector != nullptr)
+            apriltag_detector_destroy(detector);
+        if (tagFamily != nullptr)
+            tagCircle21h7_destroy(tagFamily);
+        detector = nullptr;
+        tagFamily = nullptr;
+        throw std::runtime_error("Unable to allocate the AprilTag detector");
+    }
+
+    errno = 0;
+    apriltag_detector_add_family_bits(detector, tagFamily, 0);
+    if (errno == ENOMEM)
+    {
+        apriltag_detector_destroy(detector);
+        tagCircle21h7_destroy(tagFamily);
+        detector = nullptr;
+        tagFamily = nullptr;
+        throw std::runtime_error("Unable to allocate AprilTag detector family data");
+    }
+
+    detector->quad_decimate = detectorSettings.decimate;
+    detector->quad_sigma = detectorSettings.blur;
+    detector->nthreads = detectorSettings.threads;
+    detector->debug = false;
+    detector->refine_edges = detectorSettings.refineEdges;
+    logger->info("Initialized per-camera AprilTag detector");
+}
+
+CalibratedCamera::~CalibratedCamera()
+{
+    if (detector != nullptr)
+        apriltag_detector_destroy(detector);
+    if (tagFamily != nullptr)
+        tagCircle21h7_destroy(tagFamily);
 }
 
 Eigen::Matrix3d CalibratedCamera::createCameraMatrix(double fx, double fy, double cx, double cy)
 {
     return Eigen::Matrix3d{{fx, 0, cx}, {0, fy, cy}, {0, 0, 1}};
+}
+
+void CalibratedCamera::setCameraMatrix(const Eigen::Matrix3d &matrix)
+{
+    Eigen::Matrix3d transposed = matrix.transpose();
+    if (cameraMatrix.empty())
+        cameraMatrix = cv::Mat(3, 3, CV_64F);
+    std::memcpy(cameraMatrix.data, transposed.data(), 9 * sizeof(double));
 }
 
 static void populateObjectAngles(const CalibratedCamera &camera, double x, double y, radian_t &yaw,
@@ -101,7 +103,8 @@ static void populateObjectAngles(const CalibratedCamera &camera, double x, doubl
 }
 
 static CameraDetectionUpdate createCameraDetectionUpdate(const CalibratedCamera &camera,
-                                                         zarray_t *detections, units::time::second_t timestamp, cv::Mat bgrFrame)
+                                                         zarray_t *detections, units::time::second_t timestamp,
+                                                         cv::Mat bgrFrame, double decisionMargin)
 {
     CameraDetectionUpdate update;
     update.timestamp = timestamp;
@@ -112,7 +115,7 @@ static CameraDetectionUpdate createCameraDetectionUpdate(const CalibratedCamera 
         apriltag_detection_t *det;
         zarray_get(detections, i, &det);
 
-        if (det->decision_margin < 30)
+        if (det->decision_margin < decisionMargin)
             continue;
 
         const std::unordered_set<uint8_t> &tagIdFilter = camera.getTagIdFilter();
@@ -172,15 +175,19 @@ std::optional<CameraDetectionUpdate> CalibratedCamera::waitForUpdate()
     // Make an image_u8_t header for the Mat data
     image_u8_t im = {gray->cols, gray->rows, gray->cols, gray->data};
 
-    apriltag_detector_t *td = createTagDetector();
+    detector->quad_decimate = detectorSettings.decimate;
+    detector->quad_sigma = detectorSettings.blur;
+    detector->nthreads = detectorSettings.threads;
+    detector->refine_edges = detectorSettings.refineEdges;
 
-    zarray_t *detections = apriltag_detector_detect(td, &im);
+    zarray_t *rawDetections = apriltag_detector_detect(detector, &im);
 
     if (errno == EAGAIN)
     {
-        logger->error("Unable to create the {} threads requested.", td->nthreads);
-        exit(-1);
+        throw std::runtime_error("Unable to start the requested AprilTag detector threads");
     }
+    std::unique_ptr<zarray_t, decltype(&apriltag_detections_destroy)> detections(
+        rawDetections, &apriltag_detections_destroy);
 
     lastUpdateTimestampUs = std::chrono::duration_cast<std::chrono::microseconds>(timestamp.time_since_epoch()).count();
     units::time::second_t timestampSeconds = units::time::second_t(std::chrono::duration_cast<std::chrono::seconds>(timestamp.time_since_epoch()).count());
@@ -196,8 +203,8 @@ std::optional<CameraDetectionUpdate> CalibratedCamera::waitForUpdate()
         return std::nullopt;
     }
 
-    auto update = createCameraDetectionUpdate(*this, detections, timestampSeconds, *bgr);
-    apriltag_detections_destroy(detections);
+    auto update = createCameraDetectionUpdate(
+        *this, detections.get(), timestampSeconds, *bgr, detectorSettings.decisionMargin);
 
     return update;
 }

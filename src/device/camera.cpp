@@ -4,8 +4,10 @@
 Camera::Camera(const CameraSettings &settings)
     : settings(settings), cap(platform::createVideoCapture(settings))
 {
-    width = static_cast<uint16_t>(cap.get(cv::CAP_PROP_FRAME_WIDTH));
-    height = static_cast<uint16_t>(cap.get(cv::CAP_PROP_FRAME_HEIGHT));
+    const uint16_t actualWidth = static_cast<uint16_t>(cap.get(cv::CAP_PROP_FRAME_WIDTH));
+    const uint16_t actualHeight = static_cast<uint16_t>(cap.get(cv::CAP_PROP_FRAME_HEIGHT));
+    width = actualWidth > 0 ? actualWidth : settings.getMode().width;
+    height = actualHeight > 0 ? actualHeight : settings.getMode().height;
 
     logger->info("Camera '{}' ({}) initialized with {}x{} {:.2f} fps",
                  settings.device.name, settings.device.path,
@@ -16,6 +18,41 @@ Camera::Camera(const CameraSettings &settings)
 bool Camera::isOpened() const
 {
     return cap.isOpened();
+}
+
+bool Camera::setSettings(const CameraSettings &newSettings)
+{
+    const bool requiresReopen =
+        newSettings.device.path != settings.device.path ||
+        newSettings.modeIndex != settings.modeIndex;
+    if (!requiresReopen && platform::applyCameraSettings(cap, settings, newSettings))
+    {
+        settings = newSettings;
+        return true;
+    }
+
+    cap.release();
+    cap = platform::createVideoCapture(newSettings);
+    if (!cap.isOpened())
+    {
+        logger->error("Unable to apply camera settings; restoring previous settings");
+        cap.release();
+        cap = platform::createVideoCapture(settings);
+        if (!cap.isOpened())
+        {
+            logger->error("Unable to restore the previous camera configuration");
+            width = 0;
+            height = 0;
+        }
+        return false;
+    }
+
+    settings = newSettings;
+    const uint16_t actualWidth = static_cast<uint16_t>(cap.get(cv::CAP_PROP_FRAME_WIDTH));
+    const uint16_t actualHeight = static_cast<uint16_t>(cap.get(cv::CAP_PROP_FRAME_HEIGHT));
+    width = actualWidth > 0 ? actualWidth : settings.getMode().width;
+    height = actualHeight > 0 ? actualHeight : settings.getMode().height;
+    return true;
 }
 
 bool Camera::grabFrame()
@@ -112,6 +149,11 @@ cv::Mat &Camera::getBgrFrame()
 }
 
 CameraSettings &Camera::getSettings()
+{
+    return settings;
+}
+
+const CameraSettings &Camera::getSettings() const
 {
     return settings;
 }

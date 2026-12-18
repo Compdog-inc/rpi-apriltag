@@ -64,17 +64,22 @@ include(cmake/fetch_external_dependencies.cmake)
 
 add_executable(goatvision ${SOURCES})
 
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/version" GOATVISION_VERSION)
+string(STRIP "${GOATVISION_VERSION}" GOATVISION_VERSION)
+target_compile_definitions(goatvision PRIVATE GOATVISION_VERSION="${GOATVISION_VERSION}")
+
 target_link_libraries(goatvision PRIVATE
     apriltag
     fmt::fmt
     spdlog::spdlog
     uWebSockets
+    nlohmann_json::nlohmann_json
     Eigen3::Eigen
     ${OPENCV_MODULES_BUILD}
 )
 
 if(WIN32)
-    target_link_libraries(goatvision PRIVATE ws2_32)
+    target_link_libraries(goatvision PRIVATE ws2_32 ole32 oleaut32 iphlpapi advapi32)
 endif()
 
 target_include_directories(goatvision PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
@@ -139,10 +144,11 @@ else()
         RUNTIME DESTINATION bin
     )
 endif()
-# Install web assets.
+# Install the static Next.js export as the device web root.
 install(DIRECTORY
-    "${CMAKE_CURRENT_SOURCE_DIR}/web/"
+    "${CMAKE_CURRENT_SOURCE_DIR}/frontend/out/"
     DESTINATION web
+    OPTIONAL
 )
     
 if(UNIX AND NOT APPLE)

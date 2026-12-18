@@ -247,33 +247,32 @@ std::optional<EstimatedRobotPose> ApriltagPoseEstimator::estimateClosestToFloor(
 
     for (const auto &tagPose : tagPoses)
     {
-        std::optional<Pose3d> tagPoseOnField =
-            fieldLayout.getTagPose(tagPose.id, tagPose.discriminator);
-
-        if (!tagPoseOnField.has_value())
+        for (const ApriltagFieldPosition &fieldTag : fieldLayout.getAllTags())
         {
-            continue;
-        }
+            if (fieldTag.id != tagPose.id ||
+                (tagPose.discriminator != 0 && fieldTag.discriminator != tagPose.discriminator))
+                continue;
 
-        Transform3d tagToRobotBest = -tagPose.poseBest - camera.getRobotToCamera();
-        Transform3d tagToRobotAlt = -tagPose.poseAlt - camera.getRobotToCamera();
-        Pose3d robotPoseBest = tagPoseOnField.value() + tagToRobotBest;
-        Pose3d robotPoseAlt = tagPoseOnField.value() + tagToRobotAlt;
+            Transform3d tagToRobotBest = -tagPose.poseBest - camera.getRobotToCamera();
+            Transform3d tagToRobotAlt = -tagPose.poseAlt - camera.getRobotToCamera();
+            Pose3d robotPoseBest = fieldTag.pose + tagToRobotBest;
+            Pose3d robotPoseAlt = fieldTag.pose + tagToRobotAlt;
 
-        if (std::abs(robotPoseBest.getZ().value()) < closestZ)
-        {
-            closestZ = robotPoseBest.getZ().value();
-            bestRobotPose = robotPoseBest;
-            bestTagObjectIndex = tagPose.cameraObjectIndex;
-            bestTagDistance = tagPose.poseBest.getTranslation().magnitude();
-        }
+            if (std::abs(robotPoseBest.getZ().value()) < closestZ)
+            {
+                closestZ = std::abs(robotPoseBest.getZ().value());
+                bestRobotPose = robotPoseBest;
+                bestTagObjectIndex = tagPose.cameraObjectIndex;
+                bestTagDistance = tagPose.poseBest.getTranslation().magnitude();
+            }
 
-        if (std::abs(robotPoseAlt.getZ().value()) < closestZ)
-        {
-            closestZ = robotPoseAlt.getZ().value();
-            bestRobotPose = robotPoseAlt;
-            bestTagObjectIndex = tagPose.cameraObjectIndex;
-            bestTagDistance = tagPose.poseAlt.getTranslation().magnitude();
+            if (tagPose.errorAlt >= 0.0 && std::abs(robotPoseAlt.getZ().value()) < closestZ)
+            {
+                closestZ = std::abs(robotPoseAlt.getZ().value());
+                bestRobotPose = robotPoseAlt;
+                bestTagObjectIndex = tagPose.cameraObjectIndex;
+                bestTagDistance = tagPose.poseAlt.getTranslation().magnitude();
+            }
         }
     }
 

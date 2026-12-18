@@ -2,16 +2,34 @@
 
 #include <string>
 #include <vector>
+#include <optional>
 #include <opencv2/opencv.hpp>
 
 #include "camera.h"
 
 namespace platform
 {
+    struct SystemTelemetry
+    {
+        std::string imageVersion;
+        std::string hardwareModel;
+        std::string gpuAcceleration;
+        std::string ipAddress;
+        std::optional<double> diskUsagePercent;
+        std::optional<double> cpuUsagePercent;
+        std::optional<double> memoryUsagePercent;
+        std::optional<double> cpuTemperatureCelsius;
+        std::optional<double> networkUsageMbps;
+    };
+
     std::string getName();
+    SystemTelemetry getSystemTelemetry();
 
     std::vector<CameraDevice> getAvailableCameras();
     cv::VideoCapture createVideoCapture(const CameraSettings &settings);
+    bool applyCameraSettings(cv::VideoCapture &capture,
+                             const CameraSettings &current,
+                             const CameraSettings &updated);
 
     bool isRadioSwitchEnabled();
     void setupAccessPoint();

@@ -17,7 +17,7 @@ private:
     std::shared_ptr<spdlog::logger> logger = Logger::get("AsyncFileStreamer");
 
 public:
-    std::map<std::string_view, AsyncFileReader *> asyncFileReaders;
+    std::map<std::string, AsyncFileReader *, std::less<>> asyncFileReaders;
     std::filesystem::path root;
 
     AsyncFileStreamer(std::filesystem::path root) : root(root)
@@ -31,15 +31,26 @@ public:
         // todo: if the root folder changes, we want to reload the cache
         for (auto &p : std::filesystem::recursive_directory_iterator(root))
         {
-            std::string url = p.path().generic_string().substr(root.string().length());
-            if (url == "/index.html")
-            {
-                url = "/";
-            }
+            if (!p.is_regular_file())
+                continue;
 
-            char *key = new char[url.length()];
-            memcpy(key, url.data(), url.length());
-            asyncFileReaders[std::string_view(key, url.length())] = new AsyncFileReader(p.path().string());
+            const std::string relativePath = p.path().lexically_relative(root).generic_string();
+            const std::string url = "/" + relativePath;
+            asyncFileReaders[url] = new AsyncFileReader(p.path().string());
+
+            if (url == "/index.html")
+                asyncFileReaders["/"] = new AsyncFileReader(p.path().string());
+            else if (p.path().extension() == ".html")
+                asyncFileReaders[url.substr(0, url.size() - 5)] = new AsyncFileReader(p.path().string());
+        }
+    }
+
+    ~AsyncFileStreamer()
+    {
+        for (const auto &[url, reader] : asyncFileReaders)
+        {
+            (void)url;
+            delete reader;
         }
     }
 

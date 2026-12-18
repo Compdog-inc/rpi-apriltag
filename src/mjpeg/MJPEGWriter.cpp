@@ -109,15 +109,38 @@ void MJPEGWriter::Listener()
             continue;
         }
 
+        std::istringstream request(headers);
+        std::string method;
+        std::string path;
+        std::string version;
+        request >> method >> path >> version;
+        const size_t queryIndex = path.find('?');
+        if (queryIndex != std::string::npos)
+            path.resize(queryIndex);
+        const std::string cameraId = path.size() > 1 && path.front() == '/'
+                                         ? path.substr(1)
+                                         : std::string{};
+
         pthread_mutex_lock(&mutex_client);
 
-        if (send_all(client, header.c_str(), header_size) < 0)
+        pthread_mutex_lock(&mutex_writer);
+        const bool knownCamera = cameraNames.find(cameraId) != cameraNames.end();
+        pthread_mutex_unlock(&mutex_writer);
+
+        if (method != "GET" || !knownCamera)
+        {
+            static constexpr char notFound[] = "HTTP/1.0 404 Not Found\r\nConnection: close\r\nContent-Length: 0\r\n\r\n";
+            send_all(client, notFound, static_cast<int>(sizeof(notFound) - 1));
+            CLOSE_SOCKET(client);
+        }
+        else if (send_all(client, header.c_str(), header_size) < 0)
         {
             CLOSE_SOCKET(client);
         }
         else
         {
             clients.push_back(client);
+            clientCameraIds[client] = cameraId;
         }
 
         pthread_mutex_unlock(&mutex_client);
@@ -130,83 +153,74 @@ void MJPEGWriter::Writer()
 
     while (isOpened())
     {
-        std::vector<SOCKET> clientSnapshot;
-
+        std::unordered_map<std::string, std::vector<SOCKET>> clientsByCamera;
         pthread_mutex_lock(&mutex_client);
-        clientSnapshot = clients;
+        for (const SOCKET client : clients)
+        {
+            const auto camera = clientCameraIds.find(client);
+            if (camera != clientCameraIds.end())
+                clientsByCamera[camera->second].push_back(client);
+        }
         pthread_mutex_unlock(&mutex_client);
 
-        if (clientSnapshot.empty())
+        if (clientsByCamera.empty())
         {
             socket_sleep_us(milis2wait);
             continue;
         }
 
-        Mat frame;
-
-        pthread_mutex_lock(&mutex_writer);
-
-        if (!lastFrame.empty())
-            frame = lastFrame.clone();
-
-        pthread_mutex_unlock(&mutex_writer);
-
-        if (frame.empty())
+        int totalClients = 0;
+        for (const auto &[cameraId, cameraClients] : clientsByCamera)
         {
-            socket_sleep_us(milis2wait);
-            continue;
-        }
+            Mat frame;
+            pthread_mutex_lock(&mutex_writer);
+            const auto currentFrame = lastFrames.find(cameraId);
+            if (currentFrame != lastFrames.end())
+                frame = currentFrame->second.clone();
+            pthread_mutex_unlock(&mutex_writer);
+            if (frame.empty())
+                continue;
 
-        std::vector<uchar> outbuf;
+            std::vector<uchar> outbuf;
+            const std::vector<int> params{cv::IMWRITE_JPEG_QUALITY, quality};
+            if (!imencode(".jpg", frame, outbuf, params))
+                continue;
 
-        std::vector<int> params;
-        params.push_back(cv::IMWRITE_JPEG_QUALITY);
-        params.push_back(quality);
+            pthread_t threads[NUM_CONNECTIONS];
+            std::vector<clientPayload *> payloads;
+            int count = 0;
 
-        if (!imencode(".jpg", frame, outbuf, params))
-        {
-            socket_sleep_us(milis2wait);
-            continue;
-        }
-
-        int outlen = (int)outbuf.size();
-
-        pthread_t threads[NUM_CONNECTIONS];
-
-        std::vector<clientPayload *> payloads;
-
-        int count = 0;
-
-        for (SOCKET client : clientSnapshot)
-        {
-            if (count >= NUM_CONNECTIONS)
-                break;
-
-            clientPayload *cp = new clientPayload{
-                this,
-                {outbuf.data(), outlen, client}};
-
-            payloads.push_back(cp);
-
-            if (pthread_create(
-                    &threads[count],
-                    NULL,
-                    &MJPEGWriter::clientWrite_Helper,
-                    cp) == 0)
+            for (SOCKET client : cameraClients)
             {
-                count++;
-            }
-            else
-            {
-                delete cp;
-                payloads.pop_back();
-            }
-        }
+                if (totalClients >= NUM_CONNECTIONS)
+                    break;
 
-        for (int i = 0; i < count; i++)
-        {
-            pthread_join(threads[i], NULL);
-            delete payloads[i];
+                clientPayload *payload = new clientPayload{
+                    this,
+                    {outbuf.data(), static_cast<int>(outbuf.size()), client, cameraId}};
+                payloads.push_back(payload);
+
+                if (pthread_create(
+                        &threads[count],
+                        NULL,
+                        &MJPEGWriter::clientWrite_Helper,
+                        payload) == 0)
+                {
+                    ++count;
+                    ++totalClients;
+                }
+                else
+                {
+                    delete payload;
+                    payloads.pop_back();
+                }
+            }
+
+            for (int index = 0; index < count; ++index)
+            {
+                pthread_join(threads[index], NULL);
+                delete payloads[index];
+            }
         }
 
         socket_sleep_us(milis2wait);
@@ -256,6 +270,7 @@ void MJPEGWriter::ClientWrite(clientFrame &cf)
         if (it != clients.end())
         {
             clients.erase(it);
+            clientCameraIds.erase(cf.client);
             SHUTDOWN_SOCKET(cf.client);
             CLOSE_SOCKET(cf.client);
         }
