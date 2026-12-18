@@ -25,10 +25,30 @@ fi
 info "Checking root filesystem"
 run_cmd e2fsck -pf "$ROOTFS_PARTITION"
 
-info "Resizing root filesystem"
-run_cmd resize2fs "$ROOTFS_PARTITION"
+read -r fs_blocks fs_bsize < <(
+    dumpe2fs -h "$ROOTFS_PARTITION" 2>/dev/null | awk -F: '
+        /^Block count:/ { gsub(/[[:space:]]/, "", $2); blocks = $2 }
+        /^Block size:/  { gsub(/[[:space:]]/, "", $2); bsize  = $2 }
+        END { if (blocks != "" && bsize != "") print blocks, bsize }
+    '
+)
 
-info "Root filesystem resized"
+if [[ -z "${fs_blocks:-}" || -z "${fs_bsize:-}" ]]; then
+    echo "Failed to read ext4 block metadata from $ROOTFS_PARTITION" >&2
+    exit 1
+fi
+
+dev_bytes=$(blockdev --getsize64 "$ROOTFS_PARTITION")
+dev_blocks=$((dev_bytes / fs_bsize))
+
+if (( fs_blocks < dev_blocks )); then
+    info "Resizing root filesystem (from $fs_blocks to $dev_blocks blocks)"
+    run_cmd resize2fs "$ROOTFS_PARTITION"
+    info "Root filesystem resized"
+else
+    info "Root filesystem already resized"
+fi
+
 if [ "${QUIET}" != "1" ]; then
     dumpe2fs -h "$ROOTFS_PARTITION" 2>/dev/null | grep -E 'Block count|Block size'
 fi
