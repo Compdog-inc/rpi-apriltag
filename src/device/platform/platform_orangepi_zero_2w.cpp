@@ -181,9 +181,9 @@ namespace platform
 
         std::string ssid = fmt::format(
             "GoatVision-{}",
-            macAddress.substr(12, 2) +
-                macAddress.substr(15, 2) +
-                macAddress.substr(15 + 3, 2));
+            macAddress.substr(9, 2) +
+                macAddress.substr(12, 2) +
+                macAddress.substr(15, 2));
 
         logger->info("Setting up access point with SSID: {}", ssid);
 
