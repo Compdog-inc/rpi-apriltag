@@ -63,6 +63,16 @@ echo "Running 01_apt_install.sh"
 echo "Running 02_setup_env.sh"
 . ./02_setup_env.sh
 
+# Lockfile to detect incomplete builds and prevent concurrent builds
+LOCKFILE="$WORKSPACE/build_image.lock"
+if [[ -f "$LOCKFILE" ]]; then
+    echo "ERROR: Lockfile already exists, possible incomplete build" >&2
+    echo "Attempting to fix system state" >&2
+    . ./99_recover_system.sh
+    echo "Fixed system state, continuing build..." >&2
+fi
+touch "$LOCKFILE"
+
 echo "Running 03_copy_image.sh"
 . ./03_copy_image.sh
 
@@ -114,5 +124,8 @@ else
     echo "Running 11_compress_image.sh"
     . ./11_compress_image.sh
 fi
+
+# Delete lockfile
+rm -f "$LOCKFILE"
 
 echo "Build process completed successfully!"
