@@ -191,7 +191,7 @@ namespace platform
             "/usr/bin/create_ap",
             "create_ap",
             "--no-virt",
-            "-W", "2",
+            "-w", "2",
             "-c", "5",
             "--redirect-to-localhost",
             "--country", "US",
