@@ -26,6 +26,8 @@ extern char **environ;
 // GPIO 37 (wPi 25)
 constexpr int RADIO_SWITCH_GPIO_PIN = 25; // wPi number
 
+static std::string ssid;
+
 namespace platform
 {
     std::string getName()
@@ -172,6 +174,39 @@ namespace platform
         return mac;
     }
 
+    bool runCreateAp(const std::vector<std::string> &args, const std::shared_ptr<spdlog::logger> &logger)
+    {
+        std::vector<char *> argv;
+        argv.reserve(args.size() + 1);
+        for (auto &arg : args)
+        {
+            argv.push_back(arg.data());
+        }
+        argv.push_back(nullptr);
+
+        pid_t pid = -1;
+        int rc = ::posix_spawn(&pid, "/usr/bin/create_ap", nullptr, nullptr, argv.data(), environ);
+        if (rc != 0)
+        {
+            logger->error("Failed to spawn create_ap: {}", std::strerror(rc));
+            return false;
+        }
+
+        logger->trace("Started create_ap with PID {}", pid);
+
+        int status = 0;
+        while (::waitpid(pid, &status, 0) < 0)
+        {
+            if (errno != EINTR)
+            {
+                logger->error("waitpid() failed for create_ap: {}", std::strerror(errno));
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     void setupAccessPoint()
     {
         auto logger = Logger::get("Platform");
@@ -190,57 +225,13 @@ namespace platform
 
         logger->trace("MAC address of wlan0: {}", macAddress);
 
-        std::string ssid = fmt::format(
+        ssid = fmt::format(
             "GoatVision-{}",
             macAddress.substr(9, 2) +
                 macAddress.substr(12, 2) +
                 macAddress.substr(15, 2));
 
         logger->info("Setting up access point with SSID: {}", ssid);
-
-        std::vector<std::string> args = {
-            "create_ap",
-            "--no-virt",
-            "-w", "2",
-            "-c", "44",
-            "--redirect-to-localhost",
-            "--country", "US",
-            "--freq-band", "5",
-            "--daemon",
-            "-n",
-            "wlan0",
-            ssid,
-            "goatvision"};
-
-        std::vector<char *> argv;
-        argv.reserve(args.size() + 1);
-        for (auto &arg : args)
-        {
-            argv.push_back(arg.data());
-        }
-        argv.push_back(nullptr);
-
-        pid_t pid = -1;
-        int rc = ::posix_spawn(&pid, "/usr/bin/create_ap", nullptr, nullptr, argv.data(), environ);
-        if (rc != 0)
-        {
-            logger->error("Failed to spawn create_ap: {}", std::strerror(rc));
-            return;
-        }
-
-        logger->trace("Started create_ap with PID {}", pid);
-
-        int status = 0;
-        while (::waitpid(pid, &status, 0) < 0)
-        {
-            if (errno != EINTR)
-            {
-                logger->error("waitpid() failed for create_ap: {}", std::strerror(errno));
-                break;
-            }
-        }
-
-        logger->info("Access point setup complete");
 
         // setup kill switch gpio
         if (wiringPiSetup() == -1)
@@ -259,11 +250,11 @@ namespace platform
 
     bool runRfkill(const char *action, const std::shared_ptr<spdlog::logger> &logger)
     {
-        const char *path = "/usr/bin/rfkill";
+        const char *path = "/usr/sbin/rfkill";
         char *const argv[] = {
             const_cast<char *>("rfkill"),
             const_cast<char *>(action),
-            const_cast<char *>("wifi"),
+            const_cast<char *>("all"),
             nullptr};
 
         pid_t pid = -1;
@@ -291,15 +282,15 @@ namespace platform
 
         if (WIFEXITED(status))
         {
-            logger->error("rfkill {} wifi exited with code {}", action, WEXITSTATUS(status));
+            logger->error("rfkill {} all exited with code {}", action, WEXITSTATUS(status));
         }
         else if (WIFSIGNALED(status))
         {
-            logger->error("rfkill {} wifi killed by signal {}", action, WTERMSIG(status));
+            logger->error("rfkill {} all killed by signal {}", action, WTERMSIG(status));
         }
         else
         {
-            logger->error("rfkill {} wifi failed (status={})", action, status);
+            logger->error("rfkill {} all failed (status={})", action, status);
         }
         return false;
     }
@@ -312,6 +303,24 @@ namespace platform
         {
             logger->info("Radio enabled");
         }
+
+        std::vector<std::string> args = {
+            "create_ap",
+            "--no-virt",
+            "-w", "2",
+            "-c", "44",
+            "--redirect-to-localhost",
+            "--country", "US",
+            "--freq-band", "5",
+            "--daemon",
+            "-n",
+            "wlan0",
+            ssid,
+            "goatvision"};
+
+        runCreateAp(args, logger);
+
+        logger->info("Access point enabled");
     }
 
     void disableRadio()
@@ -322,5 +331,14 @@ namespace platform
         {
             logger->info("Radio disabled");
         }
+
+        std::vector<std::string> args = {
+            "create_ap",
+            "--stop",
+            "wlan0"};
+
+        runCreateAp(args, logger);
+
+        logger->info("Access point disabled");
     }
 }

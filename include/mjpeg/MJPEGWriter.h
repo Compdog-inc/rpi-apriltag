@@ -73,7 +73,7 @@
 #define SOCKET_ERROR (-1)
 
 #define TIMEOUT_M 200000
-#define NUM_CONNECTIONS 10
+#define NUM_CONNECTIONS 64
 
 #define CLOSE_SOCKET(s) close(s)
 #define SHUTDOWN_SOCKET(s) shutdown(s, SHUT_RDWR)
