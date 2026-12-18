@@ -1,15 +1,26 @@
 #include "device/platform.h"
 
-#include <fmt/format.h>
-#include <fstream>
-#include <filesystem>
-#include <string>
+#include <spawn.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
+#include <cerrno>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include <fmt/format.h>
 #include <wiringPi.h>
 
 #include "logger.h"
 
 using namespace std::string_literals;
+
+extern char **environ;
 
 // Orange Pi Zero 2W GPIO pin for the radio switch
 // GPIO 37 (wPi 25)
@@ -187,21 +198,47 @@ namespace platform
 
         logger->info("Setting up access point with SSID: {}", ssid);
 
-        execl(
-            "/usr/bin/create_ap",
+        std::vector<std::string> args = {
             "create_ap",
             "--no-virt",
             "-w", "2",
-            "-c", "5",
+            "-c", "44",
             "--redirect-to-localhost",
             "--country", "US",
             "--freq-band", "5",
             "--daemon",
             "-n",
             "wlan0",
-            ssid.c_str(),
-            "goatvision",
-            nullptr);
+            ssid,
+            "goatvision"};
+
+        std::vector<char *> argv;
+        argv.reserve(args.size() + 1);
+        for (auto &arg : args)
+        {
+            argv.push_back(arg.data());
+        }
+        argv.push_back(nullptr);
+
+        pid_t pid = -1;
+        int rc = ::posix_spawn(&pid, "/usr/bin/create_ap", nullptr, nullptr, argv.data(), environ);
+        if (rc != 0)
+        {
+            logger->error("Failed to spawn create_ap: {}", std::strerror(rc));
+            return;
+        }
+
+        logger->trace("Started create_ap with PID {}", pid);
+
+        int status = 0;
+        while (::waitpid(pid, &status, 0) < 0)
+        {
+            if (errno != EINTR)
+            {
+                logger->error("waitpid() failed for create_ap: {}", std::strerror(errno));
+                break;
+            }
+        }
 
         logger->info("Access point setup complete");
 
@@ -220,29 +257,70 @@ namespace platform
         logger->info("GPIO pin {} set up for radio switch", RADIO_SWITCH_GPIO_PIN);
     }
 
+    bool runRfkill(const char *action, const std::shared_ptr<spdlog::logger> &logger)
+    {
+        const char *path = "/usr/bin/rfkill";
+        char *const argv[] = {
+            const_cast<char *>("rfkill"),
+            const_cast<char *>(action),
+            const_cast<char *>("wifi"),
+            nullptr};
+
+        pid_t pid = -1;
+        int rc = ::posix_spawn(&pid, path, nullptr, nullptr, argv, environ);
+        if (rc != 0)
+        {
+            logger->error("posix_spawn() failed for rfkill {}: {}", action, std::strerror(rc));
+            return false;
+        }
+
+        int status = 0;
+        while (::waitpid(pid, &status, 0) < 0)
+        {
+            if (errno != EINTR)
+            {
+                logger->error("waitpid() failed for rfkill {}: {}", action, std::strerror(errno));
+                return false;
+            }
+        }
+
+        if (WIFEXITED(status) && WEXITSTATUS(status) == 0)
+        {
+            return true;
+        }
+
+        if (WIFEXITED(status))
+        {
+            logger->error("rfkill {} wifi exited with code {}", action, WEXITSTATUS(status));
+        }
+        else if (WIFSIGNALED(status))
+        {
+            logger->error("rfkill {} wifi killed by signal {}", action, WTERMSIG(status));
+        }
+        else
+        {
+            logger->error("rfkill {} wifi failed (status={})", action, status);
+        }
+        return false;
+    }
+
     void enableRadio()
     {
         auto logger = Logger::get("Platform");
         logger->info("Enabling radio");
-        execl(
-            "/usr/bin/rfkill",
-            "rfkill",
-            "unblock",
-            "wifi",
-            nullptr);
-        logger->info("Radio enabled");
+        if (runRfkill("unblock", logger))
+        {
+            logger->info("Radio enabled");
+        }
     }
 
     void disableRadio()
     {
         auto logger = Logger::get("Platform");
         logger->info("Disabling radio");
-        execl(
-            "/usr/bin/rfkill",
-            "rfkill",
-            "block",
-            "wifi",
-            nullptr);
-        logger->info("Radio disabled");
+        if (runRfkill("block", logger))
+        {
+            logger->info("Radio disabled");
+        }
     }
 }
