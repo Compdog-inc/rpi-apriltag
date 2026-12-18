@@ -12,9 +12,9 @@ else
     info "Set SKIP_PACKAGE_INSTALL=1 to skip this step."
 
     # Install required packages for building the image
-    run_cmd apt update
+    run_cmd apt-get update
 
-    run_cmd apt install -y \
+    run_cmd apt-get install -y \
         git \
         qemu-user-static \
         binfmt-support \

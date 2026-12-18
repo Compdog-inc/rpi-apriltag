@@ -12,17 +12,17 @@ run_cmd() {
 }
 
 # Update and upgrade packages
-run_cmd apt update
+run_cmd apt-get update
 
 # Purge large packages to speed up upgrade
-run_cmd apt purge -y \
+run_cmd apt-get purge -y \
     docker-ce docker-ce-cli containerd.io
 
 export DEBIAN_FRONTEND=noninteractive
-run_cmd apt -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold" upgrade -y
+run_cmd apt-get -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold" upgrade -y
 
 # Install packages to build goatvision
-run_cmd apt install -y \
+run_cmd apt-get install -y \
     cmake \
     ninja-build \
     libgstreamer1.0-dev \

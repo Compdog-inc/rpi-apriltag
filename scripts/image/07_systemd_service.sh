@@ -22,6 +22,5 @@ run_cmd() {
 info "Copying goatvision systemd service file to /etc/systemd/system/"
 cp -f /usr/src/goatvision/scripts/image/goatvision.service /etc/systemd/system/goatvision.service
 
-# Reload systemd and enable the goatvision service to start on boot
-run_cmd systemctl daemon-reload
-run_cmd systemctl enable goatvision.service
+# Enable the goatvision service to start on boot
+run_cmd systemctl --quiet enable goatvision.service

@@ -7,7 +7,7 @@ set -Eeuo pipefail
 run_cmd fdisk -l "$OUTPUT_IMAGE"
 
 info "Compressing output image"
-xz -T0 -z -k "$OUTPUT_IMAGE"
+xz -T0 -z -k -f "$OUTPUT_IMAGE"
 
 # REMOVE_OUTPUT_IMAGE: If set to 1, will remove the uncompressed output image after compression
 REMOVE_OUTPUT_IMAGE="${REMOVE_OUTPUT_IMAGE:-0}"

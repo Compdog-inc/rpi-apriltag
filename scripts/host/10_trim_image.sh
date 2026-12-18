@@ -59,13 +59,15 @@ fi
 MIN_BYTES=$((MIN_BLOCKS * BLOCK_SIZE))
 
 if (( TARGET_BYTES < MIN_BYTES )); then
-    echo "ERROR: Target size is below ext4's estimated minimum." >&2
-    echo "Minimum filesystem size: $((MIN_BYTES / 1024 / 1024)) MiB" >&2
     if [[ "$FORCE_RESIZE" != 1 ]]; then
+        echo "ERROR: Target size is below ext4's estimated minimum." >&2
+        echo "Minimum filesystem size: $((MIN_BYTES / 1024 / 1024)) MiB" >&2
         echo "Aborting. Use FORCE_RESIZE=1 to override." >&2
         exit 1
     fi
-    echo "Forcing resize anyway" >&2
+
+    info "Warning: Forcing resize even though target size is below ext4's estimated minimum."
+    info "Minimum filesystem size: $((MIN_BYTES / 1024 / 1024)) MiB"
 fi
 
 info "Shrinking filesystem..."
@@ -99,7 +101,19 @@ END=$((START + PARTITION_SECTORS - 1))
 FINAL_BYTES=$(((END + 1) * SECTOR_SIZE))
 
 info "Resizing partition..."
-run_cmd parted ---pretend-input-tty "$OUTPUT_IMAGE" unit s resizepart 1 "${END}s" <<< "Yes"
+
+run_parted_resize() {
+    local end_sector="$1"
+    if [[ "$QUIET" == "1" ]]; then
+        parted ---pretend-input-tty "$OUTPUT_IMAGE" unit s resizepart 1 "${end_sector}s" \
+            2> >(grep -vF 'Warning: Shrinking a partition can cause data loss, are you sure you want to continue?' >&2) \
+            <<< "Yes"
+    else
+        parted ---pretend-input-tty "$OUTPUT_IMAGE" unit s resizepart 1 "${end_sector}s" <<< "Yes"
+    fi
+}
+
+run_parted_resize "$END"
 
 info "Trimming image file..."
 truncate -s "$FINAL_BYTES" "$OUTPUT_IMAGE"

@@ -18,8 +18,10 @@ run_cmd() {
   fi
 }
 
+export DEBIAN_FRONTEND=noninteractive
+
 # Purge unnecessary packages from the image to reduce size
-run_cmd apt purge -y \
+run_cmd apt-get purge -y \
     docker-ce docker-ce-cli containerd.io \
     nfs-common rpcbind rpcsvc-proto \
     openvpn network-manager-openvpn \
@@ -47,9 +49,9 @@ run_cmd apt purge -y \
     libgstreamer-plugins-base1.0-dev \
     2>/dev/null || true
 
-run_cmd apt autoremove --purge || true
-run_cmd apt clean  || true
-run_cmd apt autoclean || true
+run_cmd apt-get autoremove -y --purge || true
+run_cmd apt-get clean  || true
+run_cmd apt-get autoclean || true
 
 # Remove apt lists to reduce image size
 info "Removing apt lists"
