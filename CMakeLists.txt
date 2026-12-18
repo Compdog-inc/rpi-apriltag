@@ -106,6 +106,7 @@ target_compile_options(goatvision
         -Wall
         -Wextra
         -Wpedantic
+        -Wno-psabi
 )
 
 set_target_properties(goatvision PROPERTIES
