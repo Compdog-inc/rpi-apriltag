@@ -76,6 +76,15 @@ target_compile_options(settings_validation_test PRIVATE
     $<$<CXX_COMPILER_ID:MSVC>:/UNDEBUG>
     $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-UNDEBUG>
 )
+add_executable(pose_estimator_test EXCLUDE_FROM_ALL
+    tests/PoseEstimatorTest.cpp
+    src/apriltag/ApriltagPoseEstimate.cpp
+    src/apriltag/ApriltagPoseEstimator.cpp
+    src/apriltag/ApriltagFieldLayout.cpp
+    ${GEOMETRY_SOURCES}
+)
+target_include_directories(pose_estimator_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_link_libraries(pose_estimator_test PRIVATE Eigen3::Eigen apriltag spdlog::spdlog ${OPENCV_MODULES_BUILD})
 
 # Opt-in integration test: requires free ports 5800 and 5801.
 add_executable(shutdown_process_test EXCLUDE_FROM_ALL tests/ShutdownProcessTest.cpp)

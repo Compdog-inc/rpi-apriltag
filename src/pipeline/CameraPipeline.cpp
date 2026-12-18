@@ -383,6 +383,10 @@ void CameraPipeline::run(std::stop_token stopToken)
                                 robotPose["yaw"] = std::atan2(rotation(1, 0), rotation(0, 0));
                             }
                             robotPose["tagCount"] = estimate->usedTags.size();
+                            robotPose["usedTags"] = nlohmann::json::array();
+                            for (const auto &tag : estimate->usedTags)
+                                robotPose["usedTags"].push_back(
+                                    {{"id", tag.detection.id}, {"discriminator", tag.discriminator}});
                         }
                     }
                     StreamDecorator::draw3DTagOutlines(

@@ -15,6 +15,12 @@
  * @brief Represents an estimated pose of the robot on the field based on
  * detected AprilTags.
  */
+struct EstimatedTag
+{
+    CameraDetectionObject detection;
+    uint8_t discriminator;
+};
+
 struct EstimatedRobotPose
 {
     /**
@@ -31,7 +37,7 @@ struct EstimatedRobotPose
     /**
      * @brief The apriltag objects that were used to estimate the robot pose.
      */
-    std::vector<CameraDetectionObject> usedTags;
+    std::vector<EstimatedTag> usedTags;
 
     /**
      * @brief The average distance to the apriltags that were used to estimate the

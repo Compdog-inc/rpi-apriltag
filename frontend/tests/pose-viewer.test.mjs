@@ -38,6 +38,24 @@ test("camera model uses the requested body and forward lens dimensions", () => {
     assert.equal(lens.geometry.parameters.height, 0.01);
     assert.equal(lens.rotation.z, -Math.PI / 2);
     assert.ok(Math.abs(lens.position.x - (0.01017 + 0.01) / 2) < 1e-12);
+    assert.equal(body.material.color.r, body.material.color.g);
+    assert.equal(body.material.color.g, body.material.color.b);
+    camera.updateMatrixWorld(true);
+    const front = new THREE.Raycaster(
+        new THREE.Vector3(1, 0, 0), new THREE.Vector3(-1, 0, 0),
+    ).intersectObject(lens)[0];
+    const side = new THREE.Raycaster(
+        new THREE.Vector3(lens.position.x, 1, 0), new THREE.Vector3(0, -1, 0),
+    ).intersectObject(lens)[0];
+    const rear = new THREE.Raycaster(
+        new THREE.Vector3(-1, 0, 0), new THREE.Vector3(1, 0, 0),
+    ).intersectObject(lens)[0];
+    const glass = lens.material[front.face.materialIndex].color;
+    const housing = lens.material[side.face.materialIndex].color;
+    assert.ok(glass.b > glass.r && glass.b > glass.g);
+    assert.equal(housing.r, housing.g);
+    assert.equal(housing.g, housing.b);
+    assert.equal(lens.material[rear.face.materialIndex], lens.material[side.face.materialIndex]);
 });
 
 test("view modes use the correct grids and field ground", () => {
@@ -64,6 +82,37 @@ test("view modes use the correct grids and field ground", () => {
         const grids = state.content.children.filter((child) => child instanceof THREE.GridHelper);
         const ground = state.content.children.filter((child) => child.material?.map === state.fieldTexture);
         assert.equal(grids.length, field || topDown ? 1 : 3, view);
+        for (const grid of grids) {
+            const position = grid.geometry.getAttribute("position");
+            const color = grid.geometry.getAttribute("color");
+            assert.equal(position.count, (field ? 12 : 8) * 4, view);
+            assert.equal(color.count, position.count, view);
+            for (let i = 0; i < position.count; i += 2) {
+                assert.ok(!(Math.abs(position.getX(i)) < 1e-6 && Math.abs(position.getX(i + 1)) < 1e-6), view);
+                assert.ok(!(Math.abs(position.getZ(i)) < 1e-6 && Math.abs(position.getZ(i + 1)) < 1e-6), view);
+            }
+        }
+        const centerLines = state.content.getObjectByName("grid-center-lines");
+        assert.ok(centerLines, view);
+        const halfSize = (field ? 3.566414 : 4) / 2;
+        const expectedCenterPoints = [
+            [-halfSize, -0.001, 0], [0, -0.001, 0],
+            [0.3, -0.001, 0], [halfSize, -0.001, 0],
+            [0, -0.001, -halfSize], [0, -0.001, -0.3],
+            [0, -0.001, 0], [0, -0.001, halfSize],
+        ];
+        if (!field && !topDown) {
+            expectedCenterPoints.push(
+                [0, -halfSize, 0], [0, 0, 0],
+                [0, 0.3, 0], [0, halfSize, 0],
+            );
+        }
+        const centerPosition = centerLines.geometry.getAttribute("position");
+        assert.equal(centerPosition.count, expectedCenterPoints.length, view);
+        expectedCenterPoints.forEach((point, index) => {
+            const actual = new THREE.Vector3().fromBufferAttribute(centerPosition, index);
+            assert.ok(actual.distanceTo(new THREE.Vector3(...point)) < 1e-6, view);
+        });
         assert.equal(ground.length, field ? 1 : 0, view);
         if (field) {
             const { width, height } = ground[0].geometry.parameters;
@@ -102,6 +151,19 @@ test("view modes use the correct grids and field ground", () => {
         if (robot) {
             const frame = robot.children.filter((part) => part.geometry?.parameters?.height === 0.065);
             assert.equal(frame.length, 4, view);
+            const wheels = robot.children.filter((part) => part.geometry?.type === "CylinderGeometry");
+            assert.equal(wheels.length, 6, view);
+            for (const wheel of wheels) {
+                assert.equal(wheel.geometry.parameters.radiusTop, 0.06779 / 2, view);
+                assert.equal(wheel.geometry.parameters.height, 0.013, view);
+                assert.equal(wheel.rotation.x, Math.PI / 2, view);
+                assert.equal(wheel.position.y, 0.06779 / 2, view);
+                assert.ok(Math.abs(wheel.position.z) + 0.013 / 2 <= 0.4064 / 2 - 0.035 + 1e-12, view);
+                assert.ok(Math.abs(wheel.position.x) + 0.06779 / 2 < 0.4064 / 2 - 0.035, view);
+            }
+            const wheelXs = wheels.filter((wheel) => wheel.position.z > 0).map((wheel) => wheel.position.x).sort((a, b) => a - b);
+            assert.equal(wheelXs.length, 3, view);
+            assert.ok(Math.abs(wheelXs[0] + wheelXs[2]) < 1e-12 && wheelXs[1] === 0, view);
             robot.updateMatrixWorld(true);
             const centerRay = new THREE.Raycaster(
                 new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, -1, 0),
@@ -169,7 +231,7 @@ test("field camera uses robot and mounting rotations once and anchors sight line
     const props = {
         enabled: true,
         targets: [{ id: 2, discriminator: 1 }],
-        robotPose: { x: 1, y: 2, z: 0.5, roll: 0, pitch: 0, yaw: Math.PI / 2 },
+        robotPose: { x: 1, y: 2, z: 0.5, roll: 0, pitch: 0, yaw: Math.PI / 2, usedTags: [{ id: 2, discriminator: 1 }] },
         robotToCamera: { x: 0.2, y: 0.1, z: 0.3, roll: 0, pitch: 0, yaw: Math.PI / 2 },
         fieldTags: [{ id: 2, discriminator: 1, pose: { x: 0, y: 0, z: 1, roll: 0, pitch: 0, yaw: 0 } }],
         tagSizeMeters: 0.018,
@@ -192,4 +254,40 @@ test("field camera uses robot and mounting rotations once and anchors sight line
     const line = state.content.children.find((child) => child.type === "Line");
     const start = new THREE.Vector3().fromBufferAttribute(line.geometry.attributes.position, 0);
     assert.ok(start.distanceTo(position) < 1e-6);
+});
+
+test("field sight lines include only the exact tags used for the estimate", () => {
+    const origin = { x: 0, y: 0, z: 0, roll: 0, pitch: 0, yaw: 0 };
+    const props = {
+        enabled: true,
+        targets: [{ id: 2, discriminator: 1 }, { id: 2, discriminator: 2 }, { id: 3, discriminator: 1 }],
+        robotPose: { ...origin, usedTags: [] },
+        robotToCamera: origin,
+        fieldTags: [
+            { id: 2, discriminator: 1, pose: { ...origin, x: 1 } },
+            { id: 2, discriminator: 2, pose: { ...origin, x: 2 } },
+            { id: 3, discriminator: 1, pose: { ...origin, x: 3 } },
+        ],
+        tagSizeMeters: 0.018,
+    };
+    const state = {
+        scene: new THREE.Scene(), content: new THREE.Group(), atlas: new THREE.Texture(),
+        fieldTexture: new THREE.Texture(), view: null, camera: new THREE.PerspectiveCamera(),
+        controls: { target: new THREE.Vector3(), update() {} },
+    };
+    const cases = [
+        { used: [], endpoints: [] },
+        { used: [{ id: 2, discriminator: 2 }], endpoints: [2] },
+        { used: [{ id: 2, discriminator: 1 }, { id: 3, discriminator: 1 }], endpoints: [1, 3] },
+        { used: [{ id: 2, discriminator: 0 }], endpoints: [] },
+    ];
+    for (const { used, endpoints } of cases) {
+        props.robotPose.usedTags = used;
+        exports.testUpdateScene(state, props, "Robot Pose in Field Space");
+        const lines = state.content.children.filter((child) => child.type === "Line");
+        assert.deepEqual(lines.map((line) => line.geometry.attributes.position.getX(1)), endpoints);
+    }
+    delete props.robotPose.usedTags;
+    exports.testUpdateScene(state, props, "Robot Pose in Field Space");
+    assert.equal(state.content.children.filter((child) => child.type === "Line").length, 0);
 });

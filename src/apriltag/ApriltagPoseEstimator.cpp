@@ -228,7 +228,7 @@ std::optional<EstimatedRobotPose> ApriltagPoseEstimator::estimateLowestAmbiguity
         return EstimatedRobotPose{
             .pose = robotPose,
             .timestamp = update.timestamp,
-            .usedTags = {update.objects[bestTagPose.cameraObjectIndex]},
+            .usedTags = {{update.objects[bestTagPose.cameraObjectIndex], bestTagPose.discriminator}},
             .averageTagDistance = bestTagDistance,
         };
     }
@@ -243,6 +243,7 @@ std::optional<EstimatedRobotPose> ApriltagPoseEstimator::estimateClosestToFloor(
     double closestZ = std::numeric_limits<double>::max();
     Pose3d bestRobotPose;
     size_t bestTagObjectIndex = 0;
+    uint8_t bestDiscriminator = 0;
     meter_t bestTagDistance = 0_m;
 
     for (const auto &tagPose : tagPoses)
@@ -263,6 +264,7 @@ std::optional<EstimatedRobotPose> ApriltagPoseEstimator::estimateClosestToFloor(
                 closestZ = std::abs(robotPoseBest.getZ().value());
                 bestRobotPose = robotPoseBest;
                 bestTagObjectIndex = tagPose.cameraObjectIndex;
+                bestDiscriminator = fieldTag.discriminator;
                 bestTagDistance = tagPose.poseBest.getTranslation().magnitude();
             }
 
@@ -271,6 +273,7 @@ std::optional<EstimatedRobotPose> ApriltagPoseEstimator::estimateClosestToFloor(
                 closestZ = std::abs(robotPoseAlt.getZ().value());
                 bestRobotPose = robotPoseAlt;
                 bestTagObjectIndex = tagPose.cameraObjectIndex;
+                bestDiscriminator = fieldTag.discriminator;
                 bestTagDistance = tagPose.poseAlt.getTranslation().magnitude();
             }
         }
@@ -281,7 +284,7 @@ std::optional<EstimatedRobotPose> ApriltagPoseEstimator::estimateClosestToFloor(
         return EstimatedRobotPose{
             .pose = bestRobotPose,
             .timestamp = update.timestamp,
-            .usedTags = {update.objects[bestTagObjectIndex]},
+            .usedTags = {{update.objects[bestTagObjectIndex], bestDiscriminator}},
             .averageTagDistance = bestTagDistance,
         };
     }
@@ -296,6 +299,7 @@ std::optional<EstimatedRobotPose> ApriltagPoseEstimator::estimateClosestToPose(
     double closestDistance = std::numeric_limits<double>::max();
     Pose3d bestRobotPose;
     size_t bestTagObjectIndex = 0;
+    uint8_t bestDiscriminator = 0;
     meter_t bestTagDistance = 0_m;
 
     for (const auto &tagPose : tagPoses)
@@ -325,6 +329,7 @@ std::optional<EstimatedRobotPose> ApriltagPoseEstimator::estimateClosestToPose(
             closestDistance = distanceBest;
             bestRobotPose = robotPoseBest;
             bestTagObjectIndex = tagPose.cameraObjectIndex;
+            bestDiscriminator = tagPose.discriminator;
             bestTagDistance = tagPose.poseBest.getTranslation().magnitude();
         }
 
@@ -333,6 +338,7 @@ std::optional<EstimatedRobotPose> ApriltagPoseEstimator::estimateClosestToPose(
             closestDistance = distanceAlt;
             bestRobotPose = robotPoseAlt;
             bestTagObjectIndex = tagPose.cameraObjectIndex;
+            bestDiscriminator = tagPose.discriminator;
             bestTagDistance = tagPose.poseAlt.getTranslation().magnitude();
         }
     }
@@ -342,7 +348,7 @@ std::optional<EstimatedRobotPose> ApriltagPoseEstimator::estimateClosestToPose(
         return EstimatedRobotPose{
             .pose = bestRobotPose,
             .timestamp = update.timestamp,
-            .usedTags = {update.objects[bestTagObjectIndex]},
+            .usedTags = {{update.objects[bestTagObjectIndex], bestDiscriminator}},
             .averageTagDistance = bestTagDistance,
         };
     }
@@ -359,6 +365,7 @@ std::optional<EstimatedRobotPose> ApriltagPoseEstimator::estimateAveragePose(
     double totalWeight = 0.0;
     meter_t totalDistance = 0_m;
     int validTagCount = 0;
+    std::vector<EstimatedTag> usedTags;
 
     for (const auto &tagPose : tagPoses)
     {
@@ -380,6 +387,7 @@ std::optional<EstimatedRobotPose> ApriltagPoseEstimator::estimateAveragePose(
         totalWeight += weight;
 
         totalDistance += tagPose.poseBest.getTranslation().magnitude();
+        usedTags.push_back({update.objects[tagPose.cameraObjectIndex], tagPose.discriminator});
         validTagCount++;
     }
 
@@ -392,7 +400,7 @@ std::optional<EstimatedRobotPose> ApriltagPoseEstimator::estimateAveragePose(
         return EstimatedRobotPose{
             .pose = averageRobotPose,
             .timestamp = update.timestamp,
-            .usedTags = update.objects,
+            .usedTags = std::move(usedTags),
             .averageTagDistance = validTagCount > 0 ? totalDistance / validTagCount : 0_m};
     }
 
@@ -415,21 +423,23 @@ std::optional<EstimatedRobotPose> ApriltagPoseEstimator::estimateDistanceTrigSol
     }
 
     double closestDistance = std::numeric_limits<double>::max();
-    size_t bestTagObjectIndex = 0;
+    const ApriltagPoseEstimate *bestTagPose = nullptr;
     for (const auto &tagPose : tagPoses)
     {
         double distance = tagPose.poseBest.getTranslation().magnitude().value();
         if (distance < closestDistance)
         {
             closestDistance = distance;
-            bestTagObjectIndex = tagPose.cameraObjectIndex;
+            bestTagPose = &tagPose;
         }
     }
 
-    const ApriltagPoseEstimate &bestTagPose = tagPoses[bestTagObjectIndex];
+    if (bestTagPose == nullptr)
+        return std::nullopt;
+    const size_t bestTagObjectIndex = bestTagPose->cameraObjectIndex;
 
     std::optional<Pose3d> tagPoseOnField =
-        fieldLayout.getTagPose(bestTagPose.id, bestTagPose.discriminator);
+        fieldLayout.getTagPose(bestTagPose->id, bestTagPose->discriminator);
     if (!tagPoseOnField.has_value())
     {
         return std::nullopt; // Tag pose not found in field layout
@@ -437,7 +447,7 @@ std::optional<EstimatedRobotPose> ApriltagPoseEstimator::estimateDistanceTrigSol
 
     Rotation2d heading = robotOrientation.value();
 
-    Translation2d cameraToTag = Translation3d(bestTagPose.poseBest.getTranslation().magnitude(),
+    Translation2d cameraToTag = Translation3d(bestTagPose->poseBest.getTranslation().magnitude(),
                                               -update.objects[bestTagObjectIndex].centerYawPitch)
                                     .rotateBy(camera.getRobotToCamera().getRotation())
                                     .toTranslation2d()
@@ -453,8 +463,8 @@ std::optional<EstimatedRobotPose> ApriltagPoseEstimator::estimateDistanceTrigSol
     return EstimatedRobotPose{
         .pose = Pose3d(robotPose),
         .timestamp = update.timestamp,
-        .usedTags = {update.objects[bestTagObjectIndex]},
-        .averageTagDistance = bestTagPose.poseBest.getTranslation().magnitude(),
+        .usedTags = {{update.objects[bestTagObjectIndex], bestTagPose->discriminator}},
+        .averageTagDistance = bestTagPose->poseBest.getTranslation().magnitude(),
     };
 }
 
@@ -473,6 +483,7 @@ std::optional<EstimatedRobotPose> ApriltagPoseEstimator::estimatePnp(
     imagePoints.reserve(tagPoses.size() * 4);
 
     meter_t totalDistance = 0_m;
+    std::vector<EstimatedTag> usedTags;
 
     for (const auto &tagPose : tagPoses)
     {
@@ -500,6 +511,7 @@ std::optional<EstimatedRobotPose> ApriltagPoseEstimator::estimatePnp(
                                  imageCorners[1].second); // TR
 
         totalDistance += tagPose.poseBest.getTranslation().magnitude();
+        usedTags.push_back({update.objects[tagPose.cameraObjectIndex], tagPose.discriminator});
     }
 
     if (imagePoints.size() < 8)
@@ -523,7 +535,7 @@ std::optional<EstimatedRobotPose> ApriltagPoseEstimator::estimatePnp(
 
     return EstimatedRobotPose{.pose = robotPose,
                               .timestamp = update.timestamp,
-                              .usedTags = update.objects,
+                              .usedTags = std::move(usedTags),
                               .averageTagDistance = totalDistance / (imagePoints.size() / 4)};
 }
 

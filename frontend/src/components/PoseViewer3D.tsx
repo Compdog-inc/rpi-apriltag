@@ -28,7 +28,7 @@ export type PoseTransform = {
 export type PoseViewer3DProps = {
     enabled: boolean;
     targets: { id: number; discriminator?: number; pose3d?: PoseTransform | null }[];
-    robotPose: PoseTransform | null;
+    robotPose: (PoseTransform & { usedTags?: { id: number; discriminator: number }[] }) | null;
     robotToCamera: PoseTransform;
     fieldTags: { id: number; discriminator: number; pose: PoseTransform }[];
     tagSizeMeters: number;
@@ -87,12 +87,17 @@ function makeCameraModel() {
     const lensLength = 0.01;
     const body = new THREE.Mesh(
         new THREE.BoxGeometry(bodyThickness, 0.038715, 0.038715),
-        new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.5 }),
+        new THREE.MeshStandardMaterial({ color: 0x303030, roughness: 0.5 }),
     );
     group.add(body);
+    const lensGeometry = new THREE.CylinderGeometry(0.0065, 0.0065, lensLength, 20);
+    lensGeometry.groups[2].materialIndex = 0;
     const lens = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.0065, 0.0065, lensLength, 20),
-        new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.4, roughness: 0.25 }),
+        lensGeometry,
+        [
+            new THREE.MeshStandardMaterial({ color: 0x242424, metalness: 0.3, roughness: 0.5 }),
+            new THREE.MeshStandardMaterial({ color: 0x168fd1, metalness: 0.3, roughness: 0.2 }),
+        ],
     );
     lens.rotation.z = -Math.PI / 2;
     lens.position.x = (bodyThickness + lensLength) / 2;
@@ -104,6 +109,9 @@ function makeRobot(robotToCamera: PoseTransform) {
     const robot = new THREE.Group();
     const size = 0.4064;
     const railWidth = 0.035;
+    const wheelRadius = 0.06779 / 2;
+    const wheelThickness = 0.013;
+    const wheelSpacing = size / 2 - railWidth - wheelRadius - 0.015;
     for (const side of [-1, 1]) {
         const endRail = new THREE.Mesh(
             new THREE.BoxGeometry(railWidth, 0.065, size),
@@ -117,6 +125,16 @@ function makeRobot(robotToCamera: PoseTransform) {
         );
         sideRail.position.set(0, 0.0325, side * (size - railWidth) / 2);
         robot.add(sideRail);
+        for (const position of [-1, 0, 1]) {
+            const wheel = new THREE.Mesh(
+                new THREE.CylinderGeometry(wheelRadius, wheelRadius, wheelThickness, 24),
+                new THREE.MeshStandardMaterial({ color: 0x18202d, roughness: 0.85 }),
+            );
+            wheel.rotation.x = Math.PI / 2;
+            wheel.position.set(position * wheelSpacing, wheelRadius,
+                side * (size / 2 - railWidth - wheelThickness / 2));
+            robot.add(wheel);
+        }
     }
     const front = new THREE.Mesh(
         new THREE.BoxGeometry(0.012, 0.025, 0.24),
@@ -154,6 +172,26 @@ function makeTag(id: number, tagSizeMeters: number, atlas: InstanceType<typeof T
     return frame;
 }
 
+function makeGrid(size: number, divisions: number) {
+    const grid = new THREE.GridHelper(size, divisions, 0x4d718d, 0x293d53);
+    const position = grid.geometry.getAttribute("position");
+    const color = grid.geometry.getAttribute("color");
+    const positions: number[] = [];
+    const colors: number[] = [];
+    const centerTolerance = size * 1e-6;
+    for (let i = 0; i < position.count; i += 2) {
+        if ((Math.abs(position.getX(i)) < centerTolerance && Math.abs(position.getX(i + 1)) < centerTolerance) ||
+            (Math.abs(position.getZ(i)) < centerTolerance && Math.abs(position.getZ(i + 1)) < centerTolerance)) continue;
+        for (const vertex of [i, i + 1]) {
+            positions.push(position.getX(vertex), position.getY(vertex), position.getZ(vertex));
+            colors.push(color.getX(vertex), color.getY(vertex), color.getZ(vertex));
+        }
+    }
+    grid.geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    grid.geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+    return grid;
+}
+
 function addGround(
     group: InstanceType<typeof THREE.Group>,
     field: boolean,
@@ -161,6 +199,7 @@ function addGround(
     fieldTexture: InstanceType<typeof THREE.Texture>,
 ) {
     const size = field ? 3.566414 : 4;
+    const axisLength = 0.3;
     if (field) {
         const pixelsPerMeter = (1006 - 18) / size;
         const imageSize = 1024 / pixelsPerMeter;
@@ -174,31 +213,45 @@ function addGround(
         ground.position.y = -0.003;
         group.add(ground);
     }
-    const grid = new THREE.GridHelper(size, field ? 12 : 8, 0x4d718d, 0x293d53);
+    const grid = makeGrid(size, field ? 12 : 8);
     grid.position.y = -0.001;
     group.add(grid);
     if (!field && !topDown) {
-        const verticalX = new THREE.GridHelper(size, 8, 0x4d718d, 0x293d53);
+        const verticalX = makeGrid(size, 8);
         verticalX.rotation.x = Math.PI / 2;
         group.add(verticalX);
-        const verticalZ = new THREE.GridHelper(size, 8, 0x4d718d, 0x293d53);
+        const verticalZ = makeGrid(size, 8);
         verticalZ.rotation.z = Math.PI / 2;
         group.add(verticalZ);
     }
-    const axes = new THREE.AxesHelper(0.3);
+    const halfSize = size / 2;
+    const centerPoints = [
+        new THREE.Vector3(-halfSize, -0.001, 0), new THREE.Vector3(0, -0.001, 0),
+        new THREE.Vector3(axisLength, -0.001, 0), new THREE.Vector3(halfSize, -0.001, 0),
+        new THREE.Vector3(0, -0.001, -halfSize), new THREE.Vector3(0, -0.001, -axisLength),
+        new THREE.Vector3(0, -0.001, 0), new THREE.Vector3(0, -0.001, halfSize),
+    ];
+    if (!field && !topDown) {
+        centerPoints.push(
+            new THREE.Vector3(0, -halfSize, 0), new THREE.Vector3(0, 0, 0),
+            new THREE.Vector3(0, axisLength, 0), new THREE.Vector3(0, halfSize, 0),
+        );
+    }
+    const centerLines = new THREE.LineSegments(
+        new THREE.BufferGeometry().setFromPoints(centerPoints),
+        new THREE.LineBasicMaterial({ color: 0x4d718d }),
+    );
+    centerLines.name = "grid-center-lines";
+    group.add(centerLines);
+    const axes = new THREE.AxesHelper(axisLength);
     axes.rotation.x = -Math.PI / 2;
     group.add(axes);
 }
 
-function visibleFieldTags(props: PoseViewer3DProps) {
-    return props.fieldTags.filter((tag) => props.targets.some((target) => {
-        if (target.id !== tag.id) return false;
-        if (target.discriminator && target.discriminator !== 0) {
-            return target.discriminator === tag.discriminator;
-        }
-        // An unassigned discriminator identifies a field tag only if its ID is unique.
-        return props.fieldTags.filter((candidate) => candidate.id === target.id).length === 1;
-    }));
+function usedFieldTags(props: PoseViewer3DProps) {
+    return props.fieldTags.filter((tag) => props.robotPose?.usedTags?.some((used) =>
+        used.id === tag.id && used.discriminator === tag.discriminator,
+    ));
 }
 
 type SceneState = {
@@ -256,7 +309,7 @@ function updateScene(state: SceneState, props: PoseViewer3DProps, view: View) {
             const cameraPosition = new THREE.Vector3().setFromMatrixPosition(
                 robotTransform.clone().multiply(cameraTransform),
             );
-            visibleFieldTags(props).forEach((tag) => {
+            usedFieldTags(props).forEach((tag) => {
                 if (!isPose(tag.pose)) return;
                 const tagPosition = new THREE.Vector3().setFromMatrixPosition(poseMatrix(tag.pose));
                 const geometry = new THREE.BufferGeometry().setFromPoints([cameraPosition, tagPosition]);

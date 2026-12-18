@@ -29,6 +29,8 @@ The server sends state snapshots in this shape:
 
 The complete state includes every discovered or previously activated camera, capture modes and controls, per-camera detector configuration, target observations, and frame metrics. Device discovery refreshes once per second. Activated cameras remain in the inventory when unplugged, reconnect automatically when rediscovered, and continue streaming a server-generated `CAMERA NOT CONNECTED` frame while offline.
 
+Robot pose telemetry includes `usedTags` as an array of `{id, discriminator}` field-tag identities; the field viewer draws sight lines only to those tags.
+
 Clients may request a snapshot with `{"type":"getState","requestId":"..."}`. Activate or deactivate a pipeline with `activateCamera` or `deactivateCamera`; camera and detector settings use `setCameraSettings` and `setDetectionSettings`, and each command includes `cameraId`. Settings commands accept a partial `settings` object. Every command requires a unique `requestId` and returns either `{"type":"ack","requestId":"...","ok":true}` or an `error` message with the same request ID.
 
 Camera activation and settings are persisted in the platform user's configuration directory and active cameras are restored on process restart. The client reconnects with capped exponential backoff and jitter. Changes made while disconnected are not queued or presented as applied.

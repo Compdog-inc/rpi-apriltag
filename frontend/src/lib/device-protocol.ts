@@ -56,6 +56,7 @@ export interface Pose3D {
     pitch: number;
     yaw: number;
     tagCount?: number;
+    usedTags?: { id: number; discriminator: number }[];
 }
 
 export interface Target {
@@ -200,7 +201,13 @@ function isPose3D(value: unknown): value is Pose3D {
         isFiniteNumber(value.pitch) &&
         isFiniteNumber(value.yaw) &&
         (!("tagCount" in value) ||
-            (Number.isInteger(value.tagCount) && Number(value.tagCount) >= 0))
+            (Number.isInteger(value.tagCount) && Number(value.tagCount) >= 0)) &&
+        (!("usedTags" in value) ||
+            (Array.isArray(value.usedTags) && value.usedTags.every((tag) =>
+                isRecord(tag) &&
+                Number.isInteger(tag.id) && Number(tag.id) >= 0 && Number(tag.id) <= 255 &&
+                Number.isInteger(tag.discriminator) &&
+                Number(tag.discriminator) >= 0 && Number(tag.discriminator) <= 255)))
     );
 }
 
