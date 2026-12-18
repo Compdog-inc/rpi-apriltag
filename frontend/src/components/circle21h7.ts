@@ -45,30 +45,29 @@ const bits = [
 ];
 
 export const CIRCLE21H7_COUNT = codes.length;
-export const CIRCLE21H7_PIXELS = 9;
+export const CIRCLE21H7_IMAGE_PIXELS = 9;
+export const CIRCLE21H7_MARGIN_PIXELS = 2;
+export const CIRCLE21H7_PIXELS = CIRCLE21H7_IMAGE_PIXELS + 2 * CIRCLE21H7_MARGIN_PIXELS;
 export const CIRCLE21H7_BORDER = 5;
 
-/** Reproduce apriltag_to_image: a black 9x9 image, white border, then bits MSB first. */
 export function makeCircle21h7Atlas(): HTMLCanvasElement {
     const canvas = document.createElement("canvas");
     canvas.width = CIRCLE21H7_PIXELS * codes.length;
     canvas.height = CIRCLE21H7_PIXELS;
     const context = canvas.getContext("2d");
     if (!context) throw new Error("Cannot create the AprilTag atlas");
-    context.fillStyle = "#000";
-    context.fillRect(0, 0, canvas.width, canvas.height);
     context.fillStyle = "#fff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
     codes.forEach((code, id) => {
-        const x = id * CIRCLE21H7_PIXELS;
-        // width_at_border = 5, total_width = 9, reversed_border = true.
-        context.fillRect(x + 2, 2, 5, 1);
-        context.fillRect(x + 2, 6, 5, 1);
-        context.fillRect(x + 2, 3, 1, 3);
-        context.fillRect(x + 6, 3, 1, 3);
+        const x = id * CIRCLE21H7_PIXELS + CIRCLE21H7_MARGIN_PIXELS;
+        const y = CIRCLE21H7_MARGIN_PIXELS;
+        context.fillStyle = "#000";
+        context.fillRect(x + 1, y + 1, 7, 7);
+        context.fillStyle = "#fff";
+        context.fillRect(x + 2, y + 2, 5, 5);
         bits.forEach(([bitX, bitY], index) => {
-            if (code & (1 << (20 - index))) {
-                context.fillRect(x + bitX + 2, bitY + 2, 1, 1);
-            }
+            context.fillStyle = code & (1 << (20 - index)) ? "#fff" : "#000";
+            context.fillRect(x + bitX + 2, y + bitY + 2, 1, 1);
         });
     });
     return canvas;

@@ -30,6 +30,7 @@ struct ApriltagDetectorSettings
     double decisionMargin = 30.0;
     bool refineEdges = true;
     bool poseEstimation = false;
+    bool snapRobotPoseToFloor = false;
     bool alwaysUseSingleTagPoseEstimation = false;
     std::string singleTagPoseAlgorithm = "closestToFloor";
 };

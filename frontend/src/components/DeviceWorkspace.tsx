@@ -787,29 +787,40 @@ function Dashboard({
                                     <span>Position in meters · rotation in degrees</span>
                                 </div>
                                 {([
-                                    { key: "x", label: "X position (m)", value: robotToCamera.x, angle: false },
-                                    { key: "y", label: "Y position (m)", value: robotToCamera.y, angle: false },
-                                    { key: "z", label: "Z position (m)", value: robotToCamera.z, angle: false },
-                                    { key: "yaw", label: "Yaw (°)", value: robotToCameraDegrees.yaw, angle: true },
-                                    { key: "pitch", label: "Pitch (°)", value: robotToCameraDegrees.pitch, angle: true },
-                                    { key: "roll", label: "Roll (°)", value: robotToCameraDegrees.roll, angle: true },
-                                ] as const).map(({ key, label, value, angle }) => (
-                                    <SettingRow key={key} label={label}>
-                                        <NumericInput
-                                            label={label}
-                                            step={angle ? 1 : 0.01}
-                                            value={Number.isFinite(value) ? Number(value.toFixed(angle ? 2 : 3)) : 0}
-                                            disabled={!cameraEnabled}
-                                            onChange={(next) =>
-                                                onCameraChange({
-                                                    robotToCamera: {
-                                                        ...robotToCamera,
-                                                        [key]: angle ? next * Math.PI / 180 : next,
-                                                    },
-                                                })
-                                            }
-                                        />
-                                    </SettingRow>
+                                    [
+                                        { key: "x", short: "X", label: "X position (m)", value: robotToCamera.x, angle: false },
+                                        { key: "y", short: "Y", label: "Y position (m)", value: robotToCamera.y, angle: false },
+                                        { key: "z", short: "Z", label: "Z position (m)", value: robotToCamera.z, angle: false },
+                                    ],
+                                    [
+                                        { key: "yaw", short: "Yaw", label: "Yaw (°)", value: robotToCameraDegrees.yaw, angle: true },
+                                        { key: "pitch", short: "Pitch", label: "Pitch (°)", value: robotToCameraDegrees.pitch, angle: true },
+                                        { key: "roll", short: "Roll", label: "Roll (°)", value: robotToCameraDegrees.roll, angle: true },
+                                    ],
+                                ] as const).map((row, index) => (
+                                    <div className={styles.transformRow} key={index}>
+                                        {row.map(({ key, short, label, value, angle }) => (
+                                            <label className={styles.transformField} key={key}>
+                                                <span>{short}</span>
+                                                <div className={styles.settingControl}>
+                                                    <NumericInput
+                                                        label={label}
+                                                        step={angle ? 1 : 0.01}
+                                                        value={Number.isFinite(value) ? Number(value.toFixed(angle ? 2 : 3)) : 0}
+                                                        disabled={!cameraEnabled}
+                                                        onChange={(next) =>
+                                                            onCameraChange({
+                                                                robotToCamera: {
+                                                                    ...robotToCamera,
+                                                                    [key]: angle ? next * Math.PI / 180 : next,
+                                                                },
+                                                            })
+                                                        }
+                                                    />
+                                                </div>
+                                            </label>
+                                        ))}
+                                    </div>
                                 ))}
                             </div>
                         </div>
@@ -834,6 +845,14 @@ function Dashboard({
                                     checked={detectionSettings.poseEstimation ?? false}
                                     disabled={!enabled}
                                     onChange={(value) => onDetectionChange({ poseEstimation: value })}
+                                />
+                            </SettingRow>
+                            <SettingRow label="Snap robot pose to floor" description="Keep the estimated robot level at floor height.">
+                                <Toggle
+                                    label="Snap robot pose to floor"
+                                    checked={detectionSettings.snapRobotPoseToFloor ?? false}
+                                    disabled={!enabled || !detectionSettings.poseEstimation}
+                                    onChange={(value) => onDetectionChange({ snapRobotPoseToFloor: value })}
                                 />
                             </SettingRow>
                             <SettingRow

@@ -1,4 +1,5 @@
 #include "pipeline/CameraPipeline.h"
+#include "pipeline/PoseOutput.h"
 
 #include <algorithm>
 #include <chrono>
@@ -178,6 +179,7 @@ nlohmann::json CameraPipeline::makeSnapshot(
                   {"decisionMargin", detection.decisionMargin},
                   {"refineEdges", detection.refineEdges},
                   {"poseEstimation", detection.poseEstimation},
+                  {"snapRobotPoseToFloor", detection.snapRobotPoseToFloor},
                   {"alwaysUseSingleTagPoseEstimation", detection.alwaysUseSingleTagPoseEstimation},
                   {"singleTagPoseAlgorithm", detection.singleTagPoseAlgorithm},
               }},
@@ -370,7 +372,16 @@ void CameraPipeline::run(std::stop_token stopToken)
                         }
                         if (estimate)
                         {
-                            robotPose = pose3dToJson(estimate->pose);
+                            const Pose3d outputPose = robotPoseForOutput(
+                                estimate->pose, latestDetection.snapRobotPoseToFloor);
+                            robotPose = pose3dToJson(outputPose);
+                            if (latestDetection.snapRobotPoseToFloor)
+                            {
+                                const auto rotation = outputPose.getRotation().getQuaternion().toRotationMatrix();
+                                robotPose["roll"] = 0.0;
+                                robotPose["pitch"] = 0.0;
+                                robotPose["yaw"] = std::atan2(rotation(1, 0), rotation(0, 0));
+                            }
                             robotPose["tagCount"] = estimate->usedTags.size();
                         }
                     }

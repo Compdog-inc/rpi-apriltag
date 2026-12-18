@@ -59,6 +59,7 @@ void readDetectionSettings(const nlohmann::json &settings, Detection &next,
     next.decisionMargin = readNumber(settings, "decisionMargin", next.decisionMargin, 0.0, 255.0);
     next.refineEdges = readBoolean(settings, "refineEdges", next.refineEdges);
     next.poseEstimation = readBoolean(settings, "poseEstimation", next.poseEstimation);
+    next.snapRobotPoseToFloor = readBoolean(settings, "snapRobotPoseToFloor", next.snapRobotPoseToFloor);
     next.alwaysUseSingleTagPoseEstimation = readBoolean(
         settings, "alwaysUseSingleTagPoseEstimation", next.alwaysUseSingleTagPoseEstimation);
     if (settings.contains("singleTagPoseAlgorithm"))

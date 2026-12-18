@@ -64,6 +64,28 @@ include(cmake/fetch_external_dependencies.cmake)
 
 add_executable(goatvision ${SOURCES})
 
+set(GEOMETRY_SOURCES ${SOURCES})
+list(FILTER GEOMETRY_SOURCES INCLUDE REGEX "/src/math/geometry/.*\\.cpp$")
+add_executable(pose_transform_test EXCLUDE_FROM_ALL tests/PoseTransformTest.cpp ${GEOMETRY_SOURCES})
+target_include_directories(pose_transform_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_link_libraries(pose_transform_test PRIVATE Eigen3::Eigen)
+add_executable(settings_validation_test EXCLUDE_FROM_ALL tests/SettingsValidationTest.cpp)
+target_include_directories(settings_validation_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_link_libraries(settings_validation_test PRIVATE nlohmann_json::nlohmann_json)
+target_compile_options(settings_validation_test PRIVATE
+    $<$<CXX_COMPILER_ID:MSVC>:/UNDEBUG>
+    $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-UNDEBUG>
+)
+
+# Opt-in integration test: requires free ports 5800 and 5801.
+add_executable(shutdown_process_test EXCLUDE_FROM_ALL tests/ShutdownProcessTest.cpp)
+if(WIN32)
+    target_link_libraries(shutdown_process_test PRIVATE ws2_32)
+else()
+    add_executable(shutdown_signal_test EXCLUDE_FROM_ALL tests/ShutdownSignalTest.cpp)
+    target_include_directories(shutdown_signal_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+endif()
+
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/version" GOATVISION_VERSION)
 string(STRIP "${GOATVISION_VERSION}" GOATVISION_VERSION)
 target_compile_definitions(goatvision PRIVATE GOATVISION_VERSION="${GOATVISION_VERSION}")
@@ -148,7 +170,6 @@ endif()
 install(DIRECTORY
     "${CMAKE_CURRENT_SOURCE_DIR}/frontend/out/"
     DESTINATION web
-    OPTIONAL
 )
     
 if(UNIX AND NOT APPLE)

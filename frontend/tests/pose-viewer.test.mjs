@@ -1,0 +1,195 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { createRequire } from "node:module";
+import test from "node:test";
+import vm from "node:vm";
+import ts from "typescript";
+import * as THREE from "three";
+
+const require = createRequire(import.meta.url);
+const source = fs.readFileSync(new URL("../src/components/PoseViewer3D.tsx", import.meta.url), "utf8");
+const code = ts.transpileModule(`${source}\nexports.testUpdateScene = updateScene; exports.testMakeCameraModel = makeCameraModel;`, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
+}).outputText;
+const exports = {};
+vm.runInNewContext(code, {
+    exports,
+    require: (name) => {
+        if (name === "three") return THREE;
+        if (name === "./PoseViewer3D.module.css") return {};
+        if (name === "three/addons/controls/OrbitControls.js") return {};
+        if (name === "./circle21h7") {
+            return { CIRCLE21H7_BORDER: 5, CIRCLE21H7_COUNT: 38, CIRCLE21H7_PIXELS: 13 };
+        }
+        return require(name);
+    },
+});
+
+test("camera model uses the requested body and forward lens dimensions", () => {
+    const camera = exports.testMakeCameraModel();
+    const body = camera.children.find((part) => part.geometry.type === "BoxGeometry");
+    const lens = camera.children.find((part) => part.geometry.type === "CylinderGeometry");
+    assert.ok(body && lens);
+    assert.equal(body.geometry.parameters.width, 0.01017);
+    assert.equal(body.geometry.parameters.height, 0.038715);
+    assert.equal(body.geometry.parameters.depth, 0.038715);
+    assert.equal(lens.geometry.parameters.radiusTop, 0.0065);
+    assert.equal(lens.geometry.parameters.radiusBottom, 0.0065);
+    assert.equal(lens.geometry.parameters.height, 0.01);
+    assert.equal(lens.rotation.z, -Math.PI / 2);
+    assert.ok(Math.abs(lens.position.x - (0.01017 + 0.01) / 2) < 1e-12);
+});
+
+test("view modes use the correct grids and field ground", () => {
+    const origin = { x: 0, y: 0, z: 0, roll: 0, pitch: 0, yaw: 0 };
+    const props = {
+        enabled: true, targets: [{ id: 0, pose3d: origin }], robotPose: origin,
+        robotToCamera: origin, fieldTags: [], tagSizeMeters: 0.018,
+    };
+    const state = {
+        scene: new THREE.Scene(), content: new THREE.Group(), atlas: new THREE.Texture(),
+        fieldTexture: new THREE.Texture(), view: null, camera: new THREE.PerspectiveCamera(),
+        controls: { target: new THREE.Vector3(), update() {} },
+    };
+    const views = [
+        "Target Pose in Robot Space", "Robot Pose in Target Space",
+        "Robot Pose in Field Space", "Target Pose in Camera Space",
+        "Camera Pose in Target Space", "Top-Down Target Pose in Camera Space",
+        "Top-Down Camera Pose in Target Space",
+    ];
+    for (const view of views) {
+        exports.testUpdateScene(state, props, view);
+        const field = view === "Robot Pose in Field Space";
+        const topDown = view.startsWith("Top-Down");
+        const grids = state.content.children.filter((child) => child instanceof THREE.GridHelper);
+        const ground = state.content.children.filter((child) => child.material?.map === state.fieldTexture);
+        assert.equal(grids.length, field || topDown ? 1 : 3, view);
+        assert.equal(ground.length, field ? 1 : 0, view);
+        if (field) {
+            const { width, height } = ground[0].geometry.parameters;
+            const worldAtPixel = (pixel, imageDimension, worldDimension) =>
+                (pixel / imageDimension - 0.5) * worldDimension;
+            for (const dimension of [width, height]) {
+                assert.ok(Math.abs(worldAtPixel(18, 1024, dimension) + 3.566414 / 2) < 1e-12);
+                assert.ok(Math.abs(worldAtPixel(1006, 1024, dimension) - 3.566414 / 2) < 1e-12);
+            }
+            assert.equal(ground[0].position.x, 0);
+            assert.equal(ground[0].position.z, 0);
+        }
+        const axes = state.content.children.find((child) => child instanceof THREE.AxesHelper);
+        assert.ok(axes, view);
+        const x = new THREE.Vector3(1, 0, 0).applyEuler(axes.rotation);
+        const y = new THREE.Vector3(0, 1, 0).applyEuler(axes.rotation);
+        const z = new THREE.Vector3(0, 0, 1).applyEuler(axes.rotation);
+        assert.ok(x.distanceTo(new THREE.Vector3(1, 0, 0)) < 1e-12, view);
+        assert.ok(y.distanceTo(new THREE.Vector3(0, 0, -1)) < 1e-12, view);
+        assert.ok(z.distanceTo(new THREE.Vector3(0, 1, 0)) < 1e-12, view);
+        if (view === "Target Pose in Robot Space" || view === "Target Pose in Camera Space") {
+            assert.ok(state.camera.position.x < 0 && state.camera.position.y > 0);
+            assert.notEqual(state.camera.position.z, 0);
+            assert.ok(state.controls.target.x > 0);
+        }
+        const oldDistance = topDown ? 5 : field
+            ? Math.hypot(4, 3.8, 4)
+            : view === "Target Pose in Robot Space"
+              ? Math.hypot(-2.55, 1.7, 1.4)
+              : Math.hypot(2.4, 2, 2.4);
+        const distance = state.camera.position.distanceTo(state.controls.target);
+        assert.ok(Math.abs(distance - oldDistance / 2) < 1e-12, view);
+        const robot = state.content.children.find((child) =>
+            child.children.some((part) => part.geometry?.parameters?.height === 0.065),
+        );
+        if (robot) {
+            const frame = robot.children.filter((part) => part.geometry?.parameters?.height === 0.065);
+            assert.equal(frame.length, 4, view);
+            robot.updateMatrixWorld(true);
+            const centerRay = new THREE.Raycaster(
+                new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, -1, 0),
+            );
+            assert.equal(centerRay.intersectObjects(frame).length, 0, view);
+            const poles = state.content.children.filter((part) => part.geometry?.type === "CylinderGeometry");
+            assert.equal(poles.length, field ? 1 : 0, view);
+            if (field) {
+                assert.equal(poles[0].geometry.parameters.height, 0.4);
+                assert.ok(poles[0].position.distanceTo(new THREE.Vector3(0, 0.2, 0)) < 1e-12);
+            }
+        } else {
+            assert.ok(!field && view !== "Target Pose in Robot Space" && view !== "Robot Pose in Target Space", view);
+        }
+        if (!field) {
+            const tag = state.content.children.flatMap((child) => child.children)
+                .find((child) => Array.isArray(child.material) &&
+                    child.material.some((material) => material.map === state.atlas));
+            assert.ok(tag, view);
+            assert.equal(tag.parent.children.length, 1, view);
+            assert.equal(tag.geometry.type, "BoxGeometry", view);
+            assert.equal(tag.geometry.parameters.width, 0.018 * 13 / 5, view);
+            assert.ok(tag.geometry.parameters.depth > 0, view);
+            tag.parent.updateMatrixWorld(true);
+            const front = new THREE.Raycaster(
+                new THREE.Vector3(1, 0, 0), new THREE.Vector3(-1, 0, 0),
+            ).intersectObjects(tag.parent.children);
+            const back = new THREE.Raycaster(
+                new THREE.Vector3(-1, 0, 0), new THREE.Vector3(1, 0, 0),
+            ).intersectObjects(tag.parent.children);
+            assert.equal(front[0]?.object, tag, view);
+            assert.equal(back[0]?.object, tag, view);
+            const frontMaterial = tag.material[front[0].face.materialIndex];
+            const backMaterial = tag.material[back[0].face.materialIndex];
+            assert.equal(frontMaterial.map, state.atlas, view);
+            assert.equal(backMaterial.map, null, view);
+            assert.equal(backMaterial.color.getHex(), 0xffffff, view);
+        }
+    }
+});
+
+test("field pole stays vertical at floor level under a tilted robot", () => {
+    const robotPose = { x: 1.2, y: -0.7, z: 0.6, roll: 0.4, pitch: -0.3, yaw: 0.8 };
+    const props = {
+        enabled: true, targets: [], robotPose,
+        robotToCamera: { x: 0.2, y: 0.1, z: 0.3, roll: 0, pitch: 0, yaw: 0.5 },
+        fieldTags: [], tagSizeMeters: 0.018,
+    };
+    const state = {
+        scene: new THREE.Scene(), content: new THREE.Group(), atlas: new THREE.Texture(),
+        fieldTexture: new THREE.Texture(), view: null, camera: new THREE.PerspectiveCamera(),
+        controls: { target: new THREE.Vector3(), update() {} },
+    };
+    exports.testUpdateScene(state, props, "Robot Pose in Field Space");
+    const pole = state.content.children.find((part) => part.geometry?.type === "CylinderGeometry");
+    assert.ok(pole);
+    state.scene.updateMatrixWorld(true);
+    const bottom = new THREE.Vector3(0, -0.2, 0).applyMatrix4(pole.matrixWorld);
+    const top = new THREE.Vector3(0, 0.2, 0).applyMatrix4(pole.matrixWorld);
+    assert.ok(bottom.distanceTo(new THREE.Vector3(1.2, 0, 0.7)) < 1e-12);
+    assert.ok(top.distanceTo(new THREE.Vector3(1.2, 0.4, 0.7)) < 1e-12);
+});
+
+test("field camera uses robot and mounting rotations once and anchors sight lines", () => {
+    const props = {
+        enabled: true,
+        targets: [{ id: 2, discriminator: 1 }],
+        robotPose: { x: 1, y: 2, z: 0.5, roll: 0, pitch: 0, yaw: Math.PI / 2 },
+        robotToCamera: { x: 0.2, y: 0.1, z: 0.3, roll: 0, pitch: 0, yaw: Math.PI / 2 },
+        fieldTags: [{ id: 2, discriminator: 1, pose: { x: 0, y: 0, z: 1, roll: 0, pitch: 0, yaw: 0 } }],
+        tagSizeMeters: 0.018,
+    };
+    const state = {
+        scene: new THREE.Scene(), content: new THREE.Group(), atlas: new THREE.Texture(),
+        fieldTexture: new THREE.Texture(), view: null, camera: new THREE.PerspectiveCamera(),
+        controls: { target: new THREE.Vector3(), update() {} },
+    };
+    exports.testUpdateScene(state, props, "Robot Pose in Field Space");
+    state.scene.updateMatrixWorld(true);
+    const robot = state.content.children.find((child) =>
+        child.children.some((part) => part.geometry?.parameters?.height === 0.065));
+    const camera = robot.children.find((child) =>
+        child.children.some((part) => part.geometry?.parameters?.width === 0.01017));
+    const position = new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld);
+    const forward = new THREE.Vector3(1, 0, 0).transformDirection(camera.matrixWorld);
+    assert.ok(position.distanceTo(new THREE.Vector3(0.9, 0.8, -2.2)) < 1e-12);
+    assert.ok(forward.distanceTo(new THREE.Vector3(-1, 0, 0)) < 1e-12);
+    const line = state.content.children.find((child) => child.type === "Line");
+    const start = new THREE.Vector3().fromBufferAttribute(line.geometry.attributes.position, 0);
+    assert.ok(start.distanceTo(position) < 1e-6);
+});

@@ -90,6 +90,7 @@
 #endif
 
 #include <iostream>
+#include <atomic>
 #include <map>
 #include <stdio.h>
 #include <string.h>
@@ -161,6 +162,9 @@ class MJPEGWriter
     std::unordered_map<SOCKET, std::string> clientCameraIds;
 
     pthread_t thread_listen, thread_write;
+    std::atomic_bool running{false};
+    bool listenerStarted = false;
+    bool writerStarted = false;
 
     pthread_mutex_t mutex_client = PTHREAD_MUTEX_INITIALIZER;
     pthread_mutex_t mutex_cout = PTHREAD_MUTEX_INITIALIZER;
@@ -250,7 +254,7 @@ public:
 
     ~MJPEGWriter()
     {
-        release();
+        stop();
 
 #ifdef _WIN32
         if (winsock_initialized)
@@ -329,38 +333,60 @@ public:
 
     void start()
     {
+        if (running)
+            return;
         if (!open())
             return;
 
+        running = true;
         logger->trace("Starting listen thread");
         if (pthread_create(&thread_listen, NULL,
                            listen_Helper, this) != 0)
         {
             logger->error("couldn't create listen thread!");
+            running = false;
             release();
             return;
         }
+        listenerStarted = true;
 
         logger->trace("Starting write thread");
         if (pthread_create(&thread_write, NULL,
                            writer_Helper, this) != 0)
         {
             logger->error("couldn't create write thread!");
-            release();
+            running = false;
             pthread_join(thread_listen, NULL);
+            listenerStarted = false;
+            release();
             return;
         }
+        writerStarted = true;
     }
 
     void stop()
     {
+        running = false;
+        if (listenerStarted)
+        {
+            pthread_join(thread_listen, NULL);
+            listenerStarted = false;
+        }
+        if (writerStarted)
+        {
+            pthread_join(thread_write, NULL);
+            writerStarted = false;
+        }
+        pthread_mutex_lock(&mutex_client);
+        for (SOCKET client : clients)
+        {
+            SHUTDOWN_SOCKET(client);
+            CLOSE_SOCKET(client);
+        }
+        clients.clear();
+        clientCameraIds.clear();
+        pthread_mutex_unlock(&mutex_client);
         release();
-
-        logger->trace("Joining listen thread");
-        pthread_join(thread_listen, NULL);
-
-        logger->trace("Joining write thread");
-        pthread_join(thread_write, NULL);
     }
 
     void registerCamera(const std::string &cameraId, const std::string &cameraName)

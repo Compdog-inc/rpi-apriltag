@@ -15,7 +15,7 @@ Transform3d::Transform3d(Pose3d initial, Pose3d final)
 {
     translation =
         (final.getTranslation() - initial.getTranslation()).rotateBy(-initial.getRotation());
-    rotation = final.getRotation() - initial.getRotation();
+    rotation = -initial.getRotation() + final.getRotation();
 }
 
 meter_t Transform3d::getX() const

@@ -351,8 +351,8 @@
     align-items: center;
     justify-content: space-between;
     gap: 14px;
+    margin: 16px 34px 0;
     padding: 8px 13px;
-    margin: 0 0 16px;
     color: #ffcbcb;
     border: 1px solid rgba(240, 120, 120, 0.24);
     border-radius: 8px;
@@ -499,6 +499,21 @@
 .transformHeading span {
     color: #768493;
     font-size: 9px;
+}
+
+.transformRow {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 70px), 1fr));
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.transformField {
+    display: grid;
+    min-width: 0;
+    gap: 4px;
+    color: #aab4bf;
+    font-size: 10px;
 }
 
 .preview img {
@@ -1731,6 +1746,10 @@
         padding: 24px 18px 17px;
     }
 
+    .errorBanner {
+        margin: 16px 18px 0;
+    }
+
     .dashboardTop {
         grid-template-columns: 1fr;
     }
@@ -1918,6 +1937,7 @@
     .errorBanner {
         align-items: flex-start;
         flex-direction: column;
+        margin: 11px 11px 0;
     }
 }
 

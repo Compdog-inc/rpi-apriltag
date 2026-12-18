@@ -13,7 +13,7 @@ static int send_all(SOCKET sock, const char *buffer, int len)
 
     while (total < len)
     {
-        int n = send(sock, buffer + total, len - total, 0);
+        int n = send(sock, buffer + total, len - total, SEND_FLAGS);
 
         if (n <= 0)
             return -1;
@@ -53,7 +53,7 @@ void MJPEGWriter::Listener()
 
     const int header_size = (int)header.size();
 
-    while (isOpened())
+    while (running)
     {
         fd_set rread;
         FD_ZERO(&rread);
@@ -86,7 +86,7 @@ void MJPEGWriter::Listener()
 
         if (client == INVALID_SOCKET)
         {
-            if (!isOpened())
+            if (!running)
                 break;
 
             continue;
@@ -95,6 +95,33 @@ void MJPEGWriter::Listener()
         pthread_mutex_lock(&mutex_cout);
         logger->trace("new client {}", client);
         pthread_mutex_unlock(&mutex_cout);
+
+        // Bound both a stalled request and a slow stream receiver during shutdown.
+#ifdef _WIN32
+        DWORD sendTimeout = 200;
+#else
+        timeval sendTimeout{0, 200000};
+#endif
+        if (setsockopt(client, SOL_SOCKET, SO_SNDTIMEO,
+                       reinterpret_cast<const char *>(&sendTimeout), sizeof(sendTimeout)) == SOCKET_ERROR)
+        {
+            CLOSE_SOCKET(client);
+            continue;
+        }
+        int ready = 0;
+        while (running && ready == 0)
+        {
+            fd_set requestReady;
+            FD_ZERO(&requestReady);
+            FD_SET(client, &requestReady);
+            timeval requestTimeout{0, 200000};
+            ready = socket_select(client, &requestReady, &requestTimeout);
+        }
+        if (ready <= 0 || !running)
+        {
+            CLOSE_SOCKET(client);
+            continue;
+        }
 
         char headers[4096];
 
@@ -151,7 +178,7 @@ void MJPEGWriter::Writer()
 {
     const int milis2wait = 16666;
 
-    while (isOpened())
+    while (running)
     {
         std::unordered_map<std::string, std::vector<SOCKET>> clientsByCamera;
         pthread_mutex_lock(&mutex_client);
@@ -239,6 +266,12 @@ void MJPEGWriter::ClientWrite(clientFrame &cf)
     string string_head = head.str();
 
     pthread_mutex_lock(&mutex_client);
+
+    if (!running)
+    {
+        pthread_mutex_unlock(&mutex_client);
+        return;
+    }
 
     bool failed = false;
 

@@ -214,9 +214,7 @@ Pose3d &Pose3d::operator+=(const Transform3d &transform)
 
 Pose3d &Pose3d::operator-=(const Transform3d &transform)
 {
-    this->translation += (-transform).getTranslation().rotateBy(this->rotation);
-    this->rotation += transform.getRotation();
-    return *this;
+    return *this += -transform;
 }
 
 bool operator==(const Pose3d &a, const Pose3d &b)

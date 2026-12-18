@@ -23,6 +23,7 @@ export interface DetectionSettings {
     decisionMargin: number;
     refineEdges: boolean;
     poseEstimation?: boolean;
+    snapRobotPoseToFloor?: boolean;
     alwaysUseSingleTagPoseEstimation?: boolean;
     singleTagPoseAlgorithm?: SingleTagPoseAlgorithm;
 }
@@ -256,6 +257,7 @@ function isDetectionSettings(value: unknown): value is DetectionSettings {
         isFiniteNumber(value.decisionMargin) &&
         typeof value.refineEdges === "boolean" &&
         (!("poseEstimation" in value) || typeof value.poseEstimation === "boolean") &&
+        (!("snapRobotPoseToFloor" in value) || typeof value.snapRobotPoseToFloor === "boolean") &&
         (!("alwaysUseSingleTagPoseEstimation" in value) ||
             typeof value.alwaysUseSingleTagPoseEstimation === "boolean") &&
         (!("singleTagPoseAlgorithm" in value) ||

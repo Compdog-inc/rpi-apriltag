@@ -7,7 +7,8 @@ struct Detection
 {
     double decimate = 1, blur = 0, decisionMargin = 30;
     uint8_t threads = 4;
-    bool refineEdges = true, poseEstimation = false, alwaysUseSingleTagPoseEstimation = false;
+    bool refineEdges = true, poseEstimation = false, snapRobotPoseToFloor = false,
+         alwaysUseSingleTagPoseEstimation = false;
     std::string singleTagPoseAlgorithm = "closestToFloor";
 };
 
@@ -25,6 +26,10 @@ int main()
     Detection detection;
     std::unordered_set<uint8_t> ids;
     readDetectionSettings(nlohmann::json::object(), detection, ids);
+    assert(!detection.snapRobotPoseToFloor);
+    readDetectionSettings({{"snapRobotPoseToFloor", true}}, detection, ids);
+    assert(detection.snapRobotPoseToFloor);
+    rejects([&] { readDetectionSettings({{"snapRobotPoseToFloor", 1}}, detection, ids); });
     assert(!detection.alwaysUseSingleTagPoseEstimation && detection.singleTagPoseAlgorithm == "closestToFloor");
     for (const char *algorithm : {"lowestAmbiguity", "closestToFloor", "closestToPose",
                                   "averagePose", "distanceTrigSolve"})

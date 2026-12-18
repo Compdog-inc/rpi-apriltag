@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cerrno>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <cstdlib>
 #include <filesystem>
@@ -18,6 +19,7 @@
 #include "control/CameraMatching.h"
 #include "control/DeviceWebSocket.h"
 #include "control/SettingsValidation.h"
+#include "control/ShutdownSignal.h"
 #include "device/platform.h"
 #include "device/utils.h"
 #include "logger.h"
@@ -221,6 +223,7 @@ namespace
                 saved.detection.decisionMargin = detection.value("decisionMargin", 30.0);
                 saved.detection.refineEdges = detection.value("refineEdges", true);
                 saved.detection.poseEstimation = detection.value("poseEstimation", false);
+                saved.detection.snapRobotPoseToFloor = detection.value("snapRobotPoseToFloor", false);
                 saved.detection.alwaysUseSingleTagPoseEstimation =
                     detection.value("alwaysUseSingleTagPoseEstimation", false);
                 saved.detection.singleTagPoseAlgorithm =
@@ -281,6 +284,7 @@ namespace
                     {"decisionMargin", saved.detection.decisionMargin},
                     {"refineEdges", saved.detection.refineEdges},
                     {"poseEstimation", saved.detection.poseEstimation},
+                    {"snapRobotPoseToFloor", saved.detection.snapRobotPoseToFloor},
                     {"alwaysUseSingleTagPoseEstimation", saved.detection.alwaysUseSingleTagPoseEstimation},
                     {"singleTagPoseAlgorithm", saved.detection.singleTagPoseAlgorithm},
                 };
@@ -517,6 +521,7 @@ int run()
                          {"decisionMargin", saved.detection.decisionMargin},
                          {"refineEdges", saved.detection.refineEdges},
                          {"poseEstimation", saved.detection.poseEstimation},
+                         {"snapRobotPoseToFloor", saved.detection.snapRobotPoseToFloor},
                          {"alwaysUseSingleTagPoseEstimation", saved.detection.alwaysUseSingleTagPoseEstimation},
                          {"singleTagPoseAlgorithm", saved.detection.singleTagPoseAlgorithm},
                      }},
@@ -541,6 +546,7 @@ int run()
                 {"blur", saved.detection.blur}, {"threads", saved.detection.threads},
                 {"decisionMargin", saved.detection.decisionMargin}, {"refineEdges", saved.detection.refineEdges},
                 {"poseEstimation", saved.detection.poseEstimation},
+                {"snapRobotPoseToFloor", saved.detection.snapRobotPoseToFloor},
                 {"alwaysUseSingleTagPoseEstimation", saved.detection.alwaysUseSingleTagPoseEstimation},
                 {"singleTagPoseAlgorithm", saved.detection.singleTagPoseAlgorithm},
             };
@@ -601,6 +607,7 @@ int run()
                      {"decisionMargin", 30.0},
                      {"refineEdges", true},
                      {"poseEstimation", false},
+                     {"snapRobotPoseToFloor", false},
                      {"alwaysUseSingleTagPoseEstimation", false},
                      {"singleTagPoseAlgorithm", "closestToFloor"},
                  }},
@@ -676,7 +683,7 @@ int run()
     auto lastRealtimePublish = nextDiscovery;
     std::vector<CameraIdentity> lastDiscoveredIdentities;
     std::string maintenanceAction;
-    while (maintenanceAction.empty())
+    while (maintenanceAction.empty() && !ShutdownSignal::stopRequested())
     {
         const auto now = std::chrono::steady_clock::now();
         if (now >= nextDiscovery)
@@ -877,6 +884,7 @@ int run()
                         next.active = item.at("active").get<bool>();
                         readCameraSettings(item.at("settings"), next);
                         next.detection.poseEstimation = false;
+                        next.detection.snapRobotPoseToFloor = false;
                         next.detection.alwaysUseSingleTagPoseEstimation = false;
                         next.detection.singleTagPoseAlgorithm = "closestToFloor";
                         readDetectionSettings(item.at("detection"), next.detection, next.tagIds);
@@ -898,6 +906,7 @@ int run()
                             saved.detection.decisionMargin != next.detection.decisionMargin ||
                             saved.detection.refineEdges != next.detection.refineEdges ||
                             saved.detection.poseEstimation != next.detection.poseEstimation ||
+                            saved.detection.snapRobotPoseToFloor != next.detection.snapRobotPoseToFloor ||
                             saved.detection.alwaysUseSingleTagPoseEstimation != next.detection.alwaysUseSingleTagPoseEstimation ||
                             saved.detection.singleTagPoseAlgorithm != next.detection.singleTagPoseAlgorithm;
                         saved = next;
@@ -1036,13 +1045,16 @@ int run()
         std::this_thread::sleep_for(5ms);
     }
 
+    webServerThread.request_stop();
+    webServerThread.join();
     for (auto &[id, pipeline] : pipelines)
     {
         pipeline->stop();
         stream.unregisterCamera(id);
     }
     stream.stop();
-    return maintenanceAction == "restartSoftware" ? 1 : 2;
+    return ShutdownSignal::stopRequested() || maintenanceAction.empty()
+               ? 0 : (maintenanceAction == "restartSoftware" ? 1 : 2);
 }
 
 int main(int argc, char *argv[])
@@ -1051,6 +1063,11 @@ int main(int argc, char *argv[])
 #ifdef _WIN32
     (void)argv;
 #endif
+    if (!ShutdownSignal::install())
+    {
+        std::fputs("Unable to install shutdown signal handlers\n", stderr);
+        return 1;
+    }
     const int action = run();
     if (action < 0)
         return 1;
@@ -1082,8 +1099,11 @@ int main(int argc, char *argv[])
         execv("/proc/self/exe", argv);
     else if (action == 2)
         execl("/sbin/reboot", "reboot", static_cast<char *>(nullptr));
-    Logger::get("Main")->error("Unable to execute maintenance action: {}", std::strerror(errno));
-    return 1;
+    if (action != 0)
+    {
+        Logger::get("Main")->error("Unable to execute maintenance action: {}", std::strerror(errno));
+        return 1;
+    }
 #endif
     return 0;
 }
