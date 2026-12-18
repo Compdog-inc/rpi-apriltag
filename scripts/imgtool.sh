@@ -314,7 +314,7 @@ build() {
         OUTPUT_IMAGE="${BASE_IMAGE%.img}.cache.img"
     fi
 
-    info "Building cache image"
+    info "Building image"
     vinfo "Base image:   $BASE_IMAGE"
     vinfo "Output image: $OUTPUT_IMAGE"
 
@@ -359,7 +359,7 @@ package() {
 
     mkdir -p "$OUTPUT_DIR"
 
-    info "Packaging goatvision image"
+    info "Packaging image"
     vinfo "Base image:   $BASE_IMAGE"
     vinfo "Output image: $OUTPUT_IMAGE"
 
@@ -396,13 +396,21 @@ package() {
 
     run_build_script
 
-    info "Packaging completed successfully"
-
-    if [[ "$no_compress" == "1" ]]; then
-        info "Output image: $OUTPUT_IMAGE"
-    else
-        info "Output image: ${OUTPUT_IMAGE}.xz"
+    out_path="$OUTPUT_IMAGE"
+    if [[ "$no_compress" != "1" ]]; then
+        out_path="${out_path}.xz"
     fi
+
+    repo_prefix="${REPO_ROOT%/}/"
+    if [[ "$out_path" == "$repo_prefix"* ]]; then
+        rel_path="${out_path#"$repo_prefix"}"
+    else
+        rel_path="$out_path"
+    fi
+
+    info "Image saved to '$rel_path'"
+
+    info "Packaging completed successfully"
 }
 
 # Argument parsing

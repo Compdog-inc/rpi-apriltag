@@ -41,9 +41,23 @@ fi
 dev_bytes=$(blockdev --getsize64 "$ROOTFS_PARTITION")
 dev_blocks=$((dev_bytes / fs_bsize))
 
+run_resize2fs() {
+    local rc=0
+
+    if [[ "${QUIET:-0}" == "1" ]]; then
+        resize2fs "$@" >/dev/null 2> >(
+            awk '!/^resize2fs / { print > "/dev/stderr" }'
+        ) || rc=$?
+    else
+        resize2fs "$@" || rc=$?
+    fi
+
+    return "$rc"
+}
+
 if (( fs_blocks < dev_blocks )); then
     info "Resizing root filesystem (from $fs_blocks to $dev_blocks blocks)"
-    run_cmd resize2fs "$ROOTFS_PARTITION"
+    run_resize2fs -f "$ROOTFS_PARTITION"
     info "Root filesystem resized"
 else
     info "Root filesystem already resized"

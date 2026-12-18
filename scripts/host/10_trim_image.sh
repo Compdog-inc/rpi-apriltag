@@ -3,6 +3,8 @@
 # Make sure script exits as soon as any command fails
 set -Eeuo pipefail
 
+echo "[build_image] Trimming output image"
+
 # Flush filesystem writes
 info "Flushing filesystem writes"
 sync
@@ -71,7 +73,22 @@ if (( TARGET_BYTES < MIN_BYTES )); then
 fi
 
 info "Shrinking filesystem..."
-run_cmd resize2fs -f "$ROOTFS_PARTITION" "${TARGET_MIB}M"
+
+run_resize2fs() {
+    local rc=0
+
+    if [[ "${QUIET:-0}" == "1" ]]; then
+        resize2fs "$@" >/dev/null 2> >(
+            awk '!/^resize2fs / { print > "/dev/stderr" }'
+        ) || rc=$?
+    else
+        resize2fs "$@" || rc=$?
+    fi
+
+    return "$rc"
+}
+
+run_resize2fs -f "$ROOTFS_PARTITION" "${TARGET_MIB}M"
 run_cmd e2fsck -pf "$ROOTFS_PARTITION"
 
 info "Reading resized filesystem dimensions..."
@@ -107,9 +124,9 @@ run_parted_resize() {
     if [[ "$QUIET" == "1" ]]; then
         parted ---pretend-input-tty "$OUTPUT_IMAGE" unit s resizepart 1 "${end_sector}s" \
             2> >(grep -vF 'Warning: Shrinking a partition can cause data loss, are you sure you want to continue?' >&2) \
-            <<< "Yes"
+            > /dev/null <<< "Yes"
     else
-        parted ---pretend-input-tty "$OUTPUT_IMAGE" unit s resizepart 1 "${end_sector}s" <<< "Yes"
+        parted ---pretend-input-tty "$OUTPUT_IMAGE" unit s resizepart 1 "${end_sector}s" > /dev/null <<< "Yes"
     fi
 }
 
