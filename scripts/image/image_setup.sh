@@ -59,7 +59,7 @@ echo "Running 03_build.sh"
 ./03_build.sh
 
 # Configure image and setup goatvision service
-if [[ "$BUIlD_FROM_CACHE" == "1" ]]; then
+if [[ "$BUILD_FROM_CACHE" == "1" ]]; then
     echo "BUILD_FROM_CACHE is set to 1, skipping image configuration"
 else
     echo "Configuring image..."
