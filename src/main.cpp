@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <numbers>
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
@@ -20,6 +21,7 @@
 #include "device/platform.h"
 #include "device/utils.h"
 #include "logger.h"
+#include "apriltag/ApriltagFieldLayout.h"
 #include "mjpeg/MJPEGWriter.h"
 #include "pipeline/CameraPipeline.h"
 #include "radio/RadioManager.h"
@@ -42,7 +44,9 @@ namespace
         CameraDevice device;
         // The public device ID remains stable for pipelines and stream URLs.
         std::string physicalId;
+        bool configured = false;
         bool active = false;
+        Transform3d robotToCamera;
         uint8_t modeIndex = 0;
         bool autoExposure = true;
         int16_t exposure = -9;
@@ -127,6 +131,57 @@ namespace
         return device;
     }
 
+    nlohmann::json robotToCameraToJson(const Transform3d &transform)
+    {
+        const Translation3d translation = transform.getTranslation();
+        const Rotation3d rotation = transform.getRotation();
+        return {
+            {"x", translation.getX().to<double>()},
+            {"y", translation.getY().to<double>()},
+            {"z", translation.getZ().to<double>()},
+            {"roll", rotation.x().to<double>()},
+            {"pitch", rotation.y().to<double>()},
+            {"yaw", rotation.z().to<double>()},
+        };
+    }
+
+    Transform3d robotToCameraFromJson(const nlohmann::json &value,
+                                      const Transform3d &current = Transform3d())
+    {
+        if (!value.is_object())
+            throw std::invalid_argument("robotToCamera must be an object");
+        const Translation3d currentTranslation = current.getTranslation();
+        const Rotation3d currentRotation = current.getRotation();
+        const double x = readNumber(value, "x", currentTranslation.getX().to<double>(), -10.0, 10.0);
+        const double y = readNumber(value, "y", currentTranslation.getY().to<double>(), -10.0, 10.0);
+        const double z = readNumber(value, "z", currentTranslation.getZ().to<double>(), -10.0, 10.0);
+        const double roll = readNumber(value, "roll", currentRotation.x().to<double>(),
+                                       -2.0 * std::numbers::pi, 2.0 * std::numbers::pi);
+        const double pitch = readNumber(value, "pitch", currentRotation.y().to<double>(),
+                                        -2.0 * std::numbers::pi, 2.0 * std::numbers::pi);
+        const double yaw = readNumber(value, "yaw", currentRotation.z().to<double>(),
+                                      -2.0 * std::numbers::pi, 2.0 * std::numbers::pi);
+        return Transform3d(
+            Translation3d(units::length::meter_t(x), units::length::meter_t(y),
+                         units::length::meter_t(z)),
+            Rotation3d(units::angle::radian_t(roll), units::angle::radian_t(pitch),
+                       units::angle::radian_t(yaw)));
+    }
+
+    nlohmann::json poseToJson(const Pose3d &pose)
+    {
+        const Translation3d translation = pose.getTranslation();
+        const Rotation3d rotation = pose.getRotation();
+        return {
+            {"x", translation.getX().to<double>()},
+            {"y", translation.getY().to<double>()},
+            {"z", translation.getZ().to<double>()},
+            {"roll", rotation.x().to<double>()},
+            {"pitch", rotation.y().to<double>()},
+            {"yaw", rotation.z().to<double>()},
+        };
+    }
+
     void loadPreferences(const std::filesystem::path &path,
                          std::unordered_map<std::string, CameraPreferences> &preferences,
                          const std::shared_ptr<spdlog::logger> &logger)
@@ -146,6 +201,7 @@ namespace
                 CameraPreferences saved;
                 saved.device = deviceFromJson(item.at("device"));
                 saved.physicalId = cameraPhysicalIdFromJson(item, saved.device.id);
+                saved.configured = true;
                 saved.active = item.value("active", false);
                 const nlohmann::json camera = item.value("settings", nlohmann::json::object());
                 saved.modeIndex = camera.value("modeIndex", uint8_t{0});
@@ -155,6 +211,8 @@ namespace
                 saved.gain = camera.value("gain", int16_t{0});
                 saved.backlightCompensation = static_cast<BacklightCompensation>(
                     camera.value("backlightCompensation", uint8_t{0}));
+                if (camera.contains("robotToCamera"))
+                    saved.robotToCamera = robotToCameraFromJson(camera.at("robotToCamera"));
 
                 const nlohmann::json detection = item.value("detection", nlohmann::json::object());
                 saved.detection.decimate = detection.value("decimate", 1.0);
@@ -192,12 +250,15 @@ namespace
     {
         try
         {
-            std::filesystem::create_directories(path.parent_path());
             std::vector<std::string> ids;
             ids.reserve(preferences.size());
-            for (const auto &[id, _] : preferences)
-                ids.push_back(id);
+            for (const auto &[id, saved] : preferences)
+                if (saved.configured)
+                    ids.push_back(id);
+            if (ids.empty())
+                return true;
             std::sort(ids.begin(), ids.end());
+            std::filesystem::create_directories(path.parent_path());
 
             nlohmann::json cameras = nlohmann::json::array();
             for (const std::string &id : ids)
@@ -236,6 +297,7 @@ namespace
                          {"brightness", cameraSettings.brightness},
                          {"gain", cameraSettings.gain},
                          {"backlightCompensation", static_cast<uint8_t>(cameraSettings.backlightCompensation)},
+                         {"robotToCamera", robotToCameraToJson(saved.robotToCamera)},
                      }},
                     {"detection", detection},
                 });
@@ -302,6 +364,8 @@ namespace
         next.gain = static_cast<int16_t>(readInteger(settings, "gain", next.gain, 0, 100));
         next.backlightCompensation = static_cast<BacklightCompensation>(
             readInteger(settings, "backlightCompensation", static_cast<int>(next.backlightCompensation), 0, 2));
+        if (settings.contains("robotToCamera"))
+            next.robotToCamera = robotToCameraFromJson(settings.at("robotToCamera"), next.robotToCamera);
     }
 
     void requireFields(const nlohmann::json &object, std::initializer_list<const char *> fields)
@@ -353,6 +417,7 @@ int run()
         auto pipeline = std::make_unique<CameraPipeline>(
             settings.device, settings, stream);
         pipeline->setDetectionSettings(saved.detection, saved.tagIds);
+        pipeline->setRobotToCamera(saved.robotToCamera);
         pipeline->start();
         pipelines.emplace(id, std::move(pipeline));
     };
@@ -361,6 +426,17 @@ int run()
     {
         (void)saved;
         ensurePipeline(id);
+    }
+
+    const ApriltagFieldLayout fieldLayout = ApriltagFieldLayout::create2027OverrideFieldLayout();
+    nlohmann::json fieldTags = nlohmann::json::array();
+    for (const ApriltagFieldPosition &tag : fieldLayout.getAllTags())
+    {
+        fieldTags.push_back({
+            {"id", tag.id},
+            {"discriminator", tag.discriminator},
+            {"pose", poseToJson(tag.pose)},
+        });
     }
 
     DeviceWebSocket webSocket(webRoot, websocketPort);
@@ -425,6 +501,7 @@ int run()
                          {"brightness", settings.brightness},
                          {"gain", settings.gain},
                          {"backlightCompensation", static_cast<uint8_t>(settings.backlightCompensation)},
+                         {"robotToCamera", robotToCameraToJson(saved.robotToCamera)},
                      }},
                 };
                 std::vector<uint8_t> tagIds(saved.tagIds.begin(), saved.tagIds.end());
@@ -449,11 +526,13 @@ int run()
             }
             const CameraSettings current = makeCameraSettings(saved);
             cameraState["active"] = saved.active;
+            cameraState["configured"] = saved.configured;
             cameraState["settings"] = {
                 {"modeIndex", current.modeIndex}, {"autoExposure", saved.autoExposure},
                 {"exposure", saved.exposure}, {"brightness", saved.brightness},
                 {"gain", saved.gain},
                 {"backlightCompensation", static_cast<uint8_t>(saved.backlightCompensation)},
+                {"robotToCamera", robotToCameraToJson(saved.robotToCamera)},
             };
             std::vector<uint8_t> currentTagIds(saved.tagIds.begin(), saved.tagIds.end());
             std::sort(currentTagIds.begin(), currentTagIds.end());
@@ -493,6 +572,7 @@ int run()
                 {"id", ""},
                 {"name", "No camera discovered"},
                 {"active", false},
+                {"configured", false},
                 {"discovered", false},
                 {"connected", false},
                 {"width", 0},
@@ -507,6 +587,7 @@ int run()
                      {"brightness", 0},
                      {"gain", 0},
                      {"backlightCompensation", 0},
+                     {"robotToCamera", robotToCameraToJson(Transform3d())},
                  }},
             };
             primaryVision = {
@@ -547,6 +628,8 @@ int run()
              }},
             {"camera", std::move(primaryCamera)},
             {"cameras", std::move(cameras)},
+            {"fieldTags", fieldTags},
+            {"tagSizeMeters", fieldLayout.getTagSize().to<double>()},
             {"vision", std::move(primaryVision)},
             {"metrics",
              {
@@ -790,6 +873,7 @@ int run()
                     {
                         CameraPreferences next = preferences.at(ids[matches[i]]);
                         const auto &item = document.at("cameras").at(i);
+                        next.configured = true;
                         next.active = item.at("active").get<bool>();
                         readCameraSettings(item.at("settings"), next);
                         next.detection.poseEstimation = false;
@@ -807,6 +891,7 @@ int run()
                             saved.modeIndex != next.modeIndex || saved.autoExposure != next.autoExposure ||
                             saved.exposure != next.exposure || saved.brightness != next.brightness ||
                             saved.gain != next.gain || saved.backlightCompensation != next.backlightCompensation;
+                        const bool robotToCameraChanged = saved.robotToCamera != next.robotToCamera;
                         const bool detectionChanged =
                             saved.tagIds != next.tagIds || saved.detection.decimate != next.detection.decimate ||
                             saved.detection.blur != next.detection.blur || saved.detection.threads != next.detection.threads ||
@@ -830,6 +915,8 @@ int run()
                             auto &camera = dynamic_cast<CameraPipeline &>(*pipeline->second);
                             if (cameraChanged)
                                 camera.setCameraSettings(makeCameraSettings(saved));
+                            if (robotToCameraChanged)
+                                camera.setRobotToCamera(saved.robotToCamera);
                             if (detectionChanged)
                                 camera.setDetectionSettings(saved.detection, saved.tagIds);
                         }
@@ -848,6 +935,7 @@ int run()
                 if (type == "activateCamera")
                 {
                     saved.active = true;
+                    saved.configured = true;
                     ensurePipeline(cameraId);
                     persist();
                 }
@@ -869,6 +957,10 @@ int run()
                     CameraPipeline &cameraPipeline = dynamic_cast<CameraPipeline &>(*pipeline->second);
                     CameraSettings next = cameraPipeline.getCameraSettings();
                     const nlohmann::json &settings = command.at("settings");
+                    Transform3d nextRobotToCamera = saved.robotToCamera;
+                    if (settings.contains("robotToCamera"))
+                        nextRobotToCamera = robotToCameraFromJson(
+                            settings.at("robotToCamera"), saved.robotToCamera);
                     next.modeIndex = static_cast<uint8_t>(readInteger(
                         settings, "modeIndex", next.modeIndex, 0,
                         static_cast<int>(next.device.supportedModes.size()) - 1));
@@ -881,12 +973,14 @@ int run()
                         static_cast<uint8_t>(next.backlightCompensation), 0, 2));
                     next.getMode();
                     cameraPipeline.setCameraSettings(next);
+                    cameraPipeline.setRobotToCamera(nextRobotToCamera);
                     saved.modeIndex = next.modeIndex;
                     saved.autoExposure = next.autoExposure;
                     saved.exposure = next.exposure;
                     saved.brightness = next.brightness;
                     saved.gain = next.gain;
                     saved.backlightCompensation = next.backlightCompensation;
+                    saved.robotToCamera = nextRobotToCamera;
                     persist();
                 }
                 else if (type == "setDetectionSettings")

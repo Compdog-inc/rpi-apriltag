@@ -12,6 +12,7 @@ export interface CameraSettings {
     brightness: number;
     gain: number;
     backlightCompensation: number;
+    robotToCamera?: Pose3D;
 }
 
 export interface DetectionSettings {
@@ -58,6 +59,7 @@ export interface Pose3D {
 
 export interface Target {
     id: number;
+    discriminator?: number;
     yaw: number;
     pitch: number;
     area: number;
@@ -69,6 +71,7 @@ export interface CameraState {
     id: string;
     name: string;
     active: boolean;
+    configured?: boolean;
     discovered: boolean;
     connected: boolean;
     width: number;
@@ -95,6 +98,12 @@ export interface CameraPipelineState {
     };
 }
 
+export interface FieldTagState {
+    id: number;
+    discriminator: number;
+    pose: Pose3D;
+}
+
 export interface DeviceState {
     protocolVersion: number;
     device: {
@@ -110,6 +119,8 @@ export interface DeviceState {
     };
     camera: CameraState;
     cameras: CameraPipelineState[];
+    fieldTags?: FieldTagState[];
+    tagSizeMeters?: number;
     vision: VisionState;
     metrics: {
         fps: number;
@@ -199,6 +210,7 @@ function isCameraState(value: unknown): value is CameraState {
         typeof value.id === "string" &&
         typeof value.name === "string" &&
         typeof value.active === "boolean" &&
+        (!("configured" in value) || typeof value.configured === "boolean") &&
         typeof value.discovered === "boolean" &&
         typeof value.connected === "boolean" &&
         isFiniteNumber(value.width) &&
@@ -218,7 +230,8 @@ function isCameraState(value: unknown): value is CameraState {
         isFiniteNumber(settings.exposure) &&
         isFiniteNumber(settings.brightness) &&
         isFiniteNumber(settings.gain) &&
-        isFiniteNumber(settings.backlightCompensation)
+        isFiniteNumber(settings.backlightCompensation) &&
+        (!("robotToCamera" in settings) || isPose3D(settings.robotToCamera))
     );
 }
 
@@ -269,6 +282,8 @@ export function isSettingsExport(value: unknown): value is SettingsExport {
                 isFiniteNumber(camera.settings.brightness) &&
                 isFiniteNumber(camera.settings.gain) &&
                 isFiniteNumber(camera.settings.backlightCompensation) &&
+                (!("robotToCamera" in camera.settings) ||
+                    isPose3D(camera.settings.robotToCamera)) &&
                 isDetectionSettings(camera.detection),
         )
     );
@@ -284,6 +299,10 @@ function isVisionState(value: unknown): value is VisionState {
             (target) =>
                 isRecord(target) &&
                 isFiniteNumber(target.id) &&
+                (!("discriminator" in target) ||
+                    (Number.isInteger(target.discriminator) &&
+                        Number(target.discriminator) >= 0 &&
+                        Number(target.discriminator) <= 255)) &&
                 isFiniteNumber(target.yaw) &&
                 isFiniteNumber(target.pitch) &&
                 isFiniteNumber(target.area) &&
@@ -329,7 +348,22 @@ export function isDeviceState(value: unknown): value is DeviceState {
         isFiniteNumber(value.metrics.latencyMs) &&
         isFiniteNumber(value.metrics.framesProcessed) &&
         Number.isInteger(value.metrics.activeCameras) &&
-        Number.isInteger(value.metrics.connectedCameras)
+        Number.isInteger(value.metrics.connectedCameras) &&
+        (!("fieldTags" in value) ||
+            (Array.isArray(value.fieldTags) &&
+                value.fieldTags.every(
+                    (tag) =>
+                        isRecord(tag) &&
+                        Number.isInteger(tag.id) &&
+                        Number(tag.id) >= 0 &&
+                        Number(tag.id) <= 255 &&
+                        Number.isInteger(tag.discriminator) &&
+                        Number(tag.discriminator) >= 0 &&
+                        Number(tag.discriminator) <= 255 &&
+                        isPose3D(tag.pose),
+                ))) &&
+        (!("tagSizeMeters" in value) ||
+            (isFiniteNumber(value.tagSizeMeters) && value.tagSizeMeters > 0))
     )) return false;
 
     if (!("systemMetrics" in value)) return true;
@@ -359,6 +393,10 @@ export function isCameraTelemetry(
             (target) =>
                 isRecord(target) &&
                 isFiniteNumber(target.id) &&
+                (!("discriminator" in target) ||
+                    (Number.isInteger(target.discriminator) &&
+                        Number(target.discriminator) >= 0 &&
+                        Number(target.discriminator) <= 255)) &&
                 isFiniteNumber(target.yaw) &&
                 isFiniteNumber(target.pitch) &&
                 isFiniteNumber(target.area) &&

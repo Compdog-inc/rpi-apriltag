@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import styles from "../app/page.module.css";
+import PoseViewer3D from "./PoseViewer3D";
 import { isSettingsExport, isSingleTagPoseAlgorithm } from "../lib/device-protocol";
 import { useDeviceSocket } from "../lib/use-device-socket";
 import type {
@@ -198,6 +199,46 @@ function RangeSetting({
     );
 }
 
+function NumericInput({
+    label,
+    value,
+    step,
+    disabled,
+    onChange,
+}: {
+    label: string;
+    value: number;
+    step: number;
+    disabled: boolean;
+    onChange: (value: number) => void;
+}) {
+    const inputRef = useRef<HTMLInputElement>(null);
+
+    useEffect(() => {
+        const input = inputRef.current;
+        if (input && document.activeElement !== input) input.value = String(value);
+    }, [value]);
+
+    return (
+        <input
+            ref={inputRef}
+            aria-label={label}
+            type="number"
+            step={step}
+            defaultValue={String(value)}
+            disabled={disabled}
+            onChange={(event) => {
+                const nextValue = event.currentTarget.valueAsNumber;
+                if (Number.isFinite(nextValue)) onChange(nextValue);
+            }}
+            onBlur={() => {
+                const input = inputRef.current;
+                if (input) input.value = String(value);
+            }}
+        />
+    );
+}
+
 function formatUptime(seconds: number | undefined): string {
     if (seconds === undefined) return "—";
     const days = Math.floor(seconds / 86400);
@@ -216,6 +257,8 @@ function formatTargetPose(pose: Pose3D | null | undefined): string {
     return `X ${pose.x.toFixed(2)} · Y ${pose.y.toFixed(2)} · Z ${pose.z.toFixed(2)} m / ` +
         `R ${(pose.roll * degrees).toFixed(1)}° · P ${(pose.pitch * degrees).toFixed(1)}° · Y ${(pose.yaw * degrees).toFixed(1)}°`;
 }
+
+const identityTransform: Pose3D = { x: 0, y: 0, z: 0, roll: 0, pitch: 0, yaw: 0 };
 
 function streamUrl(cameraId: string): string {
     const protocol = window.location.protocol === "https:" ? "https:" : "http:";
@@ -418,7 +461,24 @@ export default function DeviceWorkspace({ children }: { children: ReactNode }) {
                     </button>
                     <div className={styles.sidebarConnection}>
                         <span className={`${styles.connectionDot} ${connected ? styles.dotOnline : styles.dotOffline}`} />
-                        <span>{connected ? "Device link active" : "Waiting for device link"}</span>
+                        <span>
+                            {connected
+                                ? stale
+                                    ? "No recent updates"
+                                    : "Connected"
+                                : status === "connecting"
+                                  ? "Connecting"
+                                  : "Reconnecting"}
+                        </span>
+                        <button
+                            className={styles.sidebarReconnect}
+                            type="button"
+                            onClick={reconnectNow}
+                            title="Reconnect to device"
+                            aria-label="Reconnect to device"
+                        >
+                            <Icon name="refresh" size={16} />
+                        </button>
                     </div>
                     <div className={styles.sidebarVersion}>
                         {state?.device.platform ?? "Device not detected"}
@@ -427,22 +487,6 @@ export default function DeviceWorkspace({ children }: { children: ReactNode }) {
             </aside>
 
             <main className={styles.main}>
-                <header className={styles.topbar}>
-                    <div className={styles.breadcrumb}>
-                        <span>Workspace</span><span className={styles.breadcrumbSlash}>/</span><strong>{pageTitle}</strong>
-                    </div>
-                    <div className={styles.topbarRight}>
-                        <div className={`${styles.connectionPill} ${connected ? styles.pillOnline : styles.pillOffline}`}>
-                            <span className={styles.connectionDot} />
-                            {connected ? (stale ? "No recent updates" : "Connected") : status === "connecting" ? "Connecting" : "Reconnecting"}
-                        </div>
-                        <button className={styles.iconButton} type="button" onClick={reconnectNow} title="Reconnect to device">
-                            <Icon name="refresh" />
-                        </button>
-                        <div className={styles.avatar}>GV</div>
-                    </div>
-                </header>
-
                 {error && (
                     <div className={styles.errorBanner} role="status">
                         <span>{error}</span>
@@ -456,10 +500,6 @@ export default function DeviceWorkspace({ children }: { children: ReactNode }) {
                             <div className={styles.eyebrow}>VISION COPROCESSOR</div>
                             <h1>{pageTitle}</h1>
                             <p>{pageDescription[activeTab]}</p>
-                        </div>
-                        <div className={styles.headingStatus}>
-                            <span className={`${styles.connectionDot} ${connected ? styles.dotOnline : styles.dotOffline}`} />
-                            <span>{connected ? "Live telemetry" : "Telemetry unavailable"}</span>
                         </div>
                     </div>
 
@@ -576,6 +616,12 @@ function Dashboard({
     const previewRef = useRef<HTMLDivElement>(null);
     const [isFullscreen, setIsFullscreen] = useState(false);
     const [fullscreenError, setFullscreenError] = useState<string | null>(null);
+    const robotToCamera = cameraSettings?.robotToCamera ?? identityTransform;
+    const robotToCameraDegrees = {
+        roll: robotToCamera.roll * 180 / Math.PI,
+        pitch: robotToCamera.pitch * 180 / Math.PI,
+        yaw: robotToCamera.yaw * 180 / Math.PI,
+    };
 
     useEffect(() => {
         const syncFullscreen = () => {
@@ -606,9 +652,16 @@ function Dashboard({
                     eyebrow={state?.camera.name ?? "CAMERA PREVIEW"}
                     className={styles.previewPanel}
                     action={
-                        <span className={`${styles.liveLabel} ${state?.camera.connected ? "" : styles.liveLabelOffline}`}>
-                            <i /> {state?.camera.connected ? "LIVE" : state?.camera.active ? "DISCONNECTED" : "INACTIVE"}
-                        </span>
+                        <div className={styles.streamHeaderAction}>
+                            <span className={`${styles.liveLabel} ${state?.camera.connected ? "" : styles.liveLabelOffline}`}>
+                                <i /> {state?.camera.connected ? "LIVE" : state?.camera.active ? "DISCONNECTED" : "INACTIVE"}
+                            </span>
+                            <div className={styles.streamMetrics}>
+                                <span><strong>{state?.metrics.fps.toFixed(1) ?? "—"}</strong> fps</span>
+                                <span><strong>{state?.metrics.latencyMs.toFixed(1) ?? "—"}</strong> ms</span>
+                                <span><strong>{state?.metrics.framesProcessed.toLocaleString() ?? "—"}</strong> frames</span>
+                            </div>
+                        </div>
                     }
                 >
                     <div className={styles.preview} ref={previewRef}>
@@ -648,25 +701,15 @@ function Dashboard({
                     </div>
                 </Panel>
 
-                <Panel title="Pipeline" eyebrow="ACTIVE CONFIGURATION" className={styles.pipelinePanel}>
-                    <div className={styles.pipelineSummary}>
-                        <div className={styles.pipelineIcon}><Icon name="target" size={22} /></div>
-                        <div>
-                            <strong>{state?.vision.family ?? "AprilTag"}</strong>
-                            <span>Vision pipeline</span>
-                        </div>
-                        <span className={`${styles.stateBadge} ${enabled ? styles.stateBadgeActive : ""}`}>
-                            {enabled ? "Running" : "Waiting"}
-                        </span>
-                    </div>
-                    <div className={styles.pipelineDivider} />
-                    <Metric label="Processed rate" value={state ? `${state.metrics.fps.toFixed(1)} fps` : "—"} />
-                    <Metric label="Frame latency" value={state ? `${state.metrics.latencyMs.toFixed(1)} ms` : "—"} />
-                    <Metric label="Frames processed" value={state?.metrics.framesProcessed.toLocaleString() ?? "—"} />
-                    <div className={styles.pipelineFoot}>
-                        <span className={`${styles.connectionDot} ${enabled ? styles.dotOnline : styles.dotOffline}`} />
-                        {enabled ? (state?.camera.connected ? "Camera is streaming" : "Camera pipeline is waiting for its device") : "Activate a camera to start its pipeline"}
-                    </div>
+                <Panel title="Pose view" eyebrow="3D APRILTAG MODE" className={styles.poseViewerPanel}>
+                    <PoseViewer3D
+                        enabled={detectionSettings?.poseEstimation ?? false}
+                        targets={state?.vision.targets ?? []}
+                        robotPose={state?.vision.robotPose ?? null}
+                        robotToCamera={robotToCamera}
+                        fieldTags={state?.fieldTags ?? []}
+                        tagSizeMeters={state?.tagSizeMeters ?? 0.018}
+                    />
                 </Panel>
             </div>
 
@@ -738,6 +781,37 @@ function Dashboard({
                                     ))}
                                 </select>
                             </SettingRow>
+                            <div className={styles.transformSettings}>
+                                <div className={styles.transformHeading}>
+                                    <strong>Robot to camera</strong>
+                                    <span>Position in meters · rotation in degrees</span>
+                                </div>
+                                {([
+                                    { key: "x", label: "X position (m)", value: robotToCamera.x, angle: false },
+                                    { key: "y", label: "Y position (m)", value: robotToCamera.y, angle: false },
+                                    { key: "z", label: "Z position (m)", value: robotToCamera.z, angle: false },
+                                    { key: "yaw", label: "Yaw (°)", value: robotToCameraDegrees.yaw, angle: true },
+                                    { key: "pitch", label: "Pitch (°)", value: robotToCameraDegrees.pitch, angle: true },
+                                    { key: "roll", label: "Roll (°)", value: robotToCameraDegrees.roll, angle: true },
+                                ] as const).map(({ key, label, value, angle }) => (
+                                    <SettingRow key={key} label={label}>
+                                        <NumericInput
+                                            label={label}
+                                            step={angle ? 1 : 0.01}
+                                            value={Number.isFinite(value) ? Number(value.toFixed(angle ? 2 : 3)) : 0}
+                                            disabled={!cameraEnabled}
+                                            onChange={(next) =>
+                                                onCameraChange({
+                                                    robotToCamera: {
+                                                        ...robotToCamera,
+                                                        [key]: angle ? next * Math.PI / 180 : next,
+                                                    },
+                                                })
+                                            }
+                                        />
+                                    </SettingRow>
+                                ))}
+                            </div>
                         </div>
                     ) : (
                         <WaitingForState />
@@ -846,7 +920,13 @@ function Dashboard({
                                 <tbody>
                                     {state.vision.targets.map((target, index) => (
                                         <tr key={`${target.id}-${index}`}>
-                                            <td><span className={styles.tagId}>#{target.id}</span></td>
+                                            <td>
+                                                <span className={styles.tagId}>
+                                                    {detectionSettings?.poseEstimation
+                                                        ? `${target.id}:${target.discriminator ?? 0}`
+                                                        : `#${target.id}`}
+                                                </span>
+                                            </td>
                                             <td>{target.yaw.toFixed(1)}°</td>
                                             <td>{target.pitch.toFixed(1)}°</td>
                                             <td>{(target.area * 100).toFixed(2)}%</td>
@@ -1120,12 +1200,17 @@ function SettingsPage({
         if (!state) return;
         const document: SettingsExport = {
             version: 1,
-            cameras: state.cameras.map(({ camera, vision }) => ({
+            cameras: state.cameras
+                .filter(({ camera }) => camera.active || camera.configured === true)
+                .map(({ camera, vision }) => ({
                 device: { id: camera.id, name: camera.name },
                 active: camera.active,
-                settings: camera.settings,
+                settings: {
+                    ...camera.settings,
+                    robotToCamera: camera.settings.robotToCamera ?? identityTransform,
+                },
                 detection: vision.settings,
-            })),
+                })),
         };
         const blob = new Blob([JSON.stringify(document, null, 2)], {
             type: "application/json",
@@ -1327,6 +1412,8 @@ function MatchingPage({
     const cameras = [...(state?.cameras ?? [])].sort(
         (left, right) => Number(right.camera.active) - Number(left.camera.active),
     );
+    const activeCameras = cameras.filter(({ camera }) => camera.active);
+    const inactiveCameras = cameras.filter(({ camera }) => !camera.active);
     const activate = async (cameraId: string) => {
         setPendingCameraId(cameraId);
         try {
@@ -1343,96 +1430,106 @@ function MatchingPage({
             setPendingCameraId(null);
         }
     };
+    const renderCameraCard = ({ camera, vision, metrics }: CameraPipelineState) => (
+        <article className={styles.cameraMatchingCard} key={camera.id}>
+            <header className={styles.matchingCardHeader}>
+                <h3>{camera.name}</h3>
+                <span
+                    className={`${styles.matchingCardStatus} ${
+                        camera.active
+                            ? styles.matchingStatusActive
+                            : camera.discovered
+                              ? styles.matchingStatusAvailable
+                              : styles.matchingStatusOffline
+                    }`}
+                >
+                    {camera.active
+                        ? camera.connected ? "Active" : "Not connected"
+                        : camera.discovered ? "Unassigned" : "Disconnected"}
+                </span>
+            </header>
+            {camera.active ? (
+                <>
+                    <div className={styles.matchingCardFacts}>
+                        <Metric label="Pipeline" value={vision.family} />
+                        <Metric
+                            label="Connection"
+                            value={camera.connected ? "Connected" : "Camera not connected"}
+                        />
+                        <Metric
+                            label="Resolution"
+                            value={camera.width && camera.height ? `${camera.width} × ${camera.height}` : "—"}
+                        />
+                        <Metric
+                            label="Frames processed"
+                            value={`${metrics.framesProcessed.toLocaleString()} (${metrics.fps.toFixed(1)} fps)`}
+                        />
+                    </div>
+                    <div className={styles.matchingCardPreview}>
+                        <CameraStream camera={camera} />
+                    </div>
+                </>
+            ) : (
+                <div className={styles.matchingCardUnassigned}>
+                    <Metric
+                        label="Status"
+                        value={
+                            !camera.discovered
+                                ? "Disconnected · saved settings retained"
+                                : camera.modes.length
+                                  ? "Connected and ready"
+                                  : "No supported capture mode"
+                        }
+                    />
+                    <code>{camera.id}</code>
+                </div>
+            )}
+            <footer className={styles.matchingCardActions}>
+                <button
+                    type="button"
+                    className={styles.cameraDetailsAction}
+                    onClick={() => onSelect(camera.id)}
+                >
+                    Details
+                </button>
+                <button
+                    type="button"
+                    className={styles.cameraAction}
+                    disabled={
+                        pendingCameraId === camera.id ||
+                        (!camera.active && (!camera.discovered || camera.modes.length === 0))
+                    }
+                    onClick={() =>
+                        void (camera.active ? deactivate(camera.id) : activate(camera.id))
+                    }
+                >
+                    {pendingCameraId === camera.id
+                        ? camera.active ? "Deactivating…" : "Activating…"
+                        : camera.active
+                          ? "Deactivate"
+                          : camera.discovered && camera.modes.length === 0
+                            ? "No supported mode"
+                            : "Activate"}
+                </button>
+            </footer>
+        </article>
+    );
 
     return (
         <div className={styles.matchingGrid}>
             <Panel title="Camera matching" eyebrow="LIVE CAMERA INVENTORY" className={styles.fullWidth}>
                 {cameras.length ? (
                     <div className={styles.cameraMatchingList}>
-                        {cameras.map(({ camera, vision, metrics }) => (
-                            <article className={styles.cameraMatchingCard} key={camera.id}>
-                                <header className={styles.matchingCardHeader}>
-                                    <h3>{camera.name}</h3>
-                                    <span
-                                        className={`${styles.matchingCardStatus} ${
-                                            camera.active
-                                                ? styles.matchingStatusActive
-                                                : camera.discovered
-                                                  ? styles.matchingStatusAvailable
-                                                  : styles.matchingStatusOffline
-                                        }`}
-                                    >
-                                        {camera.active
-                                            ? camera.connected ? "Active" : "Not connected"
-                                            : camera.discovered ? "Unassigned" : "Disconnected"}
-                                    </span>
-                                </header>
-                                {camera.active ? (
-                                    <>
-                                        <div className={styles.matchingCardFacts}>
-                                            <Metric label="Pipeline" value={vision.family} />
-                                            <Metric
-                                                label="Connection"
-                                                value={camera.connected ? "Connected" : "Camera not connected"}
-                                            />
-                                            <Metric
-                                                label="Resolution"
-                                                value={camera.width && camera.height ? `${camera.width} × ${camera.height}` : "—"}
-                                            />
-                                            <Metric
-                                                label="Frames processed"
-                                                value={`${metrics.framesProcessed.toLocaleString()} (${metrics.fps.toFixed(1)} fps)`}
-                                            />
-                                        </div>
-                                        <div className={styles.matchingCardPreview}>
-                                            <CameraStream camera={camera} />
-                                        </div>
-                                    </>
-                                ) : (
-                                    <div className={styles.matchingCardUnassigned}>
-                                        <Metric
-                                            label="Status"
-                                            value={
-                                                !camera.discovered
-                                                    ? "Disconnected · saved settings retained"
-                                                    : camera.modes.length
-                                                      ? "Connected and ready"
-                                                      : "No supported capture mode"
-                                            }
-                                        />
-                                        <code>{camera.id}</code>
-                                    </div>
-                                )}
-                                <footer className={styles.matchingCardActions}>
-                                    <button
-                                        type="button"
-                                        className={styles.cameraDetailsAction}
-                                        onClick={() => onSelect(camera.id)}
-                                    >
-                                        Details
-                                    </button>
-                                    <button
-                                        type="button"
-                                        className={styles.cameraAction}
-                                        disabled={
-                                            pendingCameraId === camera.id ||
-                                            (!camera.active && (!camera.discovered || camera.modes.length === 0))
-                                        }
-                                        onClick={() =>
-                                            void (camera.active ? deactivate(camera.id) : activate(camera.id))
-                                        }
-                                    >
-                                        {pendingCameraId === camera.id
-                                            ? camera.active ? "Deactivating…" : "Activating…"
-                                            : camera.active
-                                              ? "Deactivate"
-                                              : camera.discovered && camera.modes.length === 0
-                                                ? "No supported mode"
-                                                : "Activate"}
-                                    </button>
-                                </footer>
-                            </article>
-                        ))}
+                        {activeCameras.length > 0 && (
+                            <div className={styles.cameraMatchingGroup}>
+                                {activeCameras.map(renderCameraCard)}
+                            </div>
+                        )}
+                        {inactiveCameras.length > 0 && (
+                            <div className={styles.cameraMatchingGroup}>
+                                {inactiveCameras.map(renderCameraCard)}
+                            </div>
+                        )}
                     </div>
                 ) : (
                     state ? (

@@ -96,6 +96,12 @@ void CameraPipeline::setCameraSettings(CameraSettings settings)
     cameraSettings = std::move(settings);
 }
 
+void CameraPipeline::setRobotToCamera(Transform3d transform)
+{
+    std::lock_guard lock(mutex);
+    robotToCamera = std::move(transform);
+}
+
 ApriltagDetectorSettings CameraPipeline::getDetectionSettings() const
 {
     std::lock_guard lock(mutex);
@@ -202,11 +208,13 @@ void CameraPipeline::run(std::stop_token stopToken)
     while (!stopToken.stop_requested())
     {
         CameraSettings desiredCamera;
+        Transform3d desiredRobotToCamera;
         ApriltagDetectorSettings desiredDetection;
         std::unordered_set<uint8_t> desiredTagIds;
         {
             std::lock_guard lock(mutex);
             desiredCamera = cameraSettings;
+            desiredRobotToCamera = robotToCamera;
             desiredDetection = detectionSettings;
             desiredTagIds = tagIds;
         }
@@ -248,7 +256,7 @@ void CameraPipeline::run(std::stop_token stopToken)
             const Eigen::Matrix3d cameraMatrix = CalibratedCamera::createCameraMatrix(
                 focalLength, focalLength, width / 2.0, height / 2.0);
             CalibratedCamera calibratedCamera(
-                std::move(camera), Transform3d(), cameraMatrix, std::array<double, 8>{});
+                std::move(camera), desiredRobotToCamera, cameraMatrix, std::array<double, 8>{});
             calibratedCamera.setDetectorSettings(desiredDetection);
             calibratedCamera.setTagIdFilter(std::move(desiredTagIds));
             {
@@ -311,6 +319,10 @@ void CameraPipeline::run(std::stop_token stopToken)
                 robotPose = nullptr;
                 if (latestDetection.poseEstimation)
                 {
+                    {
+                        std::lock_guard lock(mutex);
+                        calibratedCamera.setRobotToCamera(robotToCamera);
+                    }
                     tagPoses = poseEstimator.estimateTagPoses(calibratedCamera, *update);
                     if (const auto seed = poseEstimator.estimateClosestToFloor(
                             calibratedCamera, *update, tagPoses))
@@ -388,8 +400,11 @@ void CameraPipeline::run(std::stop_token stopToken)
                         {
                             return estimate.cameraObjectIndex == index;
                         });
-                    if (pose != tagPoses.end())
+                    if (latestDetection.poseEstimation && pose != tagPoses.end())
+                    {
                         targetState["pose3d"] = transformToJson(pose->poseBest);
+                        targetState["discriminator"] = pose->discriminator;
+                    }
                     targets.push_back(std::move(targetState));
                 }
                 ++framesProcessed;

@@ -8,6 +8,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include "math/geometry/Transform3d.h"
 #include "mjpeg/MJPEGWriter.h"
 #include "pipeline/Pipeline.h"
 #include "vision/CalibratedCamera.h"
@@ -26,6 +27,7 @@ public:
     void updateDevice(CameraDevice device);
     CameraSettings getCameraSettings() const;
     void setCameraSettings(CameraSettings settings);
+    void setRobotToCamera(Transform3d transform);
     ApriltagDetectorSettings getDetectionSettings() const;
     void setDetectionSettings(ApriltagDetectorSettings settings,
                               std::optional<std::unordered_set<uint8_t>> tagIds = std::nullopt);
@@ -41,6 +43,7 @@ private:
     MJPEGWriter &stream;
     mutable std::mutex mutex;
     CameraSettings cameraSettings;
+    Transform3d robotToCamera;
     ApriltagDetectorSettings detectionSettings;
     std::unordered_set<uint8_t> tagIds;
     std::jthread worker;

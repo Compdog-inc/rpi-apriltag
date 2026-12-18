@@ -1,0 +1,419 @@
+"use client";
+
+import { useEffect, useId, useRef, useState } from "react";
+// Three 0.187 does not bundle TypeScript declarations; the host need not install @types/three.
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore -- optional external declarations
+import * as THREE from "three";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore -- optional external declarations
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import {
+    CIRCLE21H7_BORDER,
+    CIRCLE21H7_COUNT,
+    CIRCLE21H7_PIXELS,
+    makeCircle21h7Atlas,
+} from "./circle21h7";
+import styles from "./PoseViewer3D.module.css";
+
+export type PoseTransform = {
+    x: number;
+    y: number;
+    z: number;
+    roll: number;
+    pitch: number;
+    yaw: number;
+};
+
+export type PoseViewer3DProps = {
+    enabled: boolean;
+    targets: { id: number; discriminator?: number; pose3d?: PoseTransform | null }[];
+    robotPose: PoseTransform | null;
+    robotToCamera: PoseTransform;
+    fieldTags: { id: number; discriminator: number; pose: PoseTransform }[];
+    tagSizeMeters: number;
+};
+
+const views = [
+    "Target Pose in Robot Space",
+    "Robot Pose in Target Space",
+    "Robot Pose in Field Space",
+    "Target Pose in Camera Space",
+    "Camera Pose in Target Space",
+    "Top-Down Target Pose in Camera Space",
+    "Top-Down Camera Pose in Target Space",
+] as const;
+type View = typeof views[number];
+type Target = PoseViewer3DProps["targets"][number] & { pose3d: PoseTransform };
+
+const isPose = (pose: PoseTransform | null | undefined): pose is PoseTransform =>
+    !!pose && [pose.x, pose.y, pose.z, pose.roll, pose.pitch, pose.yaw].every(Number.isFinite);
+const validId = (id: number) => Number.isInteger(id) && id >= 0 && id < CIRCLE21H7_COUNT;
+
+// NWU (forward, left, up) maps to Three (right, up, backward) as (x, z, -y).
+// The native Euler convention is Rz(yaw) * Ry(pitch) * Rx(roll).
+function poseMatrix(pose: PoseTransform) {
+    const basis = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
+    const rotation = new THREE.Quaternion().setFromEuler(
+        new THREE.Euler(pose.roll, pose.pitch, pose.yaw, "ZYX"),
+    );
+    rotation.premultiply(basis).multiply(basis.clone().invert());
+    return new THREE.Matrix4().compose(
+        new THREE.Vector3(pose.x, pose.z, -pose.y),
+        rotation,
+        new THREE.Vector3(1, 1, 1),
+    );
+}
+
+function setMatrix(object: InstanceType<typeof THREE.Object3D>, matrix: InstanceType<typeof THREE.Matrix4>) {
+    object.matrixAutoUpdate = false;
+    object.matrix.copy(matrix);
+}
+
+function disposeTree(root: InstanceType<typeof THREE.Object3D>) {
+    root.traverse((object: {
+        geometry?: { dispose: () => void };
+        material?: { dispose: () => void } | { dispose: () => void }[];
+    }) => {
+        object.geometry?.dispose();
+        const materials = Array.isArray(object.material) ? object.material : [object.material];
+        materials.forEach((material) => material?.dispose());
+    });
+}
+
+function makeCameraModel() {
+    const group = new THREE.Group();
+    const body = new THREE.Mesh(
+        new THREE.BoxGeometry(0.085, 0.055, 0.065),
+        new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.5 }),
+    );
+    group.add(body);
+    const lens = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.021, 0.021, 0.018, 20),
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.4, roughness: 0.25 }),
+    );
+    lens.rotation.z = -Math.PI / 2;
+    lens.position.x = 0.05;
+    group.add(lens);
+    return group;
+}
+
+function makeRobot(robotToCamera: PoseTransform) {
+    const robot = new THREE.Group();
+    const base = new THREE.Mesh(
+        new THREE.BoxGeometry(0.4064, 0.065, 0.4064),
+        new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.6, metalness: 0.15 }),
+    );
+    base.position.y = 0.0325;
+    robot.add(base);
+    const front = new THREE.Mesh(
+        new THREE.BoxGeometry(0.012, 0.025, 0.24),
+        new THREE.MeshStandardMaterial({ color: 0x67e8f9 }),
+    );
+    front.position.set(0.204, 0.067, 0);
+    robot.add(front);
+    const camera = makeCameraModel();
+    setMatrix(camera, poseMatrix(robotToCamera));
+    robot.add(camera);
+    return robot;
+}
+
+function makeTag(id: number, tagSizeMeters: number, atlas: InstanceType<typeof THREE.Texture>) {
+    // The reported physical size is width_at_border, not the full 9-pixel image.
+    const size = tagSizeMeters * CIRCLE21H7_PIXELS / CIRCLE21H7_BORDER;
+    const geometry = new THREE.PlaneGeometry(size, size);
+    const uv = geometry.attributes.uv;
+    for (let i = 0; i < uv.count; i++) {
+        uv.setX(i, (id + uv.getX(i)) / CIRCLE21H7_COUNT);
+    }
+    const tag = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
+        map: atlas,
+        side: THREE.DoubleSide,
+        toneMapped: false,
+    }));
+    // Tag +X is its outward normal, +Y points image-right, and +Z points up.
+    tag.rotation.y = Math.PI / 2;
+    const frame = new THREE.Group();
+    frame.add(tag);
+    return frame;
+}
+
+function makeFieldPlaceholderTexture() {
+    const canvas = document.createElement("canvas");
+    canvas.width = 512;
+    canvas.height = 512;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Cannot create the field placeholder texture");
+
+    context.fillStyle = "#315b45";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.strokeStyle = "#d7e5d8";
+    context.lineWidth = 5;
+    context.strokeRect(16, 16, 480, 480);
+    context.beginPath();
+    context.moveTo(256, 16);
+    context.lineTo(256, 496);
+    context.stroke();
+    context.beginPath();
+    context.arc(256, 256, 68, 0, Math.PI * 2);
+    context.stroke();
+    context.strokeRect(16, 168, 70, 176);
+    context.strokeRect(426, 168, 70, 176);
+    context.fillStyle = "#b74b4b";
+    context.fillRect(20, 20, 12, 472);
+    context.fillStyle = "#4b75b7";
+    context.fillRect(480, 20, 12, 472);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    return texture;
+}
+
+function addGround(
+    group: InstanceType<typeof THREE.Group>,
+    field: boolean,
+    fieldTexture: InstanceType<typeof THREE.Texture>,
+) {
+    const size = field ? 3.6576 : 4;
+    const groundMaterial = new THREE.MeshStandardMaterial({
+        color: field ? 0xffffff : 0x17263a,
+        roughness: 1,
+        side: THREE.DoubleSide,
+        ...(field && fieldTexture ? { map: fieldTexture } : {}),
+    });
+    const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(size, size),
+        groundMaterial,
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -0.003;
+    group.add(ground);
+    const grid = new THREE.GridHelper(size, field ? 12 : 8, 0x4d718d, 0x293d53);
+    grid.position.y = -0.001;
+    group.add(grid);
+    group.add(new THREE.AxesHelper(0.3));
+}
+
+function visibleFieldTags(props: PoseViewer3DProps) {
+    return props.fieldTags.filter((tag) => props.targets.some((target) => {
+        if (target.id !== tag.id) return false;
+        if (target.discriminator && target.discriminator !== 0) {
+            return target.discriminator === tag.discriminator;
+        }
+        // An unassigned discriminator identifies a field tag only if its ID is unique.
+        return props.fieldTags.filter((candidate) => candidate.id === target.id).length === 1;
+    }));
+}
+
+type SceneState = {
+    renderer: InstanceType<typeof THREE.WebGLRenderer>;
+    scene: InstanceType<typeof THREE.Scene>;
+    camera: InstanceType<typeof THREE.PerspectiveCamera>;
+    controls: InstanceType<typeof OrbitControls>;
+    content: InstanceType<typeof THREE.Group>;
+    atlas: InstanceType<typeof THREE.Texture>;
+    fieldTexture: InstanceType<typeof THREE.Texture>;
+    view: View | null;
+};
+
+function updateScene(state: SceneState, props: PoseViewer3DProps, view: View) {
+    state.scene.remove(state.content);
+    disposeTree(state.content);
+    const content = new THREE.Group();
+    state.content = content;
+    state.scene.add(content);
+
+    const field = view === "Robot Pose in Field Space";
+    const topDown = view.startsWith("Top-Down");
+    const inverse = view.includes("Pose in Target Space");
+    const robotSpace = view === "Target Pose in Robot Space";
+    const robotInTarget = view === "Robot Pose in Target Space";
+    const detections = props.targets.filter((target): target is Target => isPose(target.pose3d));
+    const tagSize = Number.isFinite(props.tagSizeMeters) && props.tagSizeMeters > 0
+        ? props.tagSizeMeters : 0;
+    const cameraTransform = isPose(props.robotToCamera) ? poseMatrix(props.robotToCamera) : null;
+
+    addGround(content, field, state.fieldTexture);
+    const addTag = (id: number, matrix: InstanceType<typeof THREE.Matrix4>) => {
+        if (!tagSize || !validId(id)) return;
+        const tag = makeTag(id, tagSize, state.atlas);
+        setMatrix(tag, matrix);
+        content.add(tag);
+    };
+
+    if (field) {
+        props.fieldTags.forEach((tag) => {
+            if (isPose(tag.pose)) addTag(tag.id, poseMatrix(tag.pose));
+        });
+        if (isPose(props.robotPose) && cameraTransform) {
+            const robotTransform = poseMatrix(props.robotPose);
+            const robot = makeRobot(props.robotToCamera);
+            setMatrix(robot, robotTransform);
+            content.add(robot);
+            const cameraPosition = new THREE.Vector3().setFromMatrixPosition(
+                robotTransform.clone().multiply(cameraTransform),
+            );
+            visibleFieldTags(props).forEach((tag) => {
+                if (!isPose(tag.pose)) return;
+                const tagPosition = new THREE.Vector3().setFromMatrixPosition(poseMatrix(tag.pose));
+                const geometry = new THREE.BufferGeometry().setFromPoints([cameraPosition, tagPosition]);
+                content.add(new THREE.Line(geometry, new THREE.LineBasicMaterial({ color: 0x67e8f9 })));
+            });
+        }
+    } else if (inverse) {
+        // Each detection defines a different target frame; the first valid pose is the anchor.
+        const target = detections[0];
+        if (target) {
+            addTag(target.id, new THREE.Matrix4());
+            const cameraInTarget = poseMatrix(target.pose3d).invert();
+            if (robotInTarget && cameraTransform) {
+                const robot = makeRobot(props.robotToCamera);
+                setMatrix(robot, cameraInTarget.clone().multiply(cameraTransform.clone().invert()));
+                content.add(robot);
+            } else if (!robotInTarget) {
+                const camera = makeCameraModel();
+                setMatrix(camera, cameraInTarget);
+                content.add(camera);
+            }
+        }
+    } else {
+        if (robotSpace && cameraTransform) {
+            content.add(makeRobot(props.robotToCamera));
+        } else if (!robotSpace) {
+            content.add(makeCameraModel());
+        }
+        detections.forEach((target) => {
+            if (robotSpace && !cameraTransform) return;
+            const transform = poseMatrix(target.pose3d);
+            addTag(target.id, robotSpace ? cameraTransform!.clone().multiply(transform) : transform);
+        });
+    }
+
+    if (state.view !== view) {
+        state.view = view;
+        state.controls.target.set(0, 0, 0);
+        state.controls.enableRotate = !topDown;
+        if (topDown) {
+            state.camera.up.set(0, 0, -1);
+            state.camera.position.set(0, 5, 0);
+        } else {
+            state.camera.up.set(0, 1, 0);
+            state.camera.position.set(field ? 4 : 2.4, field ? 3.8 : 2, field ? 4 : 2.4);
+        }
+        state.controls.update();
+    }
+}
+
+export default function PoseViewer3D(props: PoseViewer3DProps) {
+    const [view, setView] = useState<View>(views[0]);
+    const mountRef = useRef<HTMLDivElement>(null);
+    const errorRef = useRef<HTMLDivElement>(null);
+    const sceneRef = useRef<SceneState | null>(null);
+    const selectId = useId();
+    const hintId = useId();
+
+    useEffect(() => {
+        if (!props.enabled || !mountRef.current) return;
+        const mount = mountRef.current;
+        const errorElement = errorRef.current;
+        let renderer: InstanceType<typeof THREE.WebGLRenderer> | undefined;
+        let atlas: InstanceType<typeof THREE.Texture> | undefined;
+        let fieldTexture: InstanceType<typeof THREE.Texture> | undefined;
+        let controls: InstanceType<typeof OrbitControls> | undefined;
+        let frame = 0;
+        let observer: ResizeObserver | undefined;
+        try {
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            renderer.setClearColor(0x0b1220);
+            renderer.domElement.tabIndex = 0;
+            renderer.domElement.setAttribute("aria-label", "3D pose visualization. Drag to orbit and scroll to zoom.");
+            renderer.domElement.setAttribute("aria-describedby", hintId);
+            mount.appendChild(renderer.domElement);
+            const scene = new THREE.Scene();
+            const camera = new THREE.PerspectiveCamera(45, 1, 0.01, 1000);
+            camera.position.set(2.4, 2, 2.4);
+            controls = new OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.enablePan = true;
+            controls.listenToKeyEvents(renderer.domElement);
+            scene.add(new THREE.HemisphereLight(0xdbeafe, 0x293548, 2));
+            const light = new THREE.DirectionalLight(0xffffff, 2);
+            light.position.set(3, 5, 2);
+            scene.add(light);
+            atlas = new THREE.CanvasTexture(makeCircle21h7Atlas());
+            atlas.magFilter = THREE.NearestFilter;
+            atlas.minFilter = THREE.NearestFilter;
+            atlas.generateMipmaps = false;
+            atlas.colorSpace = THREE.SRGBColorSpace;
+            fieldTexture = makeFieldPlaceholderTexture();
+            const content = new THREE.Group();
+            scene.add(content);
+            const state: SceneState = {
+                renderer, scene, camera, controls, content, atlas, fieldTexture, view: null,
+            };
+            sceneRef.current = state;
+            const resize = () => {
+                const width = Math.max(1, mount.clientWidth);
+                const height = Math.max(1, mount.clientHeight);
+                camera.aspect = width / height;
+                camera.updateProjectionMatrix();
+                renderer!.setSize(width, height, false);
+            };
+            observer = new ResizeObserver(resize);
+            observer.observe(mount);
+            resize();
+            const render = () => {
+                controls!.update();
+                renderer!.render(scene, camera);
+                frame = requestAnimationFrame(render);
+            };
+            render();
+        } catch {
+            if (errorElement) errorElement.textContent = "3D visualization is unavailable in this browser.";
+        }
+        return () => {
+            cancelAnimationFrame(frame);
+            observer?.disconnect();
+            controls?.dispose();
+            if (sceneRef.current) disposeTree(sceneRef.current.content);
+            sceneRef.current = null;
+            atlas?.dispose();
+            fieldTexture?.dispose();
+            renderer?.dispose();
+            renderer?.domElement.remove();
+            if (errorElement) errorElement.textContent = "";
+        };
+    }, [props.enabled, hintId]);
+
+    useEffect(() => {
+        if (props.enabled && sceneRef.current) updateScene(sceneRef.current, props, view);
+    }, [props, view]);
+
+    const hasPose = props.targets.some((target) => isPose(target.pose3d));
+    const inverse = view.includes("Pose in Target Space");
+    const status = view === "Robot Pose in Field Space"
+        ? (isPose(props.robotPose) ? "Field frame · X toward blue, Y left, Z up" : "Waiting for a robot pose")
+        : (!hasPose ? "Waiting for a target pose" : inverse ? "Showing the first target with a pose" : "Showing all targets with poses");
+
+    if (!props.enabled) {
+        return <div className={styles.placeholder} role="status">3D mode required to view pose visualization.</div>;
+    }
+    return (
+        <section className={styles.viewer} aria-label="3D pose viewer">
+            <div className={styles.toolbar}>
+                <label htmlFor={selectId}>View</label>
+                <select id={selectId} value={view} onChange={(event) => setView(event.target.value as View)}>
+                    {views.map((option) => <option key={option} value={option}>{option}</option>)}
+                </select>
+            </div>
+            <div className={styles.canvasWrap}>
+                <div ref={mountRef} className={styles.canvas} />
+                <div ref={errorRef} className={styles.error} role="status" />
+                <div className={styles.status}>{status}</div>
+            </div>
+            <p className={styles.hint} id={hintId}>
+                {view.startsWith("Top-Down") ? "Top-down view" : "Drag to orbit"} · Scroll to zoom · Focus canvas and use arrow keys to pan
+            </p>
+        </section>
+    );
+}
