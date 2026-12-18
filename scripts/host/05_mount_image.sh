@@ -23,7 +23,7 @@ if [[ "$TYPE" != "ext4" ]]; then
 fi
 
 info "Checking root filesystem"
-run_cmd e2fsck -f "$ROOTFS_PARTITION"
+run_cmd e2fsck -pf "$ROOTFS_PARTITION"
 
 info "Resizing root filesystem"
 run_cmd resize2fs "$ROOTFS_PARTITION"

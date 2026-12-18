@@ -37,7 +37,7 @@ fi
 info "Filesystem is available"
 
 info "Checking filesystem..."
-run_cmd e2fsck -f "$ROOTFS_PARTITION"
+run_cmd e2fsck -pf "$ROOTFS_PARTITION"
 
 TARGET_BYTES=$((USED_BYTES + PADDING_BYTES))
 TARGET_MIB=$(((TARGET_BYTES + 1024*1024 - 1) / (1024*1024)))
@@ -70,7 +70,7 @@ fi
 
 info "Shrinking filesystem..."
 run_cmd resize2fs -f "$ROOTFS_PARTITION" "${TARGET_MIB}M"
-run_cmd e2fsck -f "$ROOTFS_PARTITION"
+run_cmd e2fsck -pf "$ROOTFS_PARTITION"
 
 info "Reading resized filesystem dimensions..."
 BLOCK_COUNT=$(dumpe2fs -h "$ROOTFS_PARTITION" 2>/dev/null |
@@ -106,7 +106,7 @@ truncate -s "$FINAL_BYTES" "$OUTPUT_IMAGE"
 
 info "Verifying final image..."
 export LOOP_DEVICE=$(losetup --find --show --partscan "$OUTPUT_IMAGE")
-run_cmd e2fsck -f "${LOOP_DEVICE}p1"
+run_cmd e2fsck -pf "${LOOP_DEVICE}p1"
 losetup -d "$LOOP_DEVICE"
 
 info "Image trimming complete."
