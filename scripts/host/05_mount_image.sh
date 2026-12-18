@@ -29,7 +29,9 @@ info "Resizing root filesystem"
 run_cmd resize2fs "$ROOTFS_PARTITION"
 
 info "Root filesystem resized"
-run_cmd dumpe2fs -h "$ROOTFS_PARTITION" 2>/dev/null | grep -E 'Block count|Block size'
+if [ "${QUIET}" != "1" ]; then
+    dumpe2fs -h "$ROOTFS_PARTITION" 2>/dev/null | grep -E 'Block count|Block size'
+fi
 
 info "Mounting root filesystem"
 mount "$ROOTFS_PARTITION" "$ROOTFS"
