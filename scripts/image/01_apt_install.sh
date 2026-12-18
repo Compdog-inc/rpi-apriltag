@@ -3,18 +3,26 @@
 # Make sure script exits as soon as any command fails
 set -Eeuo pipefail
 
+run_cmd() {
+  if [ "${QUIET}" == "1" ]; then
+    "$@" >/dev/null
+  else
+    "$@"
+  fi
+}
+
 # Update and upgrade packages
-apt update
+run_cmd apt update
 
 # Purge large packages to speed up upgrade
-apt purge -y \
+run_cmd apt purge -y \
     docker-ce docker-ce-cli containerd.io
 
 export DEBIAN_FRONTEND=noninteractive
-apt -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold" upgrade -y
+run_cmd apt -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold" upgrade -y
 
 # Install packages to build goatvision
-apt install -y \
+run_cmd apt install -y \
     cmake \
     ninja-build \
     libgstreamer1.0-dev \

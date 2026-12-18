@@ -3,8 +3,16 @@
 # Make sure script exits as soon as any command fails
 set -Eeuo pipefail
 
+run_cmd() {
+  if [ "${QUIET}" == "1" ]; then
+    "$@" >/dev/null
+  else
+    "$@"
+  fi
+}
+
 # Disable unnecessary services to reduce boot time and resource usage
-systemctl disable --now \
+run_cmd systemctl disable --now \
  bluetooth.service \
  containerd.service \
  openvpn.service \
@@ -30,8 +38,8 @@ systemctl disable --now \
  || true
 
 # Set default target to multi-user.target (non-graphical)
-systemctl set-default multi-user.target
+run_cmd systemctl set-default multi-user.target
 
 # Disable wait online services
-systemctl disable --now NetworkManager-wait-online.service 2>/dev/null || true
-systemctl disable --now systemd-networkd-wait-online.service 2>/dev/null || true
+run_cmd systemctl disable --now NetworkManager-wait-online.service 2>/dev/null || true
+run_cmd systemctl disable --now systemd-networkd-wait-online.service 2>/dev/null || true

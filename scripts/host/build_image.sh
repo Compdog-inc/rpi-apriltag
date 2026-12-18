@@ -18,6 +18,7 @@
 #       SKIP_IMAGE_TRIM - If set to 1, will skip trimming the image.
 #       SKIP_IMAGE_COMPRESS - If set to 1, will skip compressing the image.
 #       REMOVE_OUTPUT_IMAGE - If set to 1, will remove the uncompressed output image after compression.
+#       QUIET - If set to 1, will suppress output from the script except for errors and build output (also passed to image setup script).
 #
 #   Optional environment configuration variables passed to image setup script:
 #       BUILD_ONLY - If set to 1, will not install or cleanup the image after building goatvision.
@@ -50,17 +51,34 @@
 # Make sure script exits as soon as any command fails
 set -Eeuo pipefail
 
+export QUIET="${QUIET:-0}"
+
+info() {
+    if [[ "$QUIET" == "1" ]]; then
+        return
+    fi
+    echo "[build_image] $1"
+}
+
+run_cmd() {
+  if [ "${QUIET}" == "1" ]; then
+    "$@" >/dev/null
+  else
+    "$@"
+  fi
+}
+
 # Make sure we are running as root
 . ./00_enforce_root.sh
 
 # Setup permissions
-echo "Setting up permissions for build scripts..."
+info "Setting up permissions for build scripts..."
 chmod +x ./*.sh
 
-echo "Running 01_apt_install.sh"
+info "Running 01_apt_install.sh"
 . ./01_apt_install.sh
 
-echo "Running 02_setup_env.sh"
+info "Running 02_setup_env.sh"
 . ./02_setup_env.sh
 
 # Lockfile to detect incomplete builds and prevent concurrent builds
@@ -73,42 +91,42 @@ if [[ -f "$LOCKFILE" ]]; then
 fi
 touch "$LOCKFILE"
 
-echo "Running 03_copy_image.sh"
+info "Running 03_copy_image.sh"
 . ./03_copy_image.sh
 
-echo "Running 04_grow_partition.sh"
+info "Running 04_grow_partition.sh"
 . ./04_grow_partition.sh
 
-echo "Running 05_mount_image.sh"
+info "Running 05_mount_image.sh"
 . ./05_mount_image.sh
 
-echo "Running 06_copy_source.sh"
+info "Running 06_copy_source.sh"
 . ./06_copy_source.sh
 
-echo "Running 07_chroot.sh"
+info "Running 07_chroot.sh"
 . ./07_chroot.sh
 
-echo "Image setup completed successfully!"
+info "Image setup completed successfully!"
 
-echo "Running 08_cleanup.sh"
+info "Running 08_cleanup.sh"
 . ./08_cleanup.sh
 
-echo "Running 09_unmount_image.sh"
+info "Running 09_unmount_image.sh"
 . ./09_unmount_image.sh
 
 # SKIP_IMAGE_TRIM: If set to 1, will skip trimming the image
 SKIP_IMAGE_TRIM="${SKIP_IMAGE_TRIM:-0}"
 
 if [[ "$SKIP_IMAGE_TRIM" == "1" ]]; then
-    echo "Skipping image trim step"
+    info "Skipping image trim step"
 
-    echo "Unmounting loop device..."
+    info "Unmounting loop device..."
     losetup -d "$LOOP_DEVICE"
 else
-    echo "Trimming image..."
-    echo "Set SKIP_IMAGE_TRIM=1 to skip this step."
+    info "Trimming image..."
+    info "Set SKIP_IMAGE_TRIM=1 to skip this step."
 
-    echo "Running 10_trim_image.sh"
+    info "Running 10_trim_image.sh"
     . ./10_trim_image.sh
 fi
 
@@ -116,16 +134,16 @@ fi
 SKIP_IMAGE_COMPRESS="${SKIP_IMAGE_COMPRESS:-0}"
 
 if [[ "$SKIP_IMAGE_COMPRESS" == "1" ]]; then
-    echo "Skipping image compress step"
+    info "Skipping image compress step"
 else
-    echo "Compressing image..."
-    echo "Set SKIP_IMAGE_COMPRESS=1 to skip this step."
+    info "Compressing image..."
+    info "Set SKIP_IMAGE_COMPRESS=1 to skip this step."
 
-    echo "Running 11_compress_image.sh"
+    info "Running 11_compress_image.sh"
     . ./11_compress_image.sh
 fi
 
 # Delete lockfile
 rm -f "$LOCKFILE"
 
-echo "Build process completed successfully!"
+info "Build process completed successfully!"

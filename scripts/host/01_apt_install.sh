@@ -6,15 +6,15 @@ set -Eeuo pipefail
 SKIP_PACKAGE_INSTALL="${SKIP_PACKAGE_INSTALL:-0}"
 
 if [[ "$SKIP_PACKAGE_INSTALL" == "1" ]]; then
-    echo "SKIP_PACKAGE_INSTALL is set to 1, skipping package update and installation."
+    info "SKIP_PACKAGE_INSTALL is set to 1, skipping package update and installation."
 else
-    echo "Installing required packages for building the image..."
-    echo "Set SKIP_PACKAGE_INSTALL=1 to skip this step."
+    info "Installing required packages for building the image..."
+    info "Set SKIP_PACKAGE_INSTALL=1 to skip this step."
 
     # Install required packages for building the image
-    apt update
+    run_cmd apt update
 
-    apt install -y \
+    run_cmd apt install -y \
         git \
         qemu-user-static \
         binfmt-support \

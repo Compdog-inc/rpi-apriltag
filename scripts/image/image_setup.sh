@@ -7,6 +7,7 @@
 #       BUILD_ONLY - If set to 1, will not install or cleanup the image after building goatvision
 #       BUILD_FROM_CACHE - If set to 1, will skip setting up the image or building libraries
 #       SKIP_CMAKE_CONFIGURE - If set to 1, will skip the CMake configure step and only build goatvision
+#       QUIET - If set to 1, will suppress output from the script except for errors and build output
 #
 #   Example:
 #
@@ -36,42 +37,51 @@ export BUILD_ONLY="${BUILD_ONLY:-0}"
 export BUILD_FROM_CACHE="${BUILD_FROM_CACHE:-0}"
 # SKIP_CMAKE_CONFIGURE: If set to 1, will skip the CMake configure step and only build goatvision
 export SKIP_CMAKE_CONFIGURE="${SKIP_CMAKE_CONFIGURE:-0}"
+# QUIET: If set to 1, will suppress output from the script except for errors and build output
+export QUIET="${QUIET:-0}"
+
+info() {
+    if [[ "$QUIET" == "1" ]]; then
+        return
+    fi
+    echo "[image_setup] $1"
+}
 
 cd /usr/src/goatvision/scripts/image
 
 # Setup permissions
-echo "Setting up permissions for image setup scripts..."
+info "Setting up permissions for image setup scripts..."
 chmod +x ./*.sh
 
 # Initial image and build toolchain setup
 if [[ "$BUILD_FROM_CACHE" == "1" ]]; then
-    echo "BUILD_FROM_CACHE is set to 1, skipping image setup"
+    info "BUILD_FROM_CACHE is set to 1, skipping image setup"
 else
-    echo "Setting up image..."
-    echo "Set BUILD_FROM_CACHE=1 to skip this step."
+    info "Setting up image..."
+    info "Set BUILD_FROM_CACHE=1 to skip this step."
 
-    echo "Running 01_apt_install.sh"
+    info "Running 01_apt_install.sh"
     ./01_apt_install.sh
 
-    echo "Running 02_install_cmake.sh"
+    info "Running 02_install_cmake.sh"
     ./02_install_cmake.sh
 fi
 
 # Build goatvision and wiringOP libraries
-echo "Running 03_build.sh"
+info "Running 03_build.sh"
 ./03_build.sh
 
 # Configure image and setup goatvision service
 if [[ "$BUILD_FROM_CACHE" == "1" ]]; then
-    echo "BUILD_FROM_CACHE is set to 1, skipping image configuration"
+    info "BUILD_FROM_CACHE is set to 1, skipping image configuration"
 else
-    echo "Configuring image..."
-    echo "Set BUILD_FROM_CACHE=1 to skip this step."
+    info "Configuring image..."
+    info "Set BUILD_FROM_CACHE=1 to skip this step."
 
-    echo "Running 04_branding.sh"
+    info "Running 04_branding.sh"
     ./04_branding.sh
 
-    echo "Running 05_systemd_disable.sh"
+    info "Running 05_systemd_disable.sh"
     ./05_systemd_disable.sh
 
     # Do i need to disable uart0 output?? double check
@@ -79,19 +89,19 @@ fi
 
 # Cleanup build artifacts and source code
 if [[ "$BUILD_ONLY" == "1" ]]; then
-    echo "BUILD_ONLY is set to 1, skipping image install setup."
+    info "BUILD_ONLY is set to 1, skipping image install setup."
 else
-    echo "Finalizing install..."
-    echo "Set BUILD_ONLY=1 to skip."
+    info "Finalizing install..."
+    info "Set BUILD_ONLY=1 to skip."
 
-    echo "Running 06_apt_purge.sh"
+    info "Running 06_apt_purge.sh"
     ./06_apt_purge.sh
 
-    echo "Running 07_systemd_service.sh"
+    info "Running 07_systemd_service.sh"
     ./07_systemd_service.sh
 
-    echo "Running 08_cleanup.sh"
+    info "Running 08_cleanup.sh"
     ./08_cleanup.sh
 fi
 
-echo "Image setup complete!"
+info "Image setup complete!"

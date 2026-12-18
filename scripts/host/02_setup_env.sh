@@ -7,11 +7,11 @@ set -Eeuo pipefail
 
 # Repo root directory
 export REPO_ROOT=$(git rev-parse --show-toplevel)
-echo "Repo root directory: $REPO_ROOT"
+info "Repo root directory: $REPO_ROOT"
 
 # Workspace directory for building the image
 export WORKSPACE="$REPO_ROOT/build/orangepi-build"
-echo "Workspace directory: $WORKSPACE"
+info "Workspace directory: $WORKSPACE"
 
 # Ensure base image is defined and exists
 if [[ -z "${BASE_IMAGE:-}" ]]; then
@@ -24,7 +24,7 @@ if [[ ! -f "$BASE_IMAGE" ]]; then
     exit 1
 fi
 
-echo "Base image path: $BASE_IMAGE"
+info "Base image path: $BASE_IMAGE"
 
 # Ensure output image path is defined
 if [[ -z "${OUTPUT_IMAGE:-}" ]]; then
@@ -32,8 +32,8 @@ if [[ -z "${OUTPUT_IMAGE:-}" ]]; then
     exit 1
 fi
 
-echo "Output image path: $OUTPUT_IMAGE"
+info "Output image path: $OUTPUT_IMAGE"
 
 # Root filesystem mount point
 export ROOTFS="$WORKSPACE/rootfs"
-echo "Root filesystem mount point: $ROOTFS"
+info "Root filesystem mount point: $ROOTFS"

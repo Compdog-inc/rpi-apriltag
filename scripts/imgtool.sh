@@ -15,6 +15,7 @@
 #   --no-cache                  Do not use cache images
 #   -o, --output-image <path>   Output image relative to workspace/output
 #   -c, --configure             Run CMake configure (default is skip if cache is used)
+#   -v, --verbose               Enable verbose output (default is quiet)
 #
 # Package options:
 #   --no-trim                   Skip image trimming
@@ -51,12 +52,19 @@ DEFAULT_OUTPUT_IMAGE=""
 
 BASE_IMAGE=""
 OUTPUT_IMAGE=""
+VERBOSE=0
 
 # Helpers
 
 die() {
     echo "Error: $*" >&2
     exit 1
+}
+
+vinfo() {
+    if [[ "$VERBOSE" == "1" ]]; then
+        echo "[imgtool] $*"
+    fi
 }
 
 info() {
@@ -141,7 +149,7 @@ load_version() {
 
     DEFAULT_OUTPUT_IMAGE="goatvision-${version}-linuxarm64_orangepizero2w.img"
 
-    info "Goatvision version: $version"
+    vinfo "Goatvision version: $version"
 }
 
 find_base_image() {
@@ -191,6 +199,7 @@ select_base_image() {
 reset_build_environment() {
     # Prevent inherited environment variables from changing pipeline behavior
 
+    unset QUIET
     unset BUILD_ONLY
     unset BUILD_FROM_CACHE
     unset SKIP_CMAKE_CONFIGURE
@@ -209,9 +218,15 @@ configure_base_image_environment() {
     if is_cache_image "$BASE_IMAGE"; then
         export BUILD_FROM_CACHE=1
         export SKIP_PACKAGE_INSTALL=1
-        info "Using build cache image"
+        vinfo "Using build cache image"
     else
-        info "Using regular base image"
+        vinfo "Using regular base image"
+    fi
+
+    if [[ "$VERBOSE" == "1" ]]; then
+        vinfo "Verbose output enabled"
+    else
+        export QUIET=1
     fi
 }
 
@@ -220,7 +235,7 @@ configure_image_copy() {
 
     if [[ "$BASE_IMAGE" == "$OUTPUT_IMAGE" ]]; then
         export SKIP_IMAGE_COPY=1
-        info "Skipping image copy (base and output images are identical)"
+        vinfo "Skipping image copy (base and output images are identical)"
     fi
 }
 
@@ -232,9 +247,9 @@ configure_skip_cmake_configure() {
 
     if is_cache_image "$BASE_IMAGE" && [[ "$configure" == "0" ]]; then
         export SKIP_CMAKE_CONFIGURE=1
-        info "Skipping CMake configure"
+        vinfo "Skipping CMake configure"
     else
-        info "Running CMake configure"
+        vinfo "Running CMake configure"
     fi
 }
 
@@ -253,12 +268,12 @@ clean() {
     # Remove rootfs and output directories
     if [[ -d "$ROOTFS_DIR" ]]; then
         rm -rf -- "$ROOTFS_DIR"
-        info "Removed $ROOTFS_DIR"
+        vinfo "Removed $ROOTFS_DIR"
     fi
 
     if [[ -d "$OUTPUT_DIR" ]]; then
         rm -rf -- "$OUTPUT_DIR"
-        info "Removed $OUTPUT_DIR"
+        vinfo "Removed $OUTPUT_DIR"
     fi
 
     # Remove cache images
@@ -273,7 +288,7 @@ clean() {
             rm -f -- "${cache_images[@]}"
             info "Removed ${#cache_images[@]} cache image(s)"
         else
-            info "No cache images to remove"
+            vinfo "No cache images to remove"
         fi
     fi
 
@@ -299,9 +314,9 @@ build() {
         OUTPUT_IMAGE="${BASE_IMAGE%.img}.cache.img"
     fi
 
-    info "Building goatvision cache"
-    info "Base image:   $BASE_IMAGE"
-    info "Output image: $OUTPUT_IMAGE"
+    info "Building cache image"
+    vinfo "Base image:   $BASE_IMAGE"
+    vinfo "Output image: $OUTPUT_IMAGE"
 
     reset_build_environment
 
@@ -322,7 +337,7 @@ build() {
     run_build_script
 
     info "Build completed successfully"
-    info "Build image: $OUTPUT_IMAGE"
+    vinfo "Build image: $OUTPUT_IMAGE"
 }
 
 package() {
@@ -345,8 +360,8 @@ package() {
     mkdir -p "$OUTPUT_DIR"
 
     info "Packaging goatvision image"
-    info "Base image:   $BASE_IMAGE"
-    info "Output image: $OUTPUT_IMAGE"
+    vinfo "Base image:   $BASE_IMAGE"
+    vinfo "Output image: $OUTPUT_IMAGE"
 
     reset_build_environment
 
@@ -362,19 +377,19 @@ package() {
     # Trimming
     if [[ "$no_trim" == "1" ]]; then
         export SKIP_IMAGE_TRIM=1
-        info "Image trimming disabled"
+        vinfo "Image trimming disabled"
     fi
 
     # Compression
     if [[ "$no_compress" == "1" ]]; then
         export SKIP_IMAGE_COMPRESS=1
-        info "Image compression disabled"
+        vinfo "Image compression disabled"
     fi
 
     # Remove uncompressed output by default
     if [[ "$keep_uncompressed" == "1" ]]; then
         export REMOVE_OUTPUT_IMAGE=0
-        info "Keeping uncompressed output image"
+        vinfo "Keeping uncompressed output image"
     else
         export REMOVE_OUTPUT_IMAGE=1
     fi
@@ -408,13 +423,31 @@ shift
 
 case "$TARGET" in
     clean)
-        [[ $# -eq 0 ]] || die "The clean target does not accept options."
+        VERBOSE=0
+
+        while [[ $# -gt 0 ]]; do
+            case "$1" in
+                -v|--verbose)
+                    VERBOSE=1
+                    shift
+                    ;;
+
+                -h|--help)
+                    usage
+                    exit 0
+                    ;;
+
+                *)
+                    die "Unknown clean option: $1"
+                    ;;
+            esac
+        done
 
         clean
         ;;
 
     build|package)
-
+        VERBOSE=0
         NO_CACHE=0
         CONFIGURE=0
         NO_TRIM=0
@@ -423,6 +456,11 @@ case "$TARGET" in
 
         while [[ $# -gt 0 ]]; do
             case "$1" in
+
+                -v|--verbose)
+                    VERBOSE=1
+                    shift
+                    ;;
 
                 -b|--base-image)
                     require_argument "$1" "${2:-}"

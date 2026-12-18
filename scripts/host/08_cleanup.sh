@@ -4,7 +4,7 @@
 set -Eeuo pipefail
 
 # Cleanup temporary files in the root filesystem
-echo "Cleaning up temporary files"
+info "Cleaning up temporary files"
 find "$ROOTFS/tmp" \
     -mindepth 1 -maxdepth 1 \
     -exec rm -rf -- {} +

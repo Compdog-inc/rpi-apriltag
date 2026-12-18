@@ -3,8 +3,23 @@
 # Make sure script exits as soon as any command fails
 set -Eeuo pipefail
 
+info() {
+    if [[ "$QUIET" == "1" ]]; then
+        return
+    fi
+    echo "[image_setup] $1"
+}
+
+run_cmd() {
+  if [ "${QUIET}" == "1" ]; then
+    "$@" >/dev/null
+  else
+    "$@"
+  fi
+}
+
 # Purge unnecessary packages from the image to reduce size
-apt purge -y \
+run_cmd apt purge -y \
     docker-ce docker-ce-cli containerd.io \
     nfs-common rpcbind rpcsvc-proto \
     openvpn network-manager-openvpn \
@@ -32,10 +47,10 @@ apt purge -y \
     libgstreamer-plugins-base1.0-dev \
     2>/dev/null || true
 
-apt autoremove --purge || true
-apt clean  || true
-apt autoclean || true
+run_cmd apt autoremove --purge || true
+run_cmd apt clean  || true
+run_cmd apt autoclean || true
 
 # Remove apt lists to reduce image size
-echo "Removing apt lists"
+info "Removing apt lists"
 rm -rf /var/lib/apt/lists/*

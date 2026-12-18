@@ -3,10 +3,25 @@
 # Make sure script exits as soon as any command fails
 set -Eeuo pipefail
 
+info() {
+    if [[ "$QUIET" == "1" ]]; then
+        return
+    fi
+    echo "[image_setup] $1"
+}
+
+run_cmd() {
+  if [ "${QUIET}" == "1" ]; then
+    "$@" >/dev/null
+  else
+    "$@"
+  fi
+}
+
 # Copy goatvision systemd service file to systemd directory
-echo "Copying goatvision systemd service file to /etc/systemd/system/"
+info "Copying goatvision systemd service file to /etc/systemd/system/"
 cp -f /usr/src/goatvision/scripts/image/goatvision.service /etc/systemd/system/goatvision.service
 
 # Reload systemd and enable the goatvision service to start on boot
-systemctl daemon-reload
-systemctl enable goatvision.service
+run_cmd systemctl daemon-reload
+run_cmd systemctl enable goatvision.service

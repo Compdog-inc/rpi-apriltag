@@ -4,7 +4,7 @@
 set -Eeuo pipefail
 
 # Flush filesystem writes
-echo "Flushing filesystem writes"
+info "Flushing filesystem writes"
 sync
 
 PADDING_BYTES=$((256 * 1024 * 1024))  # 256 MiB
@@ -19,7 +19,7 @@ if [[ "$TYPE" != "ext4" ]]; then
     exit 1
 fi
 
-echo "Checking whether partition is mounted..."
+info "Checking whether partition is mounted..."
 
 if findmnt -rn -S "$ROOTFS_PARTITION" >/dev/null; then
     echo "ERROR: Partition is still mounted:" >&2
@@ -27,25 +27,25 @@ if findmnt -rn -S "$ROOTFS_PARTITION" >/dev/null; then
     exit 1
 fi
 
-echo "Checking for processes using partition..."
+info "Checking for processes using partition..."
 
 if fuser "$ROOTFS_PARTITION" 2>/dev/null; then
     echo "ERROR: Partition is still being used by another process" >&2
     exit 1
 fi
 
-echo "Filesystem is available"
+info "Filesystem is available"
 
-echo "Checking filesystem..."
-e2fsck -f "$ROOTFS_PARTITION"
+info "Checking filesystem..."
+run_cmd e2fsck -f "$ROOTFS_PARTITION"
 
 TARGET_BYTES=$((USED_BYTES + PADDING_BYTES))
 TARGET_MIB=$(((TARGET_BYTES + 1024*1024 - 1) / (1024*1024)))
 
-echo "Used space: $((USED_BYTES / 1024 / 1024)) MiB"
-echo "Target filesystem: ${TARGET_MIB} MiB"
+info "Used space: $((USED_BYTES / 1024 / 1024)) MiB"
+info "Target filesystem: ${TARGET_MIB} MiB"
 
-echo "Checking ext4 minimum size..."
+info "Checking ext4 minimum size..."
 MIN_BLOCKS=$(resize2fs -P "$ROOTFS_PARTITION" 2>&1 |
     awk '/Estimated minimum size/ {print $NF}')
 BLOCK_SIZE=$(dumpe2fs -h "$ROOTFS_PARTITION" 2>/dev/null |
@@ -68,11 +68,11 @@ if (( TARGET_BYTES < MIN_BYTES )); then
     echo "Forcing resize anyway" >&2
 fi
 
-echo "Shrinking filesystem..."
-resize2fs -f "$ROOTFS_PARTITION" "${TARGET_MIB}M"
-e2fsck -f "$ROOTFS_PARTITION"
+info "Shrinking filesystem..."
+run_cmd resize2fs -f "$ROOTFS_PARTITION" "${TARGET_MIB}M"
+run_cmd e2fsck -f "$ROOTFS_PARTITION"
 
-echo "Reading resized filesystem dimensions..."
+info "Reading resized filesystem dimensions..."
 BLOCK_COUNT=$(dumpe2fs -h "$ROOTFS_PARTITION" 2>/dev/null |
     awk -F: '/^Block count:/ {gsub(/ /,"",$2); print $2}')
 BLOCK_SIZE=$(dumpe2fs -h "$ROOTFS_PARTITION" 2>/dev/null |
@@ -84,7 +84,7 @@ FS_SECTORS=$(((FS_BYTES + SECTOR_SIZE - 1) / SECTOR_SIZE))
 # Detach the loop device
 losetup -d "$LOOP_DEVICE"
 
-echo "Calculating new partition and image size..."
+info "Calculating new partition and image size..."
 START=$(parted -m "$OUTPUT_IMAGE" unit s print |
     awk -F: '$1=="1" {gsub(/s/,"",$2); print $2}')
 
@@ -98,18 +98,17 @@ PARTITION_SECTORS=$(((NEEDED_SECTORS + ALIGN_SECTORS - 1) / ALIGN_SECTORS * ALIG
 END=$((START + PARTITION_SECTORS - 1))
 FINAL_BYTES=$(((END + 1) * SECTOR_SIZE))
 
-echo "Resizing partition..."
-parted ---pretend-input-tty "$OUTPUT_IMAGE" unit s resizepart 1 "${END}s" <<< "Yes"
+info "Resizing partition..."
+run_cmd parted ---pretend-input-tty "$OUTPUT_IMAGE" unit s resizepart 1 "${END}s" <<< "Yes"
 
-echo "Trimming image file..."
+info "Trimming image file..."
 truncate -s "$FINAL_BYTES" "$OUTPUT_IMAGE"
 
-echo "Verifying final image..."
+info "Verifying final image..."
 export LOOP_DEVICE=$(losetup --find --show --partscan "$OUTPUT_IMAGE")
-e2fsck -f "${LOOP_DEVICE}p1"
+run_cmd e2fsck -f "${LOOP_DEVICE}p1"
 losetup -d "$LOOP_DEVICE"
 
-echo
-echo "Image trimming complete."
-echo "Final image size: $((FINAL_BYTES / 1024 / 1024 / 1024)) GiB"
-echo "Image: $OUTPUT_IMAGE"
+info "Image trimming complete."
+info "Final image size: $((FINAL_BYTES / 1024 / 1024 / 1024)) GiB"
+info "Image: $OUTPUT_IMAGE"

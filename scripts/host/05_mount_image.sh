@@ -9,12 +9,12 @@ export LOOP_DEVICE=$(losetup \
     --partscan \
     "$OUTPUT_IMAGE")
 
-echo "$LOOP_DEVICE"
-lsblk "$LOOP_DEVICE"
+info "Loop device: $LOOP_DEVICE"
+run_cmd lsblk "$LOOP_DEVICE"
 
 export ROOTFS_PARTITION="${LOOP_DEVICE}p1"
 
-blkid "$ROOTFS_PARTITION"
+run_cmd blkid "$ROOTFS_PARTITION"
 
 TYPE=$(blkid -o value -s TYPE "$ROOTFS_PARTITION")
 if [[ "$TYPE" != "ext4" ]]; then
@@ -22,19 +22,19 @@ if [[ "$TYPE" != "ext4" ]]; then
     exit 1
 fi
 
-echo "Checking root filesystem"
-e2fsck -f "$ROOTFS_PARTITION"
+info "Checking root filesystem"
+run_cmd e2fsck -f "$ROOTFS_PARTITION"
 
-echo "Resizing root filesystem"
-resize2fs "$ROOTFS_PARTITION"
+info "Resizing root filesystem"
+run_cmd resize2fs "$ROOTFS_PARTITION"
 
-echo "Root filesystem resized"
-dumpe2fs -h "$ROOTFS_PARTITION" 2>/dev/null | grep -E 'Block count|Block size'
+info "Root filesystem resized"
+run_cmd dumpe2fs -h "$ROOTFS_PARTITION" 2>/dev/null | grep -E 'Block count|Block size'
 
-echo "Mounting root filesystem"
+info "Mounting root filesystem"
 mount "$ROOTFS_PARTITION" "$ROOTFS"
 
-echo "Mounted root filesystem partition $ROOTFS_PARTITION to $ROOTFS"
+info "Mounted root filesystem partition $ROOTFS_PARTITION to $ROOTFS"
 
-cat "$ROOTFS/etc/os-release"
-cat "$ROOTFS/etc/debian_version"
+run_cmd cat "$ROOTFS/etc/os-release"
+run_cmd cat "$ROOTFS/etc/debian_version"
