@@ -18,6 +18,7 @@
 #include "control/CameraIdentityPersistence.h"
 #include "control/CameraMatching.h"
 #include "control/DeviceWebSocket.h"
+#include "control/RealtimeTelemetryPublisher.h"
 #include "control/SettingsValidation.h"
 #include "control/ShutdownSignal.h"
 #include "device/platform.h"
@@ -409,7 +410,9 @@ int run()
     if (!stream.isOpened())
         logger->error("Unable to start the camera stream listener on port {}", streamPort);
 
-    std::unordered_map<std::string, std::unique_ptr<Pipeline>> pipelines;
+    DeviceWebSocket webSocket(webRoot, websocketPort);
+    RealtimeTelemetryPublisher realtimeTelemetry(webSocket);
+    std::unordered_map<std::string, std::shared_ptr<Pipeline>> pipelines;
     const auto ensurePipeline = [&](const std::string &id)
     {
         CameraPreferences &saved = preferences.at(id);
@@ -418,12 +421,13 @@ int run()
         CameraSettings settings = makeCameraSettings(saved);
         if (!connectedDevices.contains(id))
             settings.device.supportedModes.clear();
-        auto pipeline = std::make_unique<CameraPipeline>(
+        auto pipeline = std::make_shared<CameraPipeline>(
             settings.device, settings, stream);
         pipeline->setDetectionSettings(saved.detection, saved.tagIds);
         pipeline->setRobotToCamera(saved.robotToCamera);
         pipeline->start();
-        pipelines.emplace(id, std::move(pipeline));
+        pipelines.emplace(id, pipeline);
+        realtimeTelemetry.add(pipeline);
     };
 
     for (const auto &[id, saved] : preferences)
@@ -443,7 +447,6 @@ int run()
         });
     }
 
-    DeviceWebSocket webSocket(webRoot, websocketPort);
     const auto createState = [&]()
     {
         std::vector<std::string> ids;
@@ -680,7 +683,6 @@ int run()
 
     auto nextDiscovery = std::chrono::steady_clock::now();
     auto lastStatePublish = nextDiscovery;
-    auto lastRealtimePublish = nextDiscovery;
     std::vector<CameraIdentity> lastDiscoveredIdentities;
     std::string maintenanceAction;
     while (maintenanceAction.empty() && !ShutdownSignal::stopRequested())
@@ -762,6 +764,7 @@ int run()
                 if (topologyChanged)
                 {
                     // Release all capture indices before any pipeline opens a reordered device.
+                    realtimeTelemetry.clear();
                     for (auto &[id, pipeline] : pipelines)
                     {
                         pipeline->stop();
@@ -913,6 +916,7 @@ int run()
                         auto pipeline = pipelines.find(id);
                         if (!saved.active && pipeline != pipelines.end())
                         {
+                            realtimeTelemetry.remove(id);
                             pipeline->second->stop();
                             pipelines.erase(pipeline);
                             stream.unregisterCamera(id);
@@ -953,6 +957,7 @@ int run()
                     saved.active = false;
                     if (pipeline != pipelines.end())
                     {
+                        realtimeTelemetry.remove(cameraId);
                         pipeline->second->stop();
                         pipelines.erase(pipeline);
                     }
@@ -1033,18 +1038,10 @@ int run()
             lastStatePublish = now;
         }
 
-        if (now - lastRealtimePublish >= 33'333us)
-        {
-            for (const auto &[id, pipeline] : pipelines)
-            {
-                if (webSocket.hasCameraSubscribers(id))
-                    webSocket.publishCameraTelemetry(id, pipeline->snapshot());
-            }
-            lastRealtimePublish = now;
-        }
         std::this_thread::sleep_for(5ms);
     }
 
+    realtimeTelemetry.stop();
     webServerThread.request_stop();
     webServerThread.join();
     for (auto &[id, pipeline] : pipelines)

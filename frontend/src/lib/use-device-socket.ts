@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { decode, encode } from "@msgpack/msgpack";
 import {
-    isDeviceState,
-    isCameraTelemetry,
+    applyCameraTelemetry,
+    isServerMessage,
     makeRequestId,
     type ClientMessage,
     type ClientRequest,
@@ -31,6 +32,8 @@ function getSocketUrl(): string {
 
 export function useDeviceSocket() {
     const socketRef = useRef<WebSocket | null>(null);
+    const subscribedCameraRef = useRef("");
+    const latestTelemetryRef = useRef<Extract<ServerMessage, { type: "cameraTelemetry" }> | null>(null);
     const pendingRef = useRef(new Map<string, PendingRequest>());
     const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const stableTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -47,7 +50,7 @@ export function useDeviceSocket() {
         if (!socket || socket.readyState !== WebSocket.OPEN) return false;
 
         try {
-            socket.send(JSON.stringify(message));
+            socket.send(encode(message, { ignoreUndefined: true }));
             return true;
         } catch {
             setError("Unable to send the change. Check the connection and try again.");
@@ -89,8 +92,10 @@ export function useDeviceSocket() {
         }
 
         socketRef.current = socket;
+        socket.binaryType = "arraybuffer";
 
         socket.addEventListener("open", () => {
+            if (socketRef.current !== socket) return;
             stableTimerRef.current = setTimeout(() => {
                 if (socketRef.current === socket) retryCountRef.current = 0;
                 stableTimerRef.current = null;
@@ -100,47 +105,31 @@ export function useDeviceSocket() {
             sendMessage({ type: "getState", requestId: makeRequestId() });
         });
 
-        socket.addEventListener("message", (event: MessageEvent<string>) => {
-            setLastMessageAt(Date.now());
+        socket.addEventListener("message", (event: MessageEvent<unknown>) => {
+            if (socketRef.current !== socket) return;
             try {
-                const message = JSON.parse(event.data) as ServerMessage;
-                if (message.type === "state" && isDeviceState(message.data)) {
-                    setState(message.data);
+                if (!(event.data instanceof ArrayBuffer)) throw new Error("Expected binary MessagePack");
+                const message: unknown = decode(new Uint8Array(event.data));
+                if (!isServerMessage(message)) throw new Error("Invalid device message");
+                setLastMessageAt(Date.now());
+                if (message.type === "state") {
+                    const latest = latestTelemetryRef.current;
+                    const camera = message.data.cameras.find(
+                        (pipeline) => pipeline.camera.id === subscribedCameraRef.current,
+                    )?.camera;
+                    if (!camera?.active || !camera.connected) latestTelemetryRef.current = null;
+                    setState(
+                        latest && camera?.active && camera.connected
+                            ? applyCameraTelemetry(message.data, latest)
+                            : message.data,
+                    );
                     return;
                 }
 
-                if (message.type === "cameraTelemetry" && isCameraTelemetry(message)) {
-                    setState((current) => {
-                        if (!current) return current;
-                        const cameras = current.cameras.map((pipeline) =>
-                            pipeline.camera.id === message.cameraId
-                                ? {
-                                      ...pipeline,
-                                      camera: { ...pipeline.camera, fps: message.metrics.fps },
-                                      metrics: message.metrics,
-                                      vision: {
-                                          ...pipeline.vision,
-                                          targets: message.vision.targets,
-                                          robotPose: message.vision.robotPose,
-                                      },
-                                  }
-                                : pipeline,
-                        );
-                        const updatedPipeline = cameras.find(
-                            (pipeline) => pipeline.camera.id === message.cameraId,
-                        );
-                        if (!updatedPipeline) return current;
-                        return {
-                            ...current,
-                            cameras,
-                            ...(current.camera.id === message.cameraId
-                                ? {
-                                      camera: updatedPipeline.camera,
-                                      vision: updatedPipeline.vision,
-                                  }
-                                : {}),
-                        };
-                    });
+                if (message.type === "cameraTelemetry") {
+                    if (message.cameraId !== subscribedCameraRef.current) return;
+                    latestTelemetryRef.current = message;
+                    setState((current) => current ? applyCameraTelemetry(current, message) : current);
                     return;
                 }
 
@@ -167,6 +156,8 @@ export function useDeviceSocket() {
         socket.addEventListener("close", () => {
             if (socketRef.current !== socket) return;
             socketRef.current = null;
+            subscribedCameraRef.current = "";
+            latestTelemetryRef.current = null;
             if (stableTimerRef.current) clearTimeout(stableTimerRef.current);
             stableTimerRef.current = null;
             setStatus("reconnecting");
@@ -175,6 +166,7 @@ export function useDeviceSocket() {
         });
 
         socket.addEventListener("error", () => {
+            if (socketRef.current !== socket) return;
             setError("Connection interrupted. Reconnecting…");
         });
     }, [rejectPending, scheduleReconnect, sendMessage]);
@@ -190,6 +182,11 @@ export function useDeviceSocket() {
             if (!sent) {
                 setError("Not connected. Your change was not sent.");
                 return Promise.resolve(false);
+            }
+
+            if (message.type === "subscribeCamera" && message.cameraId !== subscribedCameraRef.current) {
+                subscribedCameraRef.current = message.cameraId;
+                latestTelemetryRef.current = null;
             }
 
             return new Promise((resolve) => {
@@ -217,6 +214,8 @@ export function useDeviceSocket() {
             rejectPending();
             socketRef.current?.close();
             socketRef.current = null;
+            subscribedCameraRef.current = "";
+            latestTelemetryRef.current = null;
         };
     }, [connect, rejectPending]);
 
@@ -228,6 +227,8 @@ export function useDeviceSocket() {
         stableTimerRef.current = null;
         const previous = socketRef.current;
         socketRef.current = null;
+        subscribedCameraRef.current = "";
+        latestTelemetryRef.current = null;
         previous?.close();
         connect();
     }, [connect]);

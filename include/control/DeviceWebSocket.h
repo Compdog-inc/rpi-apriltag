@@ -22,6 +22,10 @@ public:
     void respond(nlohmann::json message);
     std::vector<nlohmann::json> takeCommands();
 
+#ifdef GOATVISION_WEBSOCKET_TESTING
+    void stallEventLoopForTesting();
+#endif
+
 private:
     std::filesystem::path webRoot;
     int port;
@@ -32,6 +36,7 @@ private:
     nlohmann::json latestState;
     std::vector<nlohmann::json> commands;
     std::unordered_map<std::string, size_t> cameraSubscribers;
+    std::unordered_map<std::string, std::string> pendingCameraTelemetry;
     void *loop = nullptr;
     std::function<void(const std::string &)> broadcast;
     std::function<void(const std::string &, const std::string &)> broadcastCameraTelemetry;

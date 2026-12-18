@@ -179,6 +179,35 @@ export type ServerMessage =
     | { type: "ack"; requestId: string; ok: true }
     | { type: "error"; requestId?: string; message: string };
 
+export function applyCameraTelemetry(
+    state: DeviceState,
+    message: Extract<ServerMessage, { type: "cameraTelemetry" }>,
+): DeviceState {
+    const cameras = state.cameras.map((pipeline) =>
+        pipeline.camera.id === message.cameraId
+            ? {
+                  ...pipeline,
+                  camera: { ...pipeline.camera, fps: message.metrics.fps },
+                  metrics: message.metrics,
+                  vision: {
+                      ...pipeline.vision,
+                      targets: message.vision.targets,
+                      robotPose: message.vision.robotPose,
+                  },
+              }
+            : pipeline,
+    );
+    const updatedPipeline = cameras.find((pipeline) => pipeline.camera.id === message.cameraId);
+    if (!updatedPipeline) return state;
+    return {
+        ...state,
+        cameras,
+        ...(state.camera.id === message.cameraId
+            ? { camera: updatedPipeline.camera, vision: updatedPipeline.vision }
+            : {}),
+    };
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === "object" && value !== null;
 }
@@ -414,6 +443,18 @@ export function isCameraTelemetry(
         ) &&
         (value.vision.robotPose === null || isPose3D(value.vision.robotPose))
     );
+}
+
+export function isServerMessage(value: unknown): value is ServerMessage {
+    if (!isRecord(value)) return false;
+    if (value.type === "state") return isDeviceState(value.data);
+    if (value.type === "cameraTelemetry") return isCameraTelemetry(value);
+    if (value.type === "ack") return typeof value.requestId === "string" && value.ok === true;
+    if (value.type === "error") {
+        return typeof value.message === "string" &&
+            (!("requestId" in value) || typeof value.requestId === "string");
+    }
+    return false;
 }
 
 export function makeRequestId(): string {

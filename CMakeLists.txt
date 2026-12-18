@@ -86,6 +86,16 @@ add_executable(pose_estimator_test EXCLUDE_FROM_ALL
 target_include_directories(pose_estimator_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_link_libraries(pose_estimator_test PRIVATE Eigen3::Eigen apriltag spdlog::spdlog ${OPENCV_MODULES_BUILD})
 
+add_executable(websocket_protocol_test_server EXCLUDE_FROM_ALL
+    tests/WebSocketProtocolTestServer.cpp src/control/DeviceWebSocket.cpp
+    src/control/RealtimeTelemetryPublisher.cpp)
+target_include_directories(websocket_protocol_test_server PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_compile_definitions(websocket_protocol_test_server PRIVATE GOATVISION_WEBSOCKET_TESTING)
+target_link_libraries(websocket_protocol_test_server PRIVATE uWebSockets nlohmann_json::nlohmann_json spdlog::spdlog)
+if(WIN32)
+    target_link_libraries(websocket_protocol_test_server PRIVATE ws2_32)
+endif()
+
 # Opt-in integration test: requires free ports 5800 and 5801.
 add_executable(shutdown_process_test EXCLUDE_FROM_ALL tests/ShutdownProcessTest.cpp)
 if(WIN32)

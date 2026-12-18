@@ -1571,7 +1571,7 @@ function DocumentationPage() {
                 <div className={styles.protocolCards}>
                     <div className={styles.protocolCard}><span className={styles.protocolNumber}>01</span><strong>Control channel</strong><code>ws://&lt;device&gt;:5800/ws</code><span>Persistent connection with automatic reconnect and live state updates.</span></div>
                     <div className={styles.protocolCard}><span className={styles.protocolNumber}>02</span><strong>Camera stream</strong><code>http://&lt;device&gt;:5801/&lt;camera-id&gt;</code><span>MJPEG video loaded directly by the camera preview.</span></div>
-                    <div className={styles.protocolCard}><span className={styles.protocolNumber}>03</span><strong>Settings changes</strong><code>JSON over WebSocket</code><span>Every setting update receives an acknowledgement or a clear error response.</span></div>
+                    <div className={styles.protocolCard}><span className={styles.protocolNumber}>03</span><strong>Settings changes</strong><code>MessagePack over WebSocket</code><span>Every setting update receives an acknowledgement or a clear error response.</span></div>
                 </div>
             </Panel>
             <Panel title="Message examples" eyebrow="JSON MESSAGES">
