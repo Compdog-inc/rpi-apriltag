@@ -22,12 +22,17 @@ cd /usr/src/goatvision
 
 echo "Building goatvision..."
 
-# Always reconfigure cmake even from cache just to be safe
-/usr/local/bin/cmake -S . -B build \
-    -G Ninja \
-    -DCMAKE_BUILD_TYPE=Release \
-    -DCMAKE_INSTALL_PREFIX=/opt/goatvision \
-    -DPLATFORM=orangepi_zero_2w
+SKIP_CMAKE_CONFIGURE="${SKIP_CMAKE_CONFIGURE:-0}"
+if [[ "$SKIP_CMAKE_CONFIGURE" == "1" ]]; then
+    echo "SKIP_CMAKE_CONFIGURE is set to 1, skipping CMake configure step."
+else
+    echo "Running CMake configure step..."
+    /usr/local/bin/cmake -S . -B build \
+        -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=/opt/goatvision \
+        -DPLATFORM=orangepi_zero_2w
+fi
 
 /usr/local/bin/cmake --build build -j$(nproc)
 
@@ -36,11 +41,10 @@ BUILD_ONLY="${BUILD_ONLY:-0}"
 
 if [[ "$BUILD_ONLY" == "1" ]]; then
     echo "BUILD_ONLY is set to 1, skipping install step."
-    exit 0
+else
+    echo "Installing goatvision to /opt/goatvision..."
+    echo "Set BUILD_ONLY=1 to skip this step."
+
+    # Install to /opt/goatvision
+    /usr/local/bin/cmake --install build
 fi
-
-echo "Installing goatvision to /opt/goatvision..."
-echo "Set BUILD_ONLY=1 to skip this step."
-
-# Install to /opt/goatvision
-/usr/local/bin/cmake --install build

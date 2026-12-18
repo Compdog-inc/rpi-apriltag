@@ -14,6 +14,7 @@
 #   -b, --base-image <path>     Base image relative to workspace/images
 #   --no-cache                  Do not use cache images
 #   -o, --output-image <path>   Output image relative to workspace/output
+#   -c, --configure             Run CMake configure (default is skip if cache is used)
 #
 # Package options:
 #   --no-trim                   Skip image trimming
@@ -75,6 +76,7 @@ Shared options (build and package):
   -b, --base-image <path>     Base image relative to images directory
       --no-cache              Do not use cache images
   -o, --output-image <path>   Output image relative to output directory
+  -c, --configure             Run CMake configure (default is skip if cache is used)
 
 Package options:
       --no-trim               Skip image trimming
@@ -191,6 +193,7 @@ reset_build_environment() {
 
     unset BUILD_ONLY
     unset BUILD_FROM_CACHE
+    unset SKIP_CMAKE_CONFIGURE
     unset SKIP_PACKAGE_INSTALL
     unset SKIP_IMAGE_COPY
     unset SKIP_IMAGE_SETUP
@@ -218,6 +221,20 @@ configure_image_copy() {
     if [[ "$BASE_IMAGE" == "$OUTPUT_IMAGE" ]]; then
         export SKIP_IMAGE_COPY=1
         info "Skipping image copy (base and output images are identical)"
+    fi
+}
+
+configure_skip_cmake_configure() {
+    local configure="$1"
+    
+    # Skip CMake configure by default when building from cache
+    # --configure explicitly enables CMake configure
+
+    if [[ is_cache_image "$BASE_IMAGE" && "$configure" == "0" ]]; then
+        export SKIP_CMAKE_CONFIGURE=1
+        info "Skipping CMake configure"
+    else
+        info "Running CMake configure"
     fi
 }
 
@@ -265,6 +282,7 @@ clean() {
 
 build() {
     local use_cache="$1"
+    local configure="$2"
 
     validate_build_script
     select_base_image "$use_cache"
@@ -299,6 +317,7 @@ build() {
 
     configure_base_image_environment
     configure_image_copy
+    configure_skip_cmake_configure "$configure"
 
     run_build_script
 
@@ -308,9 +327,10 @@ build() {
 
 package() {
     local use_cache="$1"
-    local no_trim="$2"
-    local no_compress="$3"
-    local keep_uncompressed="$4"
+    local configure="$2"
+    local no_trim="$3"
+    local no_compress="$4"
+    local keep_uncompressed="$5"
 
     validate_build_script
     select_base_image "$use_cache"
@@ -332,14 +352,12 @@ package() {
 
     export BASE_IMAGE
     export OUTPUT_IMAGE
-
-    # Reuse cache if applicable
-    configure_base_image_environment
-
-    # Skip image copying only when base and output are identical
-    configure_image_copy
-
+    
     # Don't set BUILD_ONLY in order to package the image
+
+    configure_base_image_environment
+    configure_image_copy
+    configure_skip_cmake_configure "$configure"
 
     # Trimming
     if [[ "$no_trim" == "1" ]]; then
@@ -398,6 +416,7 @@ case "$TARGET" in
     build|package)
 
         NO_CACHE=0
+        CONFIGURE=0
         NO_TRIM=0
         NO_COMPRESS=0
         KEEP_UNCOMPRESSED=0
@@ -420,6 +439,11 @@ case "$TARGET" in
                     require_argument "$1" "${2:-}"
                     OUTPUT_IMAGE="$2"
                     shift 2
+                    ;;
+
+                -c|--configure)
+                    CONFIGURE=1
+                    shift
                     ;;
 
                 --no-trim)
@@ -458,10 +482,10 @@ case "$TARGET" in
         done
 
         if [[ "$TARGET" == "build" ]]; then
-            build "$((1 - NO_CACHE))"
+            build "$((1 - NO_CACHE))" "$CONFIGURE"
         else
             load_version
-            package "$((1 - NO_CACHE))" "$NO_TRIM" "$NO_COMPRESS" "$KEEP_UNCOMPRESSED"
+            package "$((1 - NO_CACHE))" "$CONFIGURE" "$NO_TRIM" "$NO_COMPRESS" "$KEEP_UNCOMPRESSED"
         fi
         ;;
 

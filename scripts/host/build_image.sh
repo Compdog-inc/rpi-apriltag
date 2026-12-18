@@ -22,6 +22,7 @@
 #   Optional environment configuration variables passed to image setup script:
 #       BUILD_ONLY - If set to 1, will not install or cleanup the image after building goatvision.
 #       BUILD_FROM_CACHE - If set to 1, will skip setting up the image or building libraries.
+#       SKIP_CMAKE_CONFIGURE - If set to 1, will skip the CMake configure step and only build goatvision.
 #
 #       Example:
 #
@@ -29,11 +30,11 @@
 #               BUILD_ONLY=1
 #
 #           Then, whenever you change goatvision source code, you can rebuild it without having to set up the image again
-#               BUILD_ONLY=1 BUILD_FROM_CACHE=1
-#               Setting both to 1 will skip both image setup and image install/cleanup, essentially just running cmake build.
+#               BUILD_ONLY=1 BUILD_FROM_CACHE=1 SKIP_CMAKE_CONFIGURE=1
+#               Setting them to 1 will skip both image setup and image install/cleanup, essentially just running cmake build.
 #
 #           Finally, to build and then finalize this image
-#               BUILD_FROM_CACHE=1
+#               BUILD_FROM_CACHE=1 SKIP_CMAKE_CONFIGURE=1
 #               This will skip image setup but will build and finalize the image still.
 #
 #           To speed up iteration, you can keep a build cache image and copy it before doing a install + cleanup build
