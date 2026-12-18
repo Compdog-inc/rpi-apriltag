@@ -194,6 +194,38 @@ select_base_image() {
     [[ -f "$BASE_IMAGE" ]] || die "Base image not found: $BASE_IMAGE"
 }
 
+format_duration() {
+    local seconds="$1"
+    local hours=$((seconds / 3600))
+    local minutes=$(((seconds % 3600) / 60))
+    local remaining=$((seconds % 60))
+
+    local result=""
+
+    if (( hours > 0 )); then
+        result+="${hours} hour$([[ "$hours" -ne 1 ]] && echo "s"), "
+    fi
+
+    if (( minutes > 0 )); then
+        result+="${minutes} minute$([[ "$minutes" -ne 1 ]] && echo "s"), "
+    fi
+
+    result+="${remaining} second$([[ "$remaining" -ne 1 ]] && echo "s")"
+
+    echo "$result"
+}
+
+start_timer() {
+    TARGET_START_TIME=$SECONDS
+}
+
+print_runtime() {
+    local target="$1"
+    local elapsed=$((SECONDS - TARGET_START_TIME))
+
+    info "Target '$target' completed in $(format_duration "$elapsed")"
+}
+
 # Build script environment configuration
 
 reset_build_environment() {
@@ -263,7 +295,9 @@ run_build_script() {
 # Targets
 
 clean() {
-    info "Cleaning build workspace"
+    start_timer
+
+    info "Cleaning image build directory"
 
     # Remove rootfs and output directories
     if [[ -d "$ROOTFS_DIR" ]]; then
@@ -292,12 +326,14 @@ clean() {
         fi
     fi
 
-    info "Clean completed"
+    print_runtime "clean"
 }
 
 build() {
     local use_cache="$1"
     local configure="$2"
+
+    start_timer
 
     validate_build_script
     select_base_image "$use_cache"
@@ -336,8 +372,8 @@ build() {
 
     run_build_script
 
-    info "Build completed successfully"
-    vinfo "Build image: $OUTPUT_IMAGE"
+    vinfo "Output image: $OUTPUT_IMAGE"
+    print_runtime "build"
 }
 
 package() {
@@ -346,6 +382,8 @@ package() {
     local no_trim="$3"
     local no_compress="$4"
     local keep_uncompressed="$5"
+
+    start_timer
 
     validate_build_script
     select_base_image "$use_cache"
@@ -410,7 +448,7 @@ package() {
 
     info "Image saved to '$rel_path'"
 
-    info "Packaging completed successfully"
+    print_runtime "package"
 }
 
 # Argument parsing
