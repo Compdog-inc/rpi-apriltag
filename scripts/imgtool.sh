@@ -230,7 +230,7 @@ configure_skip_cmake_configure() {
     # Skip CMake configure by default when building from cache
     # --configure explicitly enables CMake configure
 
-    if [[ is_cache_image "$BASE_IMAGE" && "$configure" == "0" ]]; then
+    if is_cache_image "$BASE_IMAGE" && [[ "$configure" == "0" ]]; then
         export SKIP_CMAKE_CONFIGURE=1
         info "Skipping CMake configure"
     else
