@@ -37,7 +37,7 @@ std::filesystem::path executable_directory()
     ssize_t size = readlink(
         "/proc/self/exe", buffer, sizeof(buffer));
 
-    if (size < 0 || size >= sizeof(buffer))
+    if (size < 0 || static_cast<size_t>(size) >= sizeof(buffer))
         throw std::runtime_error("Cannot get executable path");
 
     return std::filesystem::path(std::string(buffer, size)).parent_path();

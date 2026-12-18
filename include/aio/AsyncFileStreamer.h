@@ -104,7 +104,7 @@ public:
             /* We failed writing everything, so let's continue when we can */
             res->onWritable([res, asyncFileReader](int offset)
                             {
-
+                (void)offset;
                 // här kan skiten avbrytas!
 
                 AsyncFileStreamer::streamFile(res, asyncFileReader);

@@ -35,8 +35,11 @@ constexpr int STREAM_WIDTH = 640;
 constexpr int STREAM_HEIGHT = 480;
 constexpr int STREAM_FRAMERATE = 30;
 
-int main(int, char *)
+int main(int argc, char *argv[])
 {
+    (void)argc;
+    (void)argv;
+
     Logger::init();
 
     RadioManager radioManager;

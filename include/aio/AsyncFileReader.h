@@ -66,7 +66,7 @@ public:
             /* Cache hit */
             logger->trace("Cache hit!");
 
-            if (fileSize - offset < cache.length())
+            if (static_cast<size_t>(fileSize - offset) < cache.length())
             {
                 logger->trace("LESS THAN WHAT WE HAVE!");
             }
@@ -100,8 +100,8 @@ public:
         // disable cache
         hasCache = false;
 
-        std::async(std::launch::async, [this, cb, offset]()
-                   {
+        auto future = std::async(std::launch::async, [this, cb, offset]()
+                                 {
             logger->trace("ASYNC Caching 1 MB at offset = {}", offset);
 
             // den har stängts! öppna igen!
