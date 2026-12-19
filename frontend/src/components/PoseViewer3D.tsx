@@ -26,7 +26,9 @@ export type PoseViewer3DProps = {
     enabled: boolean;
     targets: { id: number; discriminator?: number; pose3d?: PoseTransform | null }[];
     robotPose: (PoseTransform & { usedTags?: { id: number; discriminator: number }[] }) | null;
+    rawRobotPose?: PoseTransform | null;
     robotToCamera: PoseTransform;
+    sightLineCamera?: PoseTransform | null;
     fieldTags: { id: number; discriminator: number; pose: PoseTransform }[];
     tagSizeMeters: number;
     onEnable?: () => void;

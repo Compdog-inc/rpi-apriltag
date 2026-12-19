@@ -41,6 +41,8 @@ struct ApriltagPoseEstimate
      */
     size_t cameraObjectIndex;
 
+    bool ambiguityResolved = false;
+
     /**
      * @brief Construct a new ApriltagPoseEstimate object.
      */

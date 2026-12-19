@@ -105,6 +105,13 @@ add_executable(pose_estimator_test EXCLUDE_FROM_ALL
     src/apriltag/ApriltagPoseEstimator.cpp
     src/apriltag/ApriltagTagPoseEstimator.cpp
     src/apriltag/ApriltagFieldLayout.cpp
+    src/pipeline/MinimumCostAssignment.cpp
+    src/pipeline/PoseCandidates.cpp
+    src/pipeline/PoseKalmanFilter.cpp
+    src/pipeline/PoseMath.cpp
+    src/pipeline/PoseMeasurementNoise.cpp
+    src/pipeline/PoseObservationMatcher.cpp
+    src/pipeline/RobotPoseTracker.cpp
     ${GEOMETRY_SOURCES}
 )
 target_include_directories(pose_estimator_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")

@@ -199,6 +199,7 @@ test("native WebSocket exchanges MessagePack frames end to end",
         assert.equal(initial.data.device.name, "test-device");
         assert.equal(initial.data.device.uptimeSeconds, 42);
         assert.equal(initial.data.protocolVersion, 1);
+        assert.equal(initial.data.vision.robotPose.sourceCameraId, "other");
         socket.send(encode({ type: "getState", requestId: "state" }));
         assert.equal((await received.next()).type, "state");
         socket.send(encode({ type: "subscribeCamera", cameraId: "cam", requestId: "sub" }));
@@ -221,6 +222,7 @@ test("native WebSocket exchanges MessagePack frames end to end",
         assert.equal(telemetry.type, "cameraTelemetry");
         assert.equal(telemetry.cameraId, "cam");
         assert.equal(telemetry.metrics.fps, 30);
+        assert.equal(telemetry.vision.robotPose.sourceCameraId, "other");
         assert.equal((await otherReceived.next()).requestId, "settings");
         assert.equal((await otherReceived.next()).type, "state");
         await delay(200);

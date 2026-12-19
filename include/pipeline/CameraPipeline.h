@@ -17,12 +17,14 @@
 
 class ApriltagPoseEstimator;
 class ApriltagFieldLayout;
+class RobotPoseTracker;
 struct CameraDetectionUpdate;
 
 class CameraPipeline final : public Pipeline
 {
 public:
-    CameraPipeline(CameraDevice device, CameraSettings settings, MJPEGWriter &stream);
+    CameraPipeline(CameraDevice device, CameraSettings settings, MJPEGWriter &stream,
+                   RobotPoseTracker &poseTracker);
     ~CameraPipeline() override;
 
     const std::string &getId() const override { return id; }
@@ -56,6 +58,7 @@ private:
         double fps = 0.0;
         nlohmann::json targets = nlohmann::json::array();
         nlohmann::json robotPose = nullptr;
+        nlohmann::json rawRobotPose = nullptr;
     };
 
     void run(std::stop_token stopToken);
@@ -72,7 +75,8 @@ private:
                       ApriltagPoseEstimator &poseEstimator,
                       const ApriltagFieldLayout &fieldLayout,
                       std::vector<ApriltagPoseEstimate> &tagPoses,
-                      nlohmann::json &robotPose);
+                      nlohmann::json &robotPose,
+                      nlohmann::json &rawRobotPose);
     nlohmann::json makeTargets(const CameraDetectionUpdate &update,
                                const std::vector<ApriltagPoseEstimate> &tagPoses,
                                const ApriltagDetectorSettings &latestDetection);
@@ -80,10 +84,12 @@ private:
     nlohmann::json makeSnapshot(bool connected, int width, int height, double fps,
                                 double latencyMs, uint64_t frames,
                                 const nlohmann::json &targets,
-                                nlohmann::json robotPose = nullptr) const;
+                                nlohmann::json robotPose = nullptr,
+                                nlohmann::json rawRobotPose = nullptr) const;
 
     const std::string id;
     MJPEGWriter &stream;
+    RobotPoseTracker &poseTracker;
     mutable std::mutex mutex;
     CameraSettings cameraSettings;
     Transform3d robotToCamera;

@@ -227,6 +227,59 @@ test("field pole stays vertical at floor level under a tilted robot", () => {
     assert.ok(top.distanceTo(new THREE.Vector3(1.2, 0.4, 0.7)) < 1e-12);
 });
 
+test("field renders raw and filtered poses independently with floor-snapped markers", () => {
+    const robotPose = { x: 1.2, y: -0.7, z: 0.6, roll: 0.4, pitch: -0.3, yaw: 0.8 };
+    const rawRobotPose = { x: -0.4, y: 0.9, z: -2, roll: -0.7, pitch: 0.4, yaw: 1 };
+    const props = {
+        enabled: true, targets: [], robotPose, rawRobotPose,
+        robotToCamera: { x: 0, y: 0, z: 0, roll: 0, pitch: 0, yaw: 0 },
+        fieldTags: [], tagSizeMeters: 0.018,
+    };
+    const state = {
+        scene: new THREE.Scene(), content: new THREE.Group(), atlas: new THREE.Texture(),
+        fieldTexture: new THREE.Texture(), view: null, camera: new THREE.PerspectiveCamera(),
+        controls: { target: new THREE.Vector3(), update() {} },
+    };
+    const poles = () => state.content.children.filter((part) => part.geometry?.type === "CylinderGeometry");
+    exports.testUpdateScene(state, props, "Robot Pose in Field Space");
+    const [raw, filtered] = poles();
+    assert.equal(poles().length, 2);
+    assert.ok(raw.geometry.parameters.height < filtered.geometry.parameters.height);
+    assert.ok(raw.geometry.parameters.radiusTop > filtered.geometry.parameters.radiusTop);
+    assert.notEqual(raw.material.color.getHex(), filtered.material.color.getHex());
+    state.scene.updateMatrixWorld(true);
+    for (const [pole, pose] of [[raw, rawRobotPose], [filtered, robotPose]]) {
+        const height = pole.geometry.parameters.height;
+        const bottom = new THREE.Vector3(0, -height / 2, 0).applyMatrix4(pole.matrixWorld);
+        const top = new THREE.Vector3(0, height / 2, 0).applyMatrix4(pole.matrixWorld);
+        assert.ok(bottom.distanceTo(new THREE.Vector3(pose.x, 0, -pose.y)) < 1e-12);
+        assert.ok(top.distanceTo(new THREE.Vector3(pose.x, height, -pose.y)) < 1e-12);
+    }
+    const robot = state.content.children.find((child) =>
+        child.children.some((part) => part.geometry?.parameters?.height === 0.065));
+    assert.ok(new THREE.Vector3().setFromMatrixPosition(robot.matrixWorld)
+        .distanceTo(new THREE.Vector3(robotPose.x, robotPose.z, -robotPose.y)) < 1e-12);
+
+    props.robotPose = null;
+    exports.testUpdateScene(state, props, "Robot Pose in Field Space");
+    assert.equal(poles().length, 1);
+    assert.equal(poles()[0].geometry.parameters.height, raw.geometry.parameters.height);
+    props.rawRobotPose = null;
+    exports.testUpdateScene(state, props, "Robot Pose in Field Space");
+    assert.equal(poles().length, 0);
+    props.robotPose = robotPose;
+    props.rawRobotPose = { ...rawRobotPose, x: NaN };
+    exports.testUpdateScene(state, props, "Robot Pose in Field Space");
+    assert.equal(poles().length, 1);
+    props.rawRobotPose = rawRobotPose;
+    props.robotToCamera = { ...props.robotToCamera, x: NaN };
+    exports.testUpdateScene(state, props, "Robot Pose in Field Space");
+    assert.equal(poles().length, 1);
+    assert.equal(poles()[0].geometry.parameters.height, raw.geometry.parameters.height);
+    exports.testUpdateScene(state, props, "Target Pose in Camera Space");
+    assert.equal(poles().length, 0);
+});
+
 test("field camera uses robot and mounting rotations once and anchors sight lines", () => {
     const props = {
         enabled: true,
@@ -254,6 +307,37 @@ test("field camera uses robot and mounting rotations once and anchors sight line
     const line = state.content.children.find((child) => child.type === "Line");
     const start = new THREE.Vector3().fromBufferAttribute(line.geometry.attributes.position, 0);
     assert.ok(start.distanceTo(position) < 1e-6);
+});
+
+test("field sight lines use the pose source camera without moving the selected camera model", () => {
+    const origin = { x: 0, y: 0, z: 0, roll: 0, pitch: 0, yaw: 0 };
+    const props = {
+        enabled: true, targets: [],
+        robotPose: { ...origin, usedTags: [{ id: 1, discriminator: 0 }] },
+        robotToCamera: { ...origin, x: 1 },
+        sightLineCamera: { ...origin, x: 2 },
+        fieldTags: [{ id: 1, discriminator: 0, pose: { ...origin, x: 3 } }],
+        tagSizeMeters: 0.018,
+    };
+    const state = {
+        scene: new THREE.Scene(), content: new THREE.Group(), atlas: new THREE.Texture(),
+        fieldTexture: new THREE.Texture(), view: null, camera: new THREE.PerspectiveCamera(),
+        controls: { target: new THREE.Vector3(), update() {} },
+    };
+    exports.testUpdateScene(state, props, "Robot Pose in Field Space");
+    const robot = state.content.children.find((child) =>
+        child.children.some((part) => part.geometry?.parameters?.height === 0.065));
+    const camera = robot.children.find((child) =>
+        child.children.some((part) => part.geometry?.parameters?.width === 0.01017));
+    state.scene.updateMatrixWorld(true);
+    assert.ok(new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld)
+        .distanceTo(new THREE.Vector3(1, 0, 0)) < 1e-12);
+    const line = state.content.children.find((child) => child.type === "Line");
+    assert.equal(line.geometry.attributes.position.getX(0), 2);
+
+    props.sightLineCamera = null;
+    exports.testUpdateScene(state, props, "Robot Pose in Field Space");
+    assert.equal(state.content.children.filter((child) => child.type === "Line").length, 0);
 });
 
 test("field sight lines include only the exact tags used for the estimate", () => {

@@ -84,6 +84,8 @@ namespace
                      {"singleTagPoseAlgorithm", saved.detection.singleTagPoseAlgorithm},
                  }},
                 {"targets", nlohmann::json::array()},
+                {"robotPose", nullptr},
+                {"rawRobotPose", nullptr},
             };
             metricsState = {{"fps", 0.0}, {"latencyMs", 0.0}, {"framesProcessed", 0}};
         }
@@ -159,6 +161,8 @@ namespace
                  {"singleTagPoseAlgorithm", "closestToFloor"},
              }},
             {"targets", nlohmann::json::array()},
+            {"robotPose", nullptr},
+            {"rawRobotPose", nullptr},
         };
     }
 }

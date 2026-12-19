@@ -8,8 +8,9 @@
 
 using namespace std::chrono_literals;
 
-CameraPipeline::CameraPipeline(CameraDevice device, CameraSettings settings, MJPEGWriter &stream)
-    : id(device.id), stream(stream), cameraSettings(std::move(settings))
+CameraPipeline::CameraPipeline(CameraDevice device, CameraSettings settings, MJPEGWriter &stream,
+                               RobotPoseTracker &poseTracker)
+    : id(device.id), stream(stream), poseTracker(poseTracker), cameraSettings(std::move(settings))
 {
     cameraSettings.device = std::move(device);
     lastSnapshot = makeSnapshot(false, 0, 0, 0.0, 0.0, 0, nlohmann::json::array());
@@ -104,9 +105,10 @@ void CameraPipeline::publishDisconnected(RunState &state)
 {
     state.targets = nlohmann::json::array();
     state.robotPose = nullptr;
+    state.rawRobotPose = nullptr;
     std::lock_guard lock(mutex);
     lastSnapshot = makeSnapshot(false, 0, 0, 0.0, 0.0, state.framesProcessed,
-                                 state.targets, state.robotPose);
+                                 state.targets, state.robotPose, state.rawRobotPose);
 }
 
 void CameraPipeline::run(std::stop_token stopToken)

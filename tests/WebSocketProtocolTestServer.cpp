@@ -22,7 +22,13 @@ public:
     nlohmann::json snapshot() const override
     {
         return {{"metrics", {{"fps", 30}, {"latencyMs", 2}, {"framesProcessed", ++frames}}},
-                {"vision", {{"targets", nlohmann::json::array()}, {"robotPose", nullptr}}}};
+                {"vision",
+                 {{"targets", nlohmann::json::array()},
+                  {"robotPose", {{"x", 1.0}, {"y", 2.0}, {"z", 0.0},
+                                 {"roll", 0.0}, {"pitch", 0.0}, {"yaw", 0.5},
+                                 {"sourceCameraId", "other"}}},
+                  {"rawRobotPose", {{"x", 1.1}, {"y", 2.1}, {"z", 0.1},
+                                    {"roll", 0.1}, {"pitch", 0.2}, {"yaw", 0.6}}}}}};
     }
 
 private:
@@ -47,7 +53,12 @@ int main(int argc, char **argv)
         {"settings", {{"tagIds", nlohmann::json::array()}, {"decimate", 1.0}, {"blur", 0.0},
                       {"threads", 4}, {"decisionMargin", 30}, {"refineEdges", true},
                       {"poseEstimation", false}}},
-        {"targets", nlohmann::json::array()}, {"robotPose", nullptr},
+        {"targets", nlohmann::json::array()},
+        {"robotPose", {{"x", 1.0}, {"y", 2.0}, {"z", 0.0},
+                       {"roll", 0.0}, {"pitch", 0.0}, {"yaw", 0.5},
+                       {"sourceCameraId", "other"}}},
+        {"rawRobotPose", {{"x", 1.1}, {"y", 2.1}, {"z", 0.1},
+                          {"roll", 0.1}, {"pitch", 0.2}, {"yaw", 0.6}}},
     };
     const nlohmann::json metrics = {{"fps", 30}, {"latencyMs", 2}, {"framesProcessed", 3}};
     nlohmann::json secondCamera = camera;
@@ -118,8 +129,8 @@ int main(int argc, char **argv)
                 server.publish(state);
                 server.publishCameraTelemetry(
                     command.at("cameraId").get<std::string>(),
-                    {{"metrics", {{"fps", 30}, {"latencyMs", 2}, {"framesProcessed", 3}}},
-                     {"vision", {{"targets", nlohmann::json::array()}, {"robotPose", nullptr}}}});
+                    {{"metrics", {{"fps", 30}, {"latencyMs", 2}, {"framesProcessed", 4242}}},
+                     {"vision", vision}});
             }
             if (command.at("type") == "restartSoftware")
                 running = false;

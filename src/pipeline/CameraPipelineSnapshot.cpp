@@ -4,7 +4,8 @@
 
 nlohmann::json CameraPipeline::makeSnapshot(
     bool connected, int width, int height, double fps, double latencyMs,
-    uint64_t frames, const nlohmann::json &targets, nlohmann::json robotPose) const
+    uint64_t frames, const nlohmann::json &targets, nlohmann::json robotPose,
+    nlohmann::json rawRobotPose) const
 {
     const CameraSettings settings = cameraSettings;
     const ApriltagDetectorSettings detection = detectionSettings;
@@ -61,7 +62,8 @@ nlohmann::json CameraPipeline::makeSnapshot(
                   {"singleTagPoseAlgorithm", detection.singleTagPoseAlgorithm},
               }},
              {"targets", targets},
-              {"robotPose", std::move(robotPose)},
+             {"robotPose", std::move(robotPose)},
+             {"rawRobotPose", std::move(rawRobotPose)},
          }},
         {"metrics",
          {

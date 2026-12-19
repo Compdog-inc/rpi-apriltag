@@ -10,6 +10,7 @@
 
 #include "control/CameraMatching.h"
 #include "control/DeviceState.h"
+#include "pipeline/RobotPoseTracker.h"
 
 class DeviceWebSocket;
 class MJPEGWriter;
@@ -49,6 +50,7 @@ private:
     DeviceWebSocket &webSocket;
     RealtimeTelemetryPublisher &realtimeTelemetry;
     std::chrono::steady_clock::time_point processStarted;
+    RobotPoseTracker poseTracker;
     std::unordered_set<std::string> connectedDevices;
     PipelineMap pipelines;
     std::vector<CameraIdentity> lastDiscoveredIdentities;

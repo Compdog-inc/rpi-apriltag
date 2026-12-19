@@ -1,7 +1,9 @@
 #include "pipeline/CameraPipeline.h"
 #include "pipeline/PoseOutput.h"
+#include "pipeline/PoseMath.h"
 
 #include "apriltag/ApriltagPoseEstimator.h"
+#include "pipeline/RobotPoseTracker.h"
 #include "stream/StreamDecorator.h"
 
 #include <algorithm>
@@ -13,13 +15,10 @@ namespace
 {
     nlohmann::json poseToJson(const Translation3d &translation, const Rotation3d &rotation)
     {
+        const auto values = pose_math::components(Pose3d(translation, rotation));
         return {
-            {"x", translation.getX().to<double>()},
-            {"y", translation.getY().to<double>()},
-            {"z", translation.getZ().to<double>()},
-            {"roll", rotation.x().to<double>()},
-            {"pitch", rotation.y().to<double>()},
-            {"yaw", rotation.z().to<double>()},
+            {"x", values[0]}, {"y", values[1]}, {"z", values[2]},
+            {"roll", values[3]}, {"pitch", values[4]}, {"yaw", values[5]},
         };
     }
 
@@ -31,46 +30,6 @@ namespace
     nlohmann::json pose3dToJson(const Pose3d &pose)
     {
         return poseToJson(pose.getTranslation(), pose.getRotation());
-    }
-
-    std::optional<EstimatedRobotPose> estimateSingleTagPose(
-        ApriltagPoseEstimator &estimator, CalibratedCamera &camera,
-        const CameraDetectionUpdate &update, const std::vector<ApriltagPoseEstimate> &tagPoses,
-        const Pose2d &seed, const std::string &algorithm)
-    {
-        if (algorithm == "lowestAmbiguity")
-            return estimator.estimateLowestAmbiguity(camera, update, tagPoses);
-        if (algorithm == "closestToFloor")
-            return estimator.estimateClosestToFloor(camera, update, tagPoses);
-        if (algorithm == "closestToPose")
-            return estimator.estimateClosestToPose(camera, update, tagPoses, seed);
-        if (algorithm == "averagePose")
-            return estimator.estimateAveragePose(camera, update, tagPoses);
-        if (algorithm == "distanceTrigSolve")
-        {
-            estimator.updateRobotOrientation(update.timestamp, seed.getRotation());
-            return estimator.estimateDistanceTrigSolve(camera, update, tagPoses);
-        }
-        return std::nullopt;
-    }
-
-    std::optional<EstimatedRobotPose> estimateRobotPose(
-        ApriltagPoseEstimator &estimator, CalibratedCamera &camera,
-        const CameraDetectionUpdate &update, std::vector<ApriltagPoseEstimate> &tagPoses,
-        const ApriltagDetectorSettings &settings)
-    {
-        const auto seed = estimator.estimateClosestToFloor(camera, update, tagPoses);
-        if (!seed)
-            return std::nullopt;
-        const Pose2d seedPose = seed->pose.toPose2d();
-        estimator.tryAssignTagDiscriminators(tagPoses, camera, update, seedPose);
-        if (!settings.alwaysUseSingleTagPoseEstimation && tagPoses.size() >= 2)
-        {
-            if (auto estimate = estimator.estimatePnp(camera, update, tagPoses))
-                return estimate;
-        }
-        return estimateSingleTagPose(estimator, camera, update, tagPoses, seedPose,
-                                     settings.singleTagPoseAlgorithm);
     }
 
     nlohmann::json robotPoseToJson(const EstimatedRobotPose &estimate, bool snapToFloor)
@@ -132,9 +91,11 @@ void CameraPipeline::processFrame(
     ApriltagPoseEstimator &poseEstimator,
     const ApriltagFieldLayout &fieldLayout,
     std::vector<ApriltagPoseEstimate> &tagPoses,
-    nlohmann::json &robotPose)
+    nlohmann::json &robotPose,
+    nlohmann::json &rawRobotPose)
 {
     robotPose = nullptr;
+    rawRobotPose = nullptr;
     if (!latestDetection.poseEstimation)
     {
         StreamDecorator::draw2DTagOutlines(update);
@@ -145,9 +106,15 @@ void CameraPipeline::processFrame(
         calibratedCamera.setRobotToCamera(robotToCamera);
     }
     tagPoses = poseEstimator.estimateTagPoses(calibratedCamera, update);
-    if (const auto estimate = estimateRobotPose(
-            poseEstimator, calibratedCamera, update, tagPoses, latestDetection))
-        robotPose = robotPoseToJson(*estimate, latestDetection.snapRobotPoseToFloor);
+    const auto tracked = poseTracker.update(
+        id, calibratedCamera, update, tagPoses, latestDetection, poseEstimator);
+    if (tracked.raw)
+        rawRobotPose = robotPoseToJson(*tracked.raw, false);
+    if (tracked.filtered)
+    {
+        robotPose = robotPoseToJson(*tracked.filtered, latestDetection.snapRobotPoseToFloor);
+        robotPose["sourceCameraId"] = tracked.sourceCameraId;
+    }
     StreamDecorator::draw3DTagOutlines(
         update, calibratedCamera, tagPoses, fieldLayout.getLocalTagCorners());
 }

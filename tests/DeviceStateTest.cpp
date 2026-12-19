@@ -79,6 +79,8 @@ int main()
     const auto now = std::chrono::steady_clock::now();
     const auto empty = makeDeviceState({}, {}, {}, layout, nlohmann::json::array(), now);
     assert(empty["camera"]["name"] == "No camera discovered");
+    assert(empty["vision"]["robotPose"].is_null());
+    assert(empty["vision"]["rawRobotPose"].is_null());
     assert(empty["cameras"].empty() && empty["metrics"]["activeCameras"] == 0);
 
     PipelineMap pipelines{{"b", std::make_shared<TestPipeline>()}};

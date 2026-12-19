@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <chrono>
 #include <vector>
 
 #include "units.h"
@@ -88,6 +89,7 @@ struct CameraDetectionUpdate
      * @brief The update timestamp in seconds
      */
     units::time::second_t timestamp;
+    std::chrono::steady_clock::time_point captureTime{};
 
     /**
      * @brief The objects detected

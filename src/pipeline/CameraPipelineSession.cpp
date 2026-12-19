@@ -89,8 +89,9 @@ void CameraPipeline::runCameraSession(
 
         std::vector<ApriltagPoseEstimate> tagPoses;
         state.robotPose = nullptr;
+        state.rawRobotPose = nullptr;
         processFrame(calibratedCamera, *update, latestDetection, poseEstimator,
-                     fieldLayout, tagPoses, state.robotPose);
+                     fieldLayout, tagPoses, state.robotPose, state.rawRobotPose);
         stream.write(id, update->bgrFrame);
         state.targets = makeTargets(*update, tagPoses, latestDetection);
 
@@ -110,7 +111,7 @@ void CameraPipeline::runCameraSession(
         lastSnapshot = makeSnapshot(true, calibratedCamera.getWidth(),
                                     calibratedCamera.getHeight(), state.fps,
                                     latencyMs, state.framesProcessed,
-                                    state.targets, state.robotPose);
+                                    state.targets, state.robotPose, state.rawRobotPose);
     }
 
     if (!stopToken.stop_requested())

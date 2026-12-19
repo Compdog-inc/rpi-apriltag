@@ -59,6 +59,7 @@ export interface Pose3D {
     yaw: number;
     tagCount?: number;
     usedTags?: { id: number; discriminator: number }[];
+    sourceCameraId?: string;
 }
 
 export interface Target {
@@ -92,6 +93,7 @@ export interface VisionState {
     settings: DetectionSettings;
     targets: Target[];
     robotPose?: Pose3D | null;
+    rawRobotPose?: Pose3D | null;
 }
 
 export interface CameraPipelineState {
@@ -179,6 +181,7 @@ export type ServerMessage =
           vision: {
               targets: Target[];
               robotPose: Pose3D | null;
+              rawRobotPose?: Pose3D | null;
           };
       }
     | { type: "ack"; requestId: string; ok: true }
@@ -198,6 +201,7 @@ export function applyCameraTelemetry(
                       ...pipeline.vision,
                       targets: message.vision.targets,
                       robotPose: message.vision.robotPose,
+                      rawRobotPose: message.vision.rawRobotPose ?? null,
                   },
               }
             : pipeline,
@@ -234,6 +238,7 @@ function isPose3D(value: unknown): value is Pose3D {
         isFiniteNumber(value.roll) &&
         isFiniteNumber(value.pitch) &&
         isFiniteNumber(value.yaw) &&
+        (!("sourceCameraId" in value) || typeof value.sourceCameraId === "string") &&
         (!("tagCount" in value) ||
             (Number.isInteger(value.tagCount) && Number(value.tagCount) >= 0)) &&
         (!("usedTags" in value) ||
@@ -356,7 +361,8 @@ function isVisionState(value: unknown): value is VisionState {
                 isFiniteNumber(target.confidence) &&
                 (!("pose3d" in target) || target.pose3d === null || isPose3D(target.pose3d)),
         ) &&
-        (!("robotPose" in value) || value.robotPose === null || isPose3D(value.robotPose))
+        (!("robotPose" in value) || value.robotPose === null || isPose3D(value.robotPose)) &&
+        (!("rawRobotPose" in value) || value.rawRobotPose === null || isPose3D(value.rawRobotPose))
     );
 }
 
@@ -450,7 +456,9 @@ export function isCameraTelemetry(
                 isFiniteNumber(target.confidence) &&
                 (!("pose3d" in target) || target.pose3d === null || isPose3D(target.pose3d)),
         ) &&
-        (value.vision.robotPose === null || isPose3D(value.vision.robotPose))
+        (value.vision.robotPose === null || isPose3D(value.vision.robotPose)) &&
+        (!("rawRobotPose" in value.vision) ||
+            value.vision.rawRobotPose === null || isPose3D(value.vision.rawRobotPose))
     );
 }
 

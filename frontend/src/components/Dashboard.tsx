@@ -57,6 +57,10 @@ export default function Dashboard({
     const [fullscreenError, setFullscreenError] = useState<string | null>(null);
     const [renamingCamera, setRenamingCamera] = useState<CameraState | null>(null);
     const robotToCamera = cameraSettings?.robotToCamera ?? identityTransform;
+    const sourceCameraId = state?.vision.robotPose?.sourceCameraId;
+    const sightLineCamera = sourceCameraId
+        ? state?.cameras.find((pipeline) => pipeline.camera.id === sourceCameraId)?.camera.settings.robotToCamera ?? null
+        : robotToCamera;
 
     useEffect(() => {
         const syncFullscreen = () => {
@@ -172,7 +176,9 @@ export default function Dashboard({
                         enabled={detectionSettings?.poseEstimation ?? false}
                         targets={state?.vision.targets ?? []}
                         robotPose={state?.vision.robotPose ?? null}
+                        rawRobotPose={state?.vision.rawRobotPose ?? null}
                         robotToCamera={robotToCamera}
+                        sightLineCamera={sightLineCamera}
                         fieldTags={state?.fieldTags ?? []}
                         tagSizeMeters={state?.tagSizeMeters ?? 0.018}
                         onEnable={() => onDetectionChange({ poseEstimation: true })}

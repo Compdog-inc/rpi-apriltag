@@ -260,6 +260,9 @@ export function updateScene(state: SceneState, props: PoseViewer3DProps, view: V
     const tagSize = Number.isFinite(props.tagSizeMeters) && props.tagSizeMeters > 0
         ? props.tagSizeMeters : 0;
     const cameraTransform = isPose(props.robotToCamera) ? poseMatrix(props.robotToCamera) : null;
+    const sightLineTransform = props.sightLineCamera === undefined
+        ? cameraTransform
+        : isPose(props.sightLineCamera) ? poseMatrix(props.sightLineCamera) : null;
 
     addGround(content, field, topDown, state.fieldTexture);
     const addTag = (id: number, matrix: InstanceType<typeof THREE.Matrix4>) => {
@@ -273,6 +276,14 @@ export function updateScene(state: SceneState, props: PoseViewer3DProps, view: V
         props.fieldTags.forEach((tag) => {
             if (isPose(tag.pose)) addTag(tag.id, poseMatrix(tag.pose));
         });
+        if (isPose(props.rawRobotPose)) {
+            const rawPole = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.024, 0.024, 0.2, 16),
+                new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.5 }),
+            );
+            rawPole.position.set(props.rawRobotPose.x, 0.1, -props.rawRobotPose.y);
+            content.add(rawPole);
+        }
         if (isPose(props.robotPose) && cameraTransform) {
             const robotTransform = poseMatrix(props.robotPose);
             const robot = makeRobot(props.robotToCamera);
@@ -284,15 +295,17 @@ export function updateScene(state: SceneState, props: PoseViewer3DProps, view: V
             );
             pole.position.set(props.robotPose.x, 0.2, -props.robotPose.y);
             content.add(pole);
-            const cameraPosition = new THREE.Vector3().setFromMatrixPosition(
-                robotTransform.clone().multiply(cameraTransform),
-            );
-            usedFieldTags(props).forEach((tag) => {
-                if (!isPose(tag.pose)) return;
-                const tagPosition = new THREE.Vector3().setFromMatrixPosition(poseMatrix(tag.pose));
-                const geometry = new THREE.BufferGeometry().setFromPoints([cameraPosition, tagPosition]);
-                content.add(new THREE.Line(geometry, new THREE.LineBasicMaterial({ color: 0x67e8f9 })));
-            });
+            if (sightLineTransform) {
+                const cameraPosition = new THREE.Vector3().setFromMatrixPosition(
+                    robotTransform.clone().multiply(sightLineTransform),
+                );
+                usedFieldTags(props).forEach((tag) => {
+                    if (!isPose(tag.pose)) return;
+                    const tagPosition = new THREE.Vector3().setFromMatrixPosition(poseMatrix(tag.pose));
+                    const geometry = new THREE.BufferGeometry().setFromPoints([cameraPosition, tagPosition]);
+                    content.add(new THREE.Line(geometry, new THREE.LineBasicMaterial({ color: 0x67e8f9 })));
+                });
+            }
         }
     } else if (inverse) {
         // Each detection defines a different target frame; the first valid pose is the anchor.

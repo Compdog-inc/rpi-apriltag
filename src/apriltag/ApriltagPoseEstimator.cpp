@@ -90,7 +90,8 @@ std::optional<EstimatedRobotPose> ApriltagPoseEstimator::estimateClosestToFloor(
                 bestTagDistance = tagPose.poseBest.getTranslation().magnitude();
             }
 
-            if (tagPose.errorAlt >= 0.0 && std::abs(robotPoseAlt.getZ().value()) < closestZ)
+            if (!tagPose.ambiguityResolved && tagPose.errorAlt >= 0.0 &&
+                std::abs(robotPoseAlt.getZ().value()) < closestZ)
             {
                 closestZ = std::abs(robotPoseAlt.getZ().value());
                 bestRobotPose = robotPoseAlt;
@@ -155,7 +156,8 @@ std::optional<EstimatedRobotPose> ApriltagPoseEstimator::estimateClosestToPose(
             bestTagDistance = tagPose.poseBest.getTranslation().magnitude();
         }
 
-        if (distanceAlt < closestDistance)
+        if (!tagPose.ambiguityResolved && tagPose.errorAlt >= 0.0 &&
+            distanceAlt < closestDistance)
         {
             closestDistance = distanceAlt;
             bestRobotPose = robotPoseAlt;

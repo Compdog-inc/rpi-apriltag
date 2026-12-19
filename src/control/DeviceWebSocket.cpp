@@ -57,6 +57,7 @@ void DeviceWebSocket::publishCameraTelemetry(
          {
              {"targets", vision.value("targets", nlohmann::json::array())},
              {"robotPose", vision.value("robotPose", nlohmann::json(nullptr))},
+             {"rawRobotPose", vision.value("rawRobotPose", nlohmann::json(nullptr))},
          }},
     };
     std::string payload = encodeMessage(message);
@@ -296,25 +297,23 @@ void DeviceWebSocket::run(std::stop_token stopToken)
 void DeviceWebSocket::publish(nlohmann::json state)
 {
     state["protocolVersion"] = 1;
-    const auto clearDetection = [](nlohmann::json &vision)
+    const auto clearTargets = [](nlohmann::json &vision)
     {
         if (!vision.is_object())
             return;
         if (vision.contains("targets"))
             vision["targets"] = nlohmann::json::array();
-        if (vision.contains("robotPose"))
-            vision["robotPose"] = nullptr;
     };
     if (state.contains("cameras") && state["cameras"].is_array())
     {
         for (nlohmann::json &camera : state["cameras"])
         {
             if (camera.is_object() && camera.contains("vision"))
-                clearDetection(camera["vision"]);
+                clearTargets(camera["vision"]);
         }
     }
     if (state.contains("vision"))
-        clearDetection(state["vision"]);
+        clearTargets(state["vision"]);
     const std::string message = encodeMessage(stateMessage(state));
     {
         std::lock_guard lock(stateMutex);

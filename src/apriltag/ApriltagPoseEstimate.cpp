@@ -1,5 +1,7 @@
 #include "apriltag/ApriltagPoseEstimate.h"
 
+#include <algorithm>
+
 ApriltagPoseEstimate::ApriltagPoseEstimate(uint8_t id, const Transform3d &pose1, double error1,
                                            const Transform3d &pose2, double error2,
                                            size_t cameraObjectIndex)
@@ -13,7 +15,7 @@ ApriltagPoseEstimate::ApriltagPoseEstimate(uint8_t id, const Transform3d &pose1,
         errorAlt = -1.0;
     }
 
-    if (error1 <= error2)
+    else if (error1 <= error2)
     {
         poseBest = pose1;
         errorBest = error1;
@@ -36,5 +38,5 @@ double ApriltagPoseEstimate::getAmbiguity() const
         return 0.0;
     }
 
-    return errorAlt / errorBest;
+    return std::max(errorBest, 0.0) / std::max(errorAlt, 1e-9);
 }

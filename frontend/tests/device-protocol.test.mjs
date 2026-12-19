@@ -29,28 +29,78 @@ test("camera telemetry validates used field tag identities", () => {
     assert.equal(exports.isServerMessage(message), false);
     robotPose.usedTags = [{ id: 2 }];
     assert.equal(exports.isCameraTelemetry(message), false);
+    robotPose.usedTags = [];
+    robotPose.sourceCameraId = "other-camera";
+    assert.equal(exports.isCameraTelemetry(message), true);
+    robotPose.sourceCameraId = 42;
+    assert.equal(exports.isCameraTelemetry(message), false);
 });
 
 test("live telemetry updates the selected camera without replacing its settings", () => {
     const camera = { id: "camera", fps: 0, settings: { exposure: -5 } };
     const vision = { settings: { decimate: 2 }, targets: [], robotPose: null };
-    const other = { camera: { id: "other" }, vision: {}, metrics: {} };
+    const other = { camera: { id: "other" }, vision: { rawRobotPose: { x: 9 } }, metrics: {} };
     const state = {
         camera, vision, cameras: [{ camera, vision, metrics: {} }, other],
     };
     const target = { id: 1 };
+    const rawRobotPose = { x: 1, y: 2, z: 3, roll: 0.1, pitch: 0.2, yaw: 0.3 };
+    const robotPose = { ...rawRobotPose, x: 4 };
     const message = {
         type: "cameraTelemetry", cameraId: "camera",
         metrics: { fps: 29, latencyMs: 2, framesProcessed: 10 },
-        vision: { targets: [target], robotPose: null },
+        vision: { targets: [target], robotPose, rawRobotPose },
     };
     const merged = exports.applyCameraTelemetry(state, message);
     assert.equal(merged.cameras[0].vision.targets[0], target);
     assert.equal(merged.cameras[0].camera.settings.exposure, -5);
     assert.equal(merged.vision.settings.decimate, 2);
     assert.equal(merged.camera.fps, 29);
+    assert.equal(merged.vision.robotPose, robotPose);
+    assert.equal(merged.vision.rawRobotPose, rawRobotPose);
+    assert.equal(merged.cameras[0].vision.rawRobotPose, rawRobotPose);
     assert.equal(merged.cameras[1], other);
     assert.equal(exports.applyCameraTelemetry(state, { ...message, cameraId: "missing" }), state);
+    const absent = exports.applyCameraTelemetry(merged, { ...message, vision: { targets: [], robotPose: null } });
+    assert.equal(absent.vision.rawRobotPose, null);
+    const cleared = exports.applyCameraTelemetry(merged, { ...message, vision: { targets: [], robotPose: null, rawRobotPose: null } });
+    assert.equal(cleared.vision.rawRobotPose, null);
+    const otherUpdate = exports.applyCameraTelemetry(merged, { ...message, cameraId: "other" });
+    assert.equal(otherUpdate.vision, merged.vision);
+    assert.equal(otherUpdate.cameras[1].vision.rawRobotPose, rawRobotPose);
+});
+
+test("raw robot poses are optional and validated in telemetry and full state", () => {
+    const pose = { x: 1, y: -2, z: 3, roll: 0.1, pitch: 0.2, yaw: 0.3, usedTags: [{ id: 2, discriminator: 1 }] };
+    const camera = {
+        id: "camera", name: "Camera", active: true, discovered: true, connected: true,
+        width: 640, height: 480, fps: 30, modes: [],
+        settings: { modeIndex: 0, autoExposure: true, exposure: 0, brightness: 0, gain: 0, backlightCompensation: 0 },
+    };
+    const vision = {
+        family: "tag", settings: { tagIds: [], decimate: 1, blur: 0, threads: 1, decisionMargin: 0, refineEdges: true },
+        targets: [], robotPose: pose,
+    };
+    const metrics = { fps: 30, latencyMs: 1, framesProcessed: 1 };
+    const state = {
+        protocolVersion: 1, device: { name: "device", platform: "platform", version: "1", uptimeSeconds: 1 },
+        camera, vision, cameras: [{ camera, vision: { ...vision }, metrics }],
+        metrics: { ...metrics, activeCameras: 1, connectedCameras: 1 },
+    };
+    const telemetry = { type: "cameraTelemetry", cameraId: "camera", metrics, vision: { targets: [], robotPose: pose } };
+    assert.equal(exports.isDeviceState(state), true);
+    assert.equal(exports.isCameraTelemetry(telemetry), true);
+    for (const raw of [null, pose, { ...pose, z: NaN }, { ...pose, usedTags: [{ id: 2 }] }, {}]) {
+        vision.rawRobotPose = raw;
+        state.cameras[0].vision.rawRobotPose = raw;
+        telemetry.vision.rawRobotPose = raw;
+        const valid = raw === null || raw === pose;
+        assert.equal(exports.isDeviceState(state), valid);
+        assert.equal(exports.isServerMessage(telemetry), valid);
+    }
+    vision.rawRobotPose = pose;
+    state.cameras[0].vision.rawRobotPose = {};
+    assert.equal(exports.isDeviceState(state), false);
 });
 
 test("settings exports retain display and physical identities while accepting legacy exports", () => {
