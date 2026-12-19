@@ -47,6 +47,7 @@ run_cmd apt-get purge -y \
     python3-dev python3-venv python3-pip \
     libgstreamer1.0-dev \
     libgstreamer-plugins-base1.0-dev \
+    libv4l-dev \
     2>/dev/null || true
 
 run_cmd apt-get autoremove -y --purge || true
