@@ -31,5 +31,5 @@ if [[ "$SKIP_FRONTEND_BUILD" == "1" ]]; then
     info "Skipping frontend build step"
 else
     info "Building frontend static export..."
-    run_cmd pnpm --dir "$REPO_ROOT/frontend" build
+    pnpm --dir "$REPO_ROOT/frontend" build
 fi
