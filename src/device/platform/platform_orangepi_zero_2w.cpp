@@ -360,6 +360,16 @@ namespace platform
             throw std::runtime_error("Unsupported camera format");
         }
 
+        for (int i = 1; i <= 3; i++)
+        {
+            if (capture.set(cv::CAP_PROP_BUFFERSIZE, i))
+            {
+                logger->trace("Successfully set CAP_PROP_BUFFERSIZE to {}", i);
+                break;
+            }
+            logger->warn("Failed to set CAP_PROP_BUFFERSIZE to {}", i);
+        }
+
         capture.set(cv::CAP_PROP_FOURCC, fourcc);
         logger->trace("Setting FRAME_WIDTH to {}", settings.getMode().width);
         capture.set(cv::CAP_PROP_FRAME_WIDTH, settings.getMode().width);
