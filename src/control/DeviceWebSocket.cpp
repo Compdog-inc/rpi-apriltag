@@ -323,6 +323,10 @@ void DeviceWebSocket::run(std::stop_token stopToken)
              {
                  logger->trace("Serving file: {}", request->getUrl());
                  fileStreamer.streamFile(response, request); })
+        .head("/*", [&fileStreamer, logger](auto *response, auto *request)
+              {
+                  logger->trace("Serving file (HEAD): {}", request->getUrl());
+                  fileStreamer.headFile(response, request); })
         .listen(port, [listenPort = port, logger](auto *token)
                 {
                     if (token)
@@ -409,7 +413,8 @@ void DeviceWebSocket::pollLogs()
     if (loop && now - lastLogPoll >= std::chrono::milliseconds(250))
     {
         lastLogPoll = now;
-        static_cast<uWS::Loop *>(loop)->defer([this] { if (logPoll) logPoll(); });
+        static_cast<uWS::Loop *>(loop)->defer([this]
+                                              { if (logPoll) logPoll(); });
     }
 }
 

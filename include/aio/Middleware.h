@@ -34,7 +34,7 @@ uWS::HttpResponse<SSL> *serveFile(uWS::HttpResponse<SSL> *res, uWS::HttpRequest 
     }
     else if (hasExt(req->getUrl(), ".txt"))
     {
-        res->writeHeader("Content-Type", "text/x-component");
+        res->writeHeader("Content-Type", "text/plain");
     }
     else if (hasExt(req->getUrl(), ".js"))
     {
@@ -55,6 +55,11 @@ uWS::HttpResponse<SSL> *serveFile(uWS::HttpResponse<SSL> *res, uWS::HttpRequest 
     {
         logger->trace("Serving JPEG file: {}", req->getUrl());
         res->writeHeader("Content-Type", "image/jpeg");
+    }
+    else if (hasExt(req->getUrl(), ".ico"))
+    {
+        logger->trace("Serving ICO file: {}", req->getUrl());
+        res->writeHeader("Content-Type", "image/x-icon");
     }
     else
     {

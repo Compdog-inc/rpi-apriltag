@@ -41,12 +41,12 @@ public:
         fin.seekg(0, fin.end);
         fileSize = fin.tellg();
 
-        logger->trace("File size is: {}", fileSize);
+        // logger->trace("File size is: {}", fileSize);
 
         // cache up 1 mb!
         cache.resize(1024 * 1024);
 
-        logger->trace("Caching 1 MB at offset = {}", 0);
+        // logger->trace("Caching 1 MB at offset = {}", 0);
         fin.seekg(0, fin.beg);
         fin.read(cache.data(), cache.length());
         cacheOffset = 0;
@@ -64,12 +64,12 @@ public:
         if (hasCache && offset >= cacheOffset && (static_cast<size_t>(offset - cacheOffset) < cache.length()))
         {
             /* Cache hit */
-            logger->trace("Cache hit!");
+            // logger->trace("Cache hit!");
 
-            if (static_cast<size_t>(fileSize - offset) < cache.length())
-            {
-                logger->trace("LESS THAN WHAT WE HAVE!");
-            }
+            // if (static_cast<size_t>(fileSize - offset) < cache.length())
+            // {
+            //     logger->trace("LESS THAN WHAT WE HAVE!");
+            // }
 
             int chunkSize = std::min<int>(fileSize - offset, cache.length() - offset + cacheOffset);
 

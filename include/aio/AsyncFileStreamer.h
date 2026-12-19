@@ -73,6 +73,28 @@ public:
     }
 
     template <bool SSL>
+    void headFile(uWS::HttpResponse<SSL> *res, uWS::HttpRequest *req)
+    {
+        std::string_view url = req->getUrl();
+
+        auto it = asyncFileReaders.find(url);
+
+        if (it == asyncFileReaders.end())
+        {
+            logger->error("Did not find file: {}", url);
+            res->writeStatus("404 Not Found")->end();
+            return;
+        }
+
+        AsyncFileReader *reader = it->second;
+
+        const auto fileSize = reader->getFileSize();
+
+        serveFile(res, req)
+            ->endWithoutBody(static_cast<size_t>(fileSize));
+    }
+
+    template <bool SSL>
     static void streamFile(uWS::HttpResponse<SSL> *res, AsyncFileReader *asyncFileReader)
     {
         /* Peek from cache */
