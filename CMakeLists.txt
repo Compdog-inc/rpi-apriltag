@@ -88,6 +88,12 @@ target_compile_options(camera_media_settings_test PRIVATE
     $<$<CXX_COMPILER_ID:MSVC>:/UNDEBUG>
     $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-UNDEBUG>
 )
+add_executable(camera_frame_grabber_test EXCLUDE_FROM_ALL tests/CameraFrameGrabberTest.cpp src/device/CameraFrameGrabber.cpp)
+target_include_directories(camera_frame_grabber_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_compile_options(camera_frame_grabber_test PRIVATE
+    $<$<CXX_COMPILER_ID:MSVC>:/UNDEBUG>
+    $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-UNDEBUG>
+)
 add_executable(camera_matching_test EXCLUDE_FROM_ALL tests/CameraMatchingTest.cpp)
 target_include_directories(camera_matching_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_link_libraries(camera_matching_test PRIVATE nlohmann_json::nlohmann_json)
@@ -132,6 +138,7 @@ add_executable(pose_estimator_test EXCLUDE_FROM_ALL
     src/pipeline/RobotPoseTracker.cpp
     src/control/RobotLink.cpp
     src/control/SerialPort.cpp
+    src/device/CameraFrameGrabber.cpp
     ${GEOMETRY_SOURCES}
 )
 target_include_directories(pose_estimator_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")

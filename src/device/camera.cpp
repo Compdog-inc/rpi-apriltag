@@ -1,9 +1,13 @@
 #include "device/camera.h"
 #include "device/platform.h"
 
+#include <utility>
+
 Camera::Camera(const CameraSettings &settings)
-    : settings(settings), cap(platform::createVideoCapture(settings))
+    : settings(settings), capture(std::make_shared<Capture>())
 {
+    capture->cap = platform::createVideoCapture(settings);
+    auto &cap = capture->cap;
     const uint16_t actualWidth = static_cast<uint16_t>(cap.get(cv::CAP_PROP_FRAME_WIDTH));
     const uint16_t actualHeight = static_cast<uint16_t>(cap.get(cv::CAP_PROP_FRAME_HEIGHT));
     width = actualWidth > 0 ? actualWidth : settings.getMode().width;
@@ -13,21 +17,27 @@ Camera::Camera(const CameraSettings &settings)
                  settings.device.name, settings.device.path,
                  width, height,
                  cap.get(cv::CAP_PROP_FPS));
+    start();
 }
 
 bool Camera::isOpened() const
 {
-    return cap.isOpened();
+    return capture && capture->cap.isOpened();
 }
 
 bool Camera::setSettings(const CameraSettings &newSettings)
 {
+    const bool replaced = !stop();
+    if (replaced)
+        capture = std::make_shared<Capture>();
+    auto &cap = capture->cap;
     const bool requiresReopen =
         newSettings.device.path != settings.device.path ||
         newSettings.modeIndex != settings.modeIndex;
-    if (!requiresReopen && platform::applyCameraSettings(cap, settings, newSettings))
+    if (!replaced && !requiresReopen && platform::applyCameraSettings(cap, settings, newSettings))
     {
         settings = newSettings;
+        start();
         return true;
     }
 
@@ -44,6 +54,7 @@ bool Camera::setSettings(const CameraSettings &newSettings)
             width = 0;
             height = 0;
         }
+        start();
         return false;
     }
 
@@ -52,46 +63,80 @@ bool Camera::setSettings(const CameraSettings &newSettings)
     const uint16_t actualHeight = static_cast<uint16_t>(cap.get(cv::CAP_PROP_FRAME_HEIGHT));
     width = actualWidth > 0 ? actualWidth : settings.getMode().width;
     height = actualHeight > 0 ? actualHeight : settings.getMode().height;
+    start();
     return true;
 }
 
-bool Camera::grabFrame()
+void Camera::start()
 {
-    if (!cap.isOpened())
-        return false;
+    if (!capture || !capture->cap.isOpened())
+        return;
+    auto state = capture;
+    state->frames.reset();
+    state->worker = std::thread([state, logger = logger]
+    {
+        state->frames.run([state, logger]
+        {
+            try
+            {
+                return state->cap.grab();
+            }
+            catch (const cv::Exception &error)
+            {
+                logger->error("Camera grab failed: {}", error.what());
+                return false;
+            }
+        });
+    });
+}
 
-    retrieved = false;
+bool Camera::stop()
+{
+    return !capture || capture->frames.stop(capture->worker);
+}
 
-    grabbed = cap.grab();
-    return grabbed;
+std::optional<CameraFrame> Camera::getNewFrame(std::chrono::milliseconds timeout)
+{
+    if (!capture)
+        return std::nullopt;
+    return capture->frames.getNewFrame(timeout, [this]
+    {
+        retrieved = false;
+        try
+        {
+            return retrieve();
+        }
+        catch (const cv::Exception &error)
+        {
+            logger->error("Camera frame retrieval failed: {}", error.what());
+            return false;
+        }
+    });
+}
+
+bool Camera::retrieve()
+{
+    if (retrieved)
+        return true;
+    auto &cap = capture->cap;
+    switch (settings.getMode().encoding)
+    {
+    case CameraEncoding::GRAY:
+        retrieved = cap.retrieve(grayFrame);
+        break;
+    case CameraEncoding::BGR:
+        retrieved = cap.retrieve(bgrFrame);
+        break;
+    default:
+        throw std::runtime_error("Unsupported camera encoding");
+    }
+    return retrieved;
 }
 
 cv::Mat &Camera::getGrayFrame()
 {
-    if (!grabbed)
-        throw std::runtime_error("Frame not grabbed");
-
     if (!retrieved)
-    {
-        bool success = false;
-        switch (settings.getMode().encoding)
-        {
-        case CameraEncoding::GRAY:
-            success = cap.retrieve(grayFrame);
-            break;
-        case CameraEncoding::BGR:
-            success = cap.retrieve(bgrFrame);
-            break;
-        default:
-            throw std::runtime_error("Unsupported camera encoding");
-        }
-
-        if (!success)
-            throw std::runtime_error("Failed to retrieve frame");
-
-        retrieved = true;
-    }
-
+        throw std::runtime_error("Frame not retrieved");
     switch (settings.getMode().encoding)
     {
     case CameraEncoding::BGR:
@@ -109,29 +154,8 @@ cv::Mat &Camera::getGrayFrame()
 
 cv::Mat &Camera::getBgrFrame()
 {
-    if (!grabbed)
-        throw std::runtime_error("Frame not grabbed");
-
     if (!retrieved)
-    {
-        bool success = false;
-        switch (settings.getMode().encoding)
-        {
-        case CameraEncoding::GRAY:
-            success = cap.retrieve(grayFrame);
-            break;
-        case CameraEncoding::BGR:
-            success = cap.retrieve(bgrFrame);
-            break;
-        default:
-            throw std::runtime_error("Unsupported camera encoding");
-        }
-
-        if (!success)
-            throw std::runtime_error("Failed to retrieve frame");
-
-        retrieved = true;
-    }
+        throw std::runtime_error("Frame not retrieved");
 
     switch (settings.getMode().encoding)
     {

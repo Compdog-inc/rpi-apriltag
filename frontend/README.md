@@ -31,6 +31,8 @@ The server sends state snapshots in this shape:
 
 The complete state includes every discovered or previously activated camera, capture modes and controls, per-camera detector configuration, target observations, and frame metrics. Device discovery refreshes once per second. Activated cameras remain in the inventory when unplugged, reconnect automatically when rediscovered, and continue streaming a server-generated `CAMERA NOT CONNECTED` frame while offline.
 
+Each camera continuously grabs frames on its own thread so slower AprilTag processing does not build a backlog in the capture backend. The processing thread retrieves the latest grabbed frame when it is ready and waits up to 1.5 seconds for a new frame before treating the camera as stalled.
+
 While the dashboard is open, the subscribed camera's telemetry is sent at up to 30 Hz independently of discovery. Under backpressure, intermediate telemetry is dropped in favor of current updates rather than replayed later.
 
 Robot pose telemetry uses `vision.robotPose` for the filtered current pose and `vision.rawRobotPose` for the raw estimate (either may be null). In the field viewer, the robot and tall cyan marker show the filtered pose; the shorter, thicker orange marker shows the raw pose. Both markers remain vertical on the floor. The filtered pose's `usedTags` array contains `{id, discriminator}` field-tag identities, and its `sourceCameraId` identifies the camera that supplied those observations. The viewer draws sight lines from that camera to the used tags.

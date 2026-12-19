@@ -2,8 +2,10 @@
 
 #include <string>
 #include <vector>
+#include <memory>
 #include <opencv2/opencv.hpp>
 #include "logger.h"
+#include "device/CameraFrameGrabber.h"
 
 enum class CameraFormat : uint8_t
 {
@@ -73,11 +75,15 @@ class Camera
 {
 public:
     Camera(const CameraSettings &settings);
-    ~Camera() = default;
+    ~Camera() { if (capture) capture->frames.stop(capture->worker); }
+    Camera(Camera &&) = default;
+    Camera &operator=(Camera &&) = default;
+    Camera(const Camera &) = delete;
+    Camera &operator=(const Camera &) = delete;
 
     bool isOpened() const;
 
-    bool grabFrame();
+    std::optional<CameraFrame> getNewFrame(std::chrono::milliseconds timeout);
     bool setSettings(const CameraSettings &settings);
 
     cv::Mat &getGrayFrame();
@@ -90,8 +96,17 @@ public:
     uint16_t getHeight() const { return height; }
 
 private:
+    struct Capture
+    {
+        cv::VideoCapture cap;
+        CameraFrameGrabber frames;
+        std::thread worker;
+    };
+    void start();
+    bool stop();
+    bool retrieve();
     CameraSettings settings;
-    cv::VideoCapture cap;
+    std::shared_ptr<Capture> capture;
 
     cv::Mat grayFrame;
     cv::Mat bgrFrame;
@@ -99,7 +114,6 @@ private:
     uint16_t width;
     uint16_t height;
 
-    bool grabbed = false;
     bool retrieved = false;
 
     std::shared_ptr<spdlog::logger> logger = Logger::get("Camera");

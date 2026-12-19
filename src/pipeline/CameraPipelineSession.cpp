@@ -81,8 +81,12 @@ void CameraPipeline::runCameraSession(
                                      .count();
         if (!update.has_value())
         {
-            ++missedFrames;
-            continue;
+            if (!stopToken.stop_requested())
+            {
+                stream.setDisconnected(id, desired.camera.device.name);
+                publishDisconnected(state);
+            }
+            return;
         }
         missedFrames = 0;
 

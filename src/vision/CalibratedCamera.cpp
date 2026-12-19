@@ -182,20 +182,21 @@ std::optional<CameraDetectionUpdate> CalibratedCamera::waitForUpdate()
     }
 
     errno = 0;
-    if (!camera.grabFrame())
+    const auto frame = camera.getNewFrame(std::chrono::milliseconds(1500));
+    if (!frame)
     {
-        logger->error("Failed to grab frame");
+        logger->error("Failed to receive a new camera frame within 1.5 seconds");
         return std::nullopt;
     }
 
-    const auto captureTime = std::chrono::steady_clock::now();
+    const auto captureTime = frame->timestamp;
 
     cv::Mat *gray;
     try
     {
         gray = &camera.getGrayFrame();
     }
-    catch (const cv::Exception &e)
+    catch (const std::exception &e)
     {
         logger->error("Failed to retrieve frame: {}", e.what());
         return std::nullopt;
@@ -227,7 +228,7 @@ std::optional<CameraDetectionUpdate> CalibratedCamera::waitForUpdate()
     {
         bgr = &camera.getBgrFrame();
     }
-    catch (const cv::Exception &e)
+    catch (const std::exception &e)
     {
         logger->error("Failed to retrieve frame: {}", e.what());
         return std::nullopt;

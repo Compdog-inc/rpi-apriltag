@@ -24,6 +24,7 @@
 #include <fstream>
 #include <iomanip>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <sstream>
 #include <string>
@@ -332,6 +333,12 @@ namespace platform
     cv::VideoCapture createVideoCapture(const CameraSettings &settings)
     {
         auto logger = Logger::get("Platform");
+        static std::once_flag timeoutSetting;
+        std::call_once(timeoutSetting, []
+        {
+            if (std::getenv("OPENCV_VIDEOIO_V4L_SELECT_TIMEOUT") == nullptr)
+                setenv("OPENCV_VIDEOIO_V4L_SELECT_TIMEOUT", "1", 0);
+        });
         logger->debug("Creating VideoCapture for camera '{}' ({}) with settings: modeIndex={}, autoExposure={}, exposure={}, backlightCompensation={}, brightness={}, gain={}",
                       settings.device.name, settings.device.path,
                       settings.modeIndex, settings.autoExposure, settings.exposure,
