@@ -33,11 +33,22 @@ set(WITH_PTHREADS_PF ON CACHE BOOL "" FORCE)
 set(BUILD_LIST "core,imgproc,videoio,highgui,geometry" CACHE STRING "OpenCV modules to build" FORCE)
 set(OPENCV_FORCE_3RDPARTY_BUILD ON CACHE BOOL "Force build of 3rd party libraries" FORCE)
 
+
+set(OPENCV_PATCH_DIR "${CMAKE_CURRENT_SOURCE_DIR}/cmake/opencv_patches")
+set(OPENCV_PATCH_FILES
+    "${OPENCV_PATCH_DIR}/0001-Fix-v4l-detection.patch"
+)
+
+string(JOIN "|" OPENCV_PATCH_LIST_ARG ${OPENCV_PATCH_FILES})
+
 FetchContent_Declare(
     OpenCV
     GIT_REPOSITORY https://github.com/opencv/opencv.git
     GIT_TAG        5.1.0
     GIT_SHALLOW 1
+    PATCH_COMMAND  "${CMAKE_COMMAND}"
+                   "-DPATCH_FILES=${OPENCV_PATCH_LIST_ARG}"
+                   -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/apply_patches.cmake"
 )
 
 FetchContent_MakeAvailable(OpenCV)
