@@ -67,7 +67,7 @@ else
 fi
 
 # Enable pnpm through Corepack and ensure the correct version
-REQUIRED_PNPM_VERSION="11.15.1"
+REQUIRED_PNPM_VERSION="12.30.1"
 
 if ! command -v pnpm >/dev/null 2>&1; then
     info "Enabling pnpm through Corepack..."
