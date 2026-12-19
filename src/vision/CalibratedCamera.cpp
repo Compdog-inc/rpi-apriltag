@@ -160,7 +160,6 @@ std::optional<CameraDetectionUpdate> CalibratedCamera::waitForUpdate()
     }
 
     const auto captureTime = std::chrono::steady_clock::now();
-    auto timestamp = std::chrono::high_resolution_clock::now();
 
     cv::Mat *gray;
     try
@@ -190,9 +189,9 @@ std::optional<CameraDetectionUpdate> CalibratedCamera::waitForUpdate()
     std::unique_ptr<zarray_t, decltype(&apriltag_detections_destroy)> detections(
         rawDetections, &apriltag_detections_destroy);
 
-    lastUpdateTimestampUs = std::chrono::duration_cast<std::chrono::microseconds>(timestamp.time_since_epoch()).count();
+    lastUpdateTimestampUs = std::chrono::duration_cast<std::chrono::microseconds>(captureTime.time_since_epoch()).count();
     units::time::second_t timestampSeconds = units::time::second_t(
-        std::chrono::duration<double>(timestamp.time_since_epoch()).count());
+        std::chrono::duration<double>(captureTime.time_since_epoch()).count());
 
     cv::Mat *bgr;
     try

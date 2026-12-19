@@ -116,6 +116,25 @@ void AdaptivePoseAxis::correct(double measurement, double variance, double evide
     models[1].probability = second / (first + second);
 }
 
+void AdaptivePoseAxis::setVelocity(double velocity)
+{
+    for (auto &model : models)
+        model.state[1] = velocity;
+}
+
+void AdaptivePoseAxis::correctVelocity(double velocity, double variance)
+{
+    for (auto &model : models)
+    {
+        const Eigen::Vector2d gain = model.covariance.col(1) / (model.covariance(1, 1) + variance);
+        model.state += gain * (velocity - model.state[1]);
+        Eigen::Matrix2d correction = Eigen::Matrix2d::Identity();
+        correction.col(1) -= gain;
+        model.covariance = correction * model.covariance * correction.transpose() +
+                           variance * gain * gain.transpose();
+    }
+}
+
 double AdaptivePoseAxis::position(double dt, bool angular) const
 {
     const double first = models[0].state[0] + dt * models[0].state[1];

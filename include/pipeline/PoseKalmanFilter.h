@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "math/geometry/Pose3d.h"
+#include "math/geometry/Pose2d.h"
 #include "math/interpolation/TimeInterpolatableBuffer.h"
 #include "pipeline/AdaptivePoseAxis.h"
 
@@ -14,11 +15,15 @@ class PoseKalmanFilter
 public:
     using TimePoint = std::chrono::steady_clock::time_point;
     using StandardDeviations = std::array<double, 6>;
+    enum class ExternalMode { InternalOnly, Filtered, ExternalOnly };
 
     bool update(TimePoint timestamp, const Pose3d &measurement,
                 const StandardDeviations &standardDeviations);
+    bool updateExternal(TimePoint timestamp, const Pose2d &pose,
+                        const std::array<double, 3> &fieldVelocity, ExternalMode mode);
     std::optional<Pose3d> poseAt(TimePoint timestamp) const;
     std::optional<TimePoint> lastMeasurementTime() const;
+    bool hasVisionAt(TimePoint timestamp) const;
 
 private:
     struct Sample
@@ -27,8 +32,12 @@ private:
         Pose3d measurement;
         StandardDeviations standardDeviations;
         std::array<AdaptivePoseAxis, 6> state;
+        ExternalMode mode = ExternalMode::InternalOnly;
+        std::array<double, 3> velocity{};
     };
 
+    bool insert(Sample sample);
+    bool applyExternal(const Sample &sample);
     bool updateOrdered(TimePoint timestamp, const Pose3d &measurement,
                        const StandardDeviations &standardDeviations);
     StandardDeviations temporalNoise(TimePoint timestamp, const Pose3d &measurement,

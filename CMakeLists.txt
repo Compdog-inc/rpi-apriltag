@@ -113,10 +113,12 @@ add_executable(pose_estimator_test EXCLUDE_FROM_ALL
     src/pipeline/PoseMeasurementNoise.cpp
     src/pipeline/PoseObservationMatcher.cpp
     src/pipeline/RobotPoseTracker.cpp
+    src/control/RobotLink.cpp
+    src/control/SerialPort.cpp
     ${GEOMETRY_SOURCES}
 )
 target_include_directories(pose_estimator_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
-target_link_libraries(pose_estimator_test PRIVATE Eigen3::Eigen apriltag spdlog::spdlog ${OPENCV_MODULES_BUILD})
+target_link_libraries(pose_estimator_test PRIVATE Eigen3::Eigen apriltag spdlog::spdlog nlohmann_json::nlohmann_json ${OPENCV_MODULES_BUILD})
 
 add_executable(websocket_protocol_test_server EXCLUDE_FROM_ALL
     tests/WebSocketProtocolTestServer.cpp src/control/DeviceWebSocket.cpp

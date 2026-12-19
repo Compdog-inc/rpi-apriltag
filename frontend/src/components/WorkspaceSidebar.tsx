@@ -20,6 +20,7 @@ export function WorkspaceSidebar({
     onToggleCompact,
     connectionStatus,
     online,
+    robotOnline,
     onReconnect,
 }: {
     activeTab: Tab;
@@ -27,6 +28,7 @@ export function WorkspaceSidebar({
     onToggleCompact: () => void;
     connectionStatus: string;
     online: boolean;
+    robotOnline: boolean;
     onReconnect: () => void;
 }) {
     return (
@@ -63,6 +65,11 @@ export function WorkspaceSidebar({
                     <span className={connectionStyles.sideActionIcon}>↔</span>
                     <span>{compact ? "Expand sidebar" : "Compact sidebar"}</span>
                 </button>
+                <div className={connectionStyles.sidebarConnection} title={robotOnline ? "Robot connected" : "Robot disconnected"}>
+                    <Icon name="link" size={16} />
+                    <span className={`${connectionStyles.connectionDot} ${robotOnline ? connectionStyles.dotOnline : connectionStyles.dotOffline}`} aria-hidden="true" />
+                    <span className={connectionStyles.connectionText} role="status">{robotOnline ? "Robot connected" : "Robot disconnected"}</span>
+                </div>
                 <div className={connectionStyles.sidebarConnection} title={connectionStatus}>
                     <span className={`${connectionStyles.connectionDot} ${online ? connectionStyles.dotOnline : connectionStyles.dotOffline}`} aria-hidden="true" />
                     <span className={connectionStyles.connectionText} role="status">{connectionStatus}</span>

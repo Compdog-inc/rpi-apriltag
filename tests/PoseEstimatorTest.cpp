@@ -2,11 +2,139 @@
 #include "pipeline/PoseKalmanFilter.h"
 #include "pipeline/PoseMeasurementNoise.h"
 #include "pipeline/RobotPoseTracker.h"
+#include "control/RobotLink.h"
 #include "math/util/MathUtils.h"
 
 #include <cmath>
 #include <numbers>
 #include <iostream>
+#include <spdlog/sinks/null_sink.h>
+
+class FakeSerialPort : public SerialPort
+{
+public:
+    bool open(const std::string &) override { opened = true; return true; }
+    void close() override { opened = false; }
+    bool isOpen() const override { return opened; }
+    SerialIoResult read(uint8_t *data, size_t size) override
+    {
+        if (failRead)
+            return {SerialIoResult::Status::Error};
+        const size_t count = std::min({size, incoming.size(), size_t{3}});
+        if (!count)
+            return {SerialIoResult::Status::WouldBlock};
+        std::copy_n(incoming.begin(), count, data);
+        incoming.erase(incoming.begin(), incoming.begin() + count);
+        return {SerialIoResult::Status::Ready, count};
+    }
+    SerialIoResult write(const uint8_t *data, size_t size) override
+    {
+        const size_t count = std::min(size, size_t{3});
+        outgoing.insert(outgoing.end(), data, data + count);
+        return {SerialIoResult::Status::WouldBlock, count};
+    }
+    const std::string &error() const override { return errorMessage; }
+
+    bool opened = false;
+    bool failRead = false;
+    std::vector<uint8_t> incoming;
+    std::vector<uint8_t> outgoing;
+    std::string errorMessage = "simulated disconnect";
+};
+
+struct RobotLinkTest
+{
+    static bool run()
+    {
+        using namespace std::chrono_literals;
+        auto logger = spdlog::null_logger_mt("robot-link-test");
+        RobotLink link(std::filesystem::path("nonexistent-robot-link-test-settings.json"), logger);
+        RobotPoseTracker tracker;
+        const auto now = RobotLink::Clock::time_point{10s};
+        const std::vector<uint8_t> expected{
+            0x47, 0x56, 0x00, 0x06, 0x93, 0x00, 0x01, 0xcd, 0x03, 0xe8,
+            0x8e, 0x07, 0x9e, 0xb1};
+        if (!link.queue(nlohmann::json::array({0, 1, 1000})) || link.output != expected)
+            return false;
+        link.output.clear();
+        const RobotPoseMeasurement measurement{
+            now,
+            {.pose = Pose3d(1_m, 2_m, 3_m, Rotation3d(0_rad, 0_rad, 0_rad)),
+             .timestamp = 0_s, .usedTags = {}, .averageTagDistance = 4_m},
+            "camera"};
+        if (RobotLink::visionMessage(measurement, 123) !=
+            nlohmann::json::array({2, 123, 1.0, 2.0, 0.0, 4.0}))
+            return false;
+        link.syncSequence = 1;
+        link.syncSent = 9900000;
+        if (!link.queue(nlohmann::json::array({1, 1, 9900000, 109920000, 109930000})))
+            return false;
+        auto frame = std::move(link.output);
+        link.output.clear();
+        link.input.assign(frame.begin(), frame.begin() + 3);
+        link.processInput(tracker, now);
+        if (link.robotOffsetMicros)
+            return false;
+        link.input.insert(link.input.end(), frame.begin() + 3, frame.end());
+        link.processInput(tracker, now);
+        if (!link.robotOffsetMicros || *link.robotOffsetMicros != 99975000.0)
+            return false;
+        link.processMessage(nlohmann::json::array({4, 2}), tracker, now);
+        link.processMessage(nlohmann::json::array({3, 109975000, 2.0, 3.0, 1.0, 1.0, 0.0, 0.5}), tracker, now);
+        if (link.externalMode != 2 || link.lastRobotPose != now)
+            return false;
+        link.processMessage(nlohmann::json::array({4, 0}), tracker, now);
+        link.processMessage(nlohmann::json::array({3, 109975000, 2.0, 3.0, 1.0, 1.0, 0.0, 0.5}), tracker, now);
+        if (link.externalMode != 0 || link.lastRobotPose != RobotLink::Clock::time_point{})
+            return false;
+        frame.back() ^= 1;
+        link.input = frame;
+        link.robotOffsetMicros.reset();
+        link.processInput(tracker, now);
+        if (link.robotOffsetMicros)
+            return false;
+
+#ifdef _WIN32
+        if (!validSerialPort("COM3") || !validSerialPort("com12") ||
+            !validSerialPort("\\\\.\\COM42") || validSerialPort("COM0") ||
+            validSerialPort("COM3:") || validSerialPort("/dev/ttyUSB0"))
+            return false;
+        link.port = "COM3";
+#else
+        if (!validSerialPort("/dev/ttyUSB0") || validSerialPort("COM3"))
+            return false;
+        link.port = "/dev/ttyUSB0";
+#endif
+        auto fake = std::make_unique<FakeSerialPort>();
+        auto *transport = fake.get();
+        link.serial = std::move(fake);
+        for (int i = 0; i < 32; ++i)
+            link.tick(tracker);
+        if (transport->outgoing.size() < 8 || !link.output.empty())
+            return false;
+        const auto request = nlohmann::json::from_msgpack(
+            transport->outgoing.begin() + 4, transport->outgoing.end() - 4);
+        if (!request.is_array() || request.size() != 3 || request[0] != 0)
+            return false;
+        const int64_t robotNow = std::chrono::duration_cast<std::chrono::microseconds>(
+            RobotLink::Clock::now().time_since_epoch()).count() + 1000000;
+        if (!link.queue(nlohmann::json::array({1, request[1], request[2], robotNow, robotNow})))
+            return false;
+        transport->incoming = std::move(link.output);
+        link.output.clear();
+        link.tick(tracker);
+        if (!link.snapshot().at("connected").get<bool>())
+            return false;
+        transport->failRead = true;
+        link.tick(tracker);
+        if (link.snapshot().at("connected").get<bool>() || transport->isOpen())
+            return false;
+        transport->failRead = false;
+        link.nextOpen = {};
+        link.tick(tracker);
+        return transport->isOpen() && !link.snapshot().at("connected").get<bool>();
+    }
+};
 
 // These test-only constructors supply calibration without opening a physical camera.
 namespace Logger
@@ -105,6 +233,36 @@ bool testKalmanFilter()
            uncertain.poseAt(start + 100ms)->getX().value();
 }
 
+bool testExternalPoseModes()
+{
+    using namespace std::chrono_literals;
+    using Mode = PoseKalmanFilter::ExternalMode;
+    const PoseKalmanFilter::TimePoint start{100s};
+    const PoseKalmanFilter::StandardDeviations noise{0.01, 0.01, 0.01, 0.01, 0.01, 0.01};
+    const auto pose = [](double x) { return Pose3d(meter_t(x), 0_m, 0_m, Rotation3d()); };
+    for (const Mode mode : {Mode::ExternalOnly, Mode::Filtered})
+    {
+        PoseKalmanFilter filter;
+        if (!filter.update(start, pose(0), noise) ||
+            !filter.update(start + 100ms, pose(0.1), noise) ||
+            !filter.update(start + 200ms, pose(0.2), noise) ||
+            !filter.updateExternal(start + 50ms, Pose2d(5_m, 0_m, 0_rad), {1, 0, 0}, mode))
+            return false;
+        const auto rebased = filter.poseAt(start + 200ms);
+        if (!rebased || rebased->getX().value() < 5.08 || rebased->getX().value() > 5.25)
+            return false;
+        if (!filter.hasVisionAt(start + 200ms))
+            return false;
+    }
+    PoseKalmanFilter filter;
+    if (filter.updateExternal(start, Pose2d(0_m, 0_m, 0_rad), {0, 0, 0}, Mode::InternalOnly) ||
+        !filter.updateExternal(start, Pose2d(0_m, 0_m, 90_deg), {0, 1, 1}, Mode::ExternalOnly))
+        return false;
+    const auto predicted = filter.poseAt(start + 100ms);
+    return predicted && std::abs(predicted->getY().value() - 0.1) < 1e-6 &&
+           std::abs(predicted->getRotation().z().value() - (std::numbers::pi / 2 + 0.1)) < 1e-6;
+}
+
 bool testSharedTracker(CalibratedCamera &camera)
 {
     using namespace std::chrono_literals;
@@ -129,12 +287,21 @@ bool testSharedTracker(CalibratedCamera &camera)
     const auto initial = tracker.update("first", camera, update, first, settings, estimator);
     if (!initial.raw || !initial.filtered || first[0].discriminator != 1)
         return false;
+    const auto firstMeasurement = tracker.takeMeasurement(start + 10ms);
+    if (!firstMeasurement || firstMeasurement->captureTime != start ||
+        firstMeasurement->cameraId != "first" || tracker.takeMeasurement(start + 10ms))
+        return false;
 
     update.captureTime = start + 100ms;
     std::vector<ApriltagPoseEstimate> reversed{{2, alternate, 0.99, original, 1.0, 0}};
     const auto stable = tracker.update("first", camera, update, reversed, settings, estimator);
     if (!stable.raw || !stable.filtered || reversed[0].discriminator != 1 ||
         std::abs(reversed[0].poseBest.getX().value() - 1.0) > 1e-6)
+        return false;
+    update.captureTime = start + 110ms;
+    std::vector<ApriltagPoseEstimate> emptyFrame;
+    tracker.update("first", camera, update, emptyFrame, settings, estimator);
+    if (tracker.takeMeasurement(start + 120ms))
         return false;
 
     update.captureTime = start + 50ms;
@@ -198,7 +365,28 @@ bool testSharedTracker(CalibratedCamera &camera)
     update.captureTime = start + 2100ms;
     std::vector<ApriltagPoseEstimate> reacquired{{2, original, 0.2, Transform3d(), -1.0, 0}};
     const auto recovered = tracker.update("first", camera, update, reacquired, settings, estimator);
-    return recovered.raw && recovered.filtered;
+    if (!recovered.raw || !recovered.filtered)
+        return false;
+    update.captureTime = start + 2200ms;
+    settings.singleTagPoseAlgorithm = "distanceTrigSolve";
+    estimator.updateRobotOrientation(update.timestamp, Rotation2d(90_deg));
+    std::vector<ApriltagPoseEstimate> fallback{{2, original, 0.2, Transform3d(), -1.0, 0}};
+    const auto withoutRobot = tracker.update("first", camera, update, fallback, settings, estimator);
+    if (!withoutRobot.raw || std::abs(withoutRobot.raw->pose.getX().value()) >= 1e-6 ||
+        std::abs(withoutRobot.raw->pose.getRotation().z().value()) >= 1e-6)
+        return false;
+    update.captureTime = start + 2300ms;
+    tracker.setRobotMode(RobotPoseTracker::ExternalMode::ExternalOnly);
+    tracker.setRobotPose(update.captureTime, Pose2d(0_m, 0_m, 90_deg), 0.0, 0.0, 0.0);
+    std::vector<ApriltagPoseEstimate> withRobot{{2, original, 0.2, Transform3d(), -1.0, 0}};
+    const auto heading = tracker.update("first", camera, update, withRobot, settings, estimator);
+    if (!heading.raw || std::abs(heading.raw->pose.getRotation().z().value() - std::numbers::pi / 2) > 1e-6)
+        return false;
+    tracker.clearRobotPose();
+    update.captureTime = start + 2400ms;
+    std::vector<ApriltagPoseEstimate> disconnected{{2, original, 0.2, Transform3d(), -1.0, 0}};
+    const auto afterDisconnect = tracker.update("first", camera, update, disconnected, settings, estimator);
+    return afterDisconnect.raw && std::abs(afterDisconnect.raw->pose.getRotation().z().value()) < 1e-6;
 }
 
 bool testMeasurementNoise(const CalibratedCamera &camera)
@@ -584,7 +772,9 @@ int main()
             std::cerr << name << " failed\n";
         return passed;
     };
-    if (!check("Kalman filter", testKalmanFilter()) ||
+    if (!check("Robot serial framing and sync", RobotLinkTest::run()) ||
+        !check("External pose modes", testExternalPoseModes()) ||
+        !check("Kalman filter", testKalmanFilter()) ||
         !check("Shared tracker", testSharedTracker(calibrated)) ||
         !check("Measurement noise", testMeasurementNoise(calibrated)) ||
         !check("Noise bounds", testNoiseBounds(calibrated)) ||

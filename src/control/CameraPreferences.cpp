@@ -3,6 +3,8 @@
 #include "control/SettingsValidation.h"
 #include "math/geometry/Pose3d.h"
 
+#include "logger.h"
+
 #include <algorithm>
 #include <cstdlib>
 #include <fstream>
@@ -52,8 +54,8 @@ namespace camera_preferences
         for (const CameraMode &mode : device.supportedModes)
         {
             modes.push_back({
-                {"format", mode.format == CameraFormat::MJPEG ? "MJPEG" :
-                               mode.format == CameraFormat::YUYV ? "YUYV" : "GRAY8"},
+                {"format", mode.format == CameraFormat::MJPEG ? "MJPEG" : mode.format == CameraFormat::YUYV ? "YUYV"
+                                                                                                            : "GRAY8"},
                 {"encoding", mode.encoding == CameraEncoding::GRAY ? "GRAY" : "BGR"},
                 {"width", mode.width},
                 {"height", mode.height},
@@ -118,7 +120,7 @@ namespace camera_preferences
                                       -2.0 * std::numbers::pi, 2.0 * std::numbers::pi);
         return Transform3d(
             Translation3d(units::length::meter_t(x), units::length::meter_t(y),
-                         units::length::meter_t(z)),
+                          units::length::meter_t(z)),
             Rotation3d(units::angle::radian_t(roll), units::angle::radian_t(pitch),
                        units::angle::radian_t(yaw)));
     }
@@ -138,11 +140,17 @@ namespace camera_preferences
     }
 
     void load(const std::filesystem::path &path,
-                         std::unordered_map<std::string, CameraPreferences> &preferences,
-                         const std::shared_ptr<spdlog::logger> &logger)
+              std::unordered_map<std::string, CameraPreferences> &preferences)
     {
+        auto logger = Logger::get("CameraPreferences");
+
+        logger->debug("Loading camera preferences from: {}", path.string());
+
         if (!std::filesystem::exists(path))
+        {
+            logger->warn("Camera preferences file does not exist: {}", path.string());
             return;
+        }
 
         try
         {
@@ -202,9 +210,12 @@ namespace camera_preferences
     }
 
     bool save(const std::filesystem::path &path,
-                         const std::unordered_map<std::string, CameraPreferences> &preferences,
-                         const std::shared_ptr<spdlog::logger> &logger)
+              const std::unordered_map<std::string, CameraPreferences> &preferences)
     {
+        auto logger = Logger::get("CameraPreferences");
+
+        logger->trace("Saving camera preferences to: {}", path.string());
+
         try
         {
             std::vector<std::string> ids;
@@ -314,7 +325,8 @@ namespace camera_preferences
         if (!settings.is_object())
             throw std::invalid_argument("camera settings must be an object");
         const int maxMode = next.device.supportedModes.empty()
-                                ? 255 : static_cast<int>(next.device.supportedModes.size() - 1);
+                                ? 255
+                                : static_cast<int>(next.device.supportedModes.size() - 1);
         next.modeIndex = static_cast<uint8_t>(readInteger(settings, "modeIndex", next.modeIndex, 0, std::min(maxMode, 255)));
         next.autoExposure = readBoolean(settings, "autoExposure", next.autoExposure);
         next.exposure = static_cast<int16_t>(readInteger(settings, "exposure", next.exposure, -13, 0));

@@ -26,6 +26,7 @@ namespace platform
     SystemTelemetry getSystemTelemetry();
 
     std::vector<CameraDevice> getAvailableCameras();
+    std::vector<std::string> getAvailableSerialDevices();
     cv::VideoCapture createVideoCapture(const CameraSettings &settings);
     bool applyCameraSettings(cv::VideoCapture &capture,
                              const CameraSettings &current,

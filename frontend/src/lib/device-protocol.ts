@@ -114,6 +114,14 @@ export interface FieldTagState {
 
 export interface DeviceState {
     protocolVersion: number;
+    robot?: {
+        port: string;
+        connected: boolean;
+        poseRecent: boolean;
+        externalPoseMode: "EXTERNAL_ONLY" | "FILTERED" | "INTERNAL_ONLY";
+        serialPorts?: string[];
+        timeSeconds: number | null;
+    };
     device: {
         name: string;
         platform: string;
@@ -150,6 +158,7 @@ export type ClientMessage =
     | { type: "subscribeCamera"; requestId: string; cameraId: string }
     | { type: "restartSoftware"; requestId: string }
     | { type: "rebootDevice"; requestId: string }
+    | { type: "setRobotSerialPort"; requestId: string; port: string }
     | { type: "importSettings"; requestId: string; settings: SettingsExport }
     | { type: "activateCamera" | "deactivateCamera"; requestId: string; cameraId: string }
     | { type: "renameCamera"; requestId: string; cameraId: string; name: string }
@@ -387,6 +396,18 @@ export function isDeviceState(value: unknown): value is DeviceState {
         isVisionState(value.vision) &&
         isRecord(value.metrics) &&
         value.protocolVersion === 1 &&
+        (!("robot" in value) ||
+            (isRecord(value.robot) &&
+                typeof value.robot.port === "string" &&
+                typeof value.robot.connected === "boolean" &&
+                typeof value.robot.poseRecent === "boolean" &&
+                (value.robot.externalPoseMode === "EXTERNAL_ONLY" ||
+                 value.robot.externalPoseMode === "FILTERED" ||
+                 value.robot.externalPoseMode === "INTERNAL_ONLY") &&
+                (!("serialPorts" in value.robot) ||
+                    (Array.isArray(value.robot.serialPorts) &&
+                     value.robot.serialPorts.every((port) => typeof port === "string"))) &&
+                isNullableFiniteNumber(value.robot.timeSeconds))) &&
         typeof value.device.name === "string" &&
         typeof value.device.platform === "string" &&
         typeof value.device.version === "string" &&

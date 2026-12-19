@@ -19,10 +19,12 @@
 #include <cstdint>
 #include <cstdlib>
 #include <iomanip>
+#include <memory>
 #include <optional>
 #include <sstream>
 #include <stdexcept>
 #include <tuple>
+#include <type_traits>
 #include <vector>
 
 namespace
@@ -166,6 +168,47 @@ namespace platform
     std::string getName()
     {
         return "Windows";
+    }
+
+    std::vector<std::string> getAvailableSerialDevices()
+    {
+        HKEY rawKey = nullptr;
+        const LSTATUS opened = RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"HARDWARE\\DEVICEMAP\\SERIALCOMM",
+                                              0, KEY_QUERY_VALUE, &rawKey);
+        if (opened == ERROR_FILE_NOT_FOUND)
+            return {};
+        if (opened != ERROR_SUCCESS)
+            throw std::runtime_error("Unable to enumerate serial ports: " + std::to_string(opened));
+        const std::unique_ptr<std::remove_pointer_t<HKEY>, decltype(&RegCloseKey)> key(rawKey, RegCloseKey);
+        DWORD maxName = 0, maxData = 0;
+        const LSTATUS info = RegQueryInfoKeyW(key.get(), nullptr, nullptr, nullptr, nullptr, nullptr,
+                                               nullptr, nullptr, &maxName, &maxData, nullptr, nullptr);
+        if (info != ERROR_SUCCESS)
+            throw std::runtime_error("Unable to query serial ports: " + std::to_string(info));
+        std::vector<std::string> result;
+        for (DWORD index = 0;; ++index)
+        {
+            std::vector<wchar_t> name(static_cast<size_t>(maxName) + 1);
+            std::vector<wchar_t> value(static_cast<size_t>(maxData) / sizeof(wchar_t) + 2, L'\0');
+            DWORD nameLength = static_cast<DWORD>(name.size());
+            DWORD valueSize = static_cast<DWORD>(value.size() * sizeof(wchar_t));
+            DWORD type = 0;
+            const LSTATUS status = RegEnumValueW(key.get(), index, name.data(), &nameLength, nullptr,
+                                                  &type, reinterpret_cast<BYTE *>(value.data()), &valueSize);
+            if (status == ERROR_NO_MORE_ITEMS)
+                break;
+            if (status != ERROR_SUCCESS)
+                throw std::runtime_error("Unable to enumerate serial port: " + std::to_string(status));
+            if (type == REG_SZ)
+            {
+                const std::string port = toUtf8(value.data());
+                if (!port.empty())
+                    result.push_back(port);
+            }
+        }
+        std::sort(result.begin(), result.end());
+        result.erase(std::unique(result.begin(), result.end()), result.end());
+        return result;
     }
 
     std::vector<CameraDevice> getAvailableCameras()

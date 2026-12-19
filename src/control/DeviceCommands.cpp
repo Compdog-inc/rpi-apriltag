@@ -16,6 +16,7 @@
 
 std::string DeviceController::processCommands(const std::atomic_bool &webServerRunning)
 {
+    robotLink.tick(poseTracker);
     for (const nlohmann::json &command : webSocket.takeCommands())
     {
         const std::string requestId = command.value("requestId", std::string{});
@@ -38,6 +39,11 @@ std::string DeviceController::processCommands(const std::atomic_bool &webServerR
             }
             if (type == "importSettings")
                 importSettings(command.at("settings"));
+            else if (type == "setRobotSerialPort")
+            {
+                robotLink.setPort(command.at("port").get<std::string>(), poseTracker);
+                webSocket.publish(snapshot());
+            }
             else
                 processCameraCommand(type, command);
 
@@ -90,7 +96,7 @@ void DeviceController::processCameraCommand(const std::string &type, const nlohm
         const bool previouslyConfigured = saved.configured;
         saved.displayName = nextName;
         saved.configured = true;
-        if (!camera_preferences::save(configFile, preferences, logger))
+        if (!camera_preferences::save(configFile, preferences))
         {
             saved.displayName = previousName;
             saved.configured = previouslyConfigured;

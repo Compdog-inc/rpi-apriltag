@@ -53,7 +53,7 @@ export function DetectionSettingsPanel({ state, detectionSettings, enabled, onDe
                             }
                         />
                     </SettingRow>
-                    <SettingRow label="Single-tag pose algorithm">
+                    <SettingRow label="Single-tag pose algorithm" description={state?.robot?.poseRecent ? undefined : "Distance + heading requires a recent robot pose; otherwise lowest ambiguity is used."}>
                         <select
                             aria-label="Single-tag pose algorithm"
                             value={detectionSettings.singleTagPoseAlgorithm ?? "closestToFloor"}
@@ -69,7 +69,7 @@ export function DetectionSettingsPanel({ state, detectionSettings, enabled, onDe
                             <option value="closestToFloor">Closest to floor</option>
                             <option value="closestToPose">Closest to floor-seeded pose</option>
                             <option value="averagePose">Ambiguity-weighted average</option>
-                            <option value="distanceTrigSolve">Distance + heading</option>
+                            <option value="distanceTrigSolve" disabled={!state?.robot?.connected || !state.robot.poseRecent}>Distance + heading</option>
                         </select>
                     </SettingRow>
                     <SettingRow label="Tag IDs" description="Comma-separated · empty means all IDs">

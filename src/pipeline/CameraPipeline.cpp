@@ -1,6 +1,7 @@
 #include "pipeline/CameraPipeline.h"
 
 #include "apriltag/ApriltagPoseEstimator.h"
+#include "pipeline/RobotPoseTracker.h"
 
 #include <chrono>
 #include <stdexcept>
@@ -40,6 +41,7 @@ void CameraPipeline::stop()
         worker.join();
     }
 
+    poseTracker.clearCamera(id);
     std::lock_guard lock(mutex);
     active = false;
 }
@@ -103,6 +105,7 @@ CameraPipeline::DesiredSettings CameraPipeline::readDesiredSettings() const
 
 void CameraPipeline::publishDisconnected(RunState &state)
 {
+    poseTracker.clearCamera(id);
     state.targets = nlohmann::json::array();
     state.robotPose = nullptr;
     state.rawRobotPose = nullptr;

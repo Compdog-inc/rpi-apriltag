@@ -98,6 +98,7 @@ void CameraPipeline::processFrame(
     rawRobotPose = nullptr;
     if (!latestDetection.poseEstimation)
     {
+        poseTracker.clearCamera(id);
         StreamDecorator::draw2DTagOutlines(update);
         return;
     }
@@ -110,7 +111,7 @@ void CameraPipeline::processFrame(
         id, calibratedCamera, update, tagPoses, latestDetection, poseEstimator);
     if (tracked.raw)
         rawRobotPose = robotPoseToJson(*tracked.raw, false);
-    if (tracked.filtered)
+    if (tracked.raw && tracked.filtered)
     {
         robotPose = robotPoseToJson(*tracked.filtered, latestDetection.snapRobotPoseToFloor);
         robotPose["sourceCameraId"] = tracked.sourceCameraId;

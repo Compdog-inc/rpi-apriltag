@@ -25,6 +25,9 @@ export default function SettingsPage({
     const [actionMessage, setActionMessage] = useState<string | null>(null);
     const [actionError, setActionError] = useState<string | null>(null);
     const [actionBusy, setActionBusy] = useState(false);
+    const [robotMessage, setRobotMessage] = useState<string | null>(null);
+    const [robotError, setRobotError] = useState(false);
+    const [robotBusy, setRobotBusy] = useState(false);
     const systemMetrics = state?.systemMetrics;
     const metrics = [
         {
@@ -136,6 +139,22 @@ export default function SettingsPage({
     const supportsDeviceReboot =
         state?.device.platform.toLowerCase().includes("orange pi") ?? false;
 
+    const changeRobotPort = (port: string) => {
+        setRobotBusy(true);
+        setRobotMessage(null);
+        setRobotError(false);
+        void sendCommand({ type: "setRobotSerialPort", port })
+            .then((ok) => {
+                setRobotError(!ok);
+                setRobotMessage(ok ? "Serial port saved." : "Unable to save serial port.");
+            })
+            .catch((error: unknown) => {
+                setRobotError(true);
+                setRobotMessage(error instanceof Error ? error.message : "Unable to save serial port.");
+            })
+            .finally(() => setRobotBusy(false));
+    };
+
     return (
         <div className={pageLayoutStyles.settingsPageGrid}>
             <Panel title="Device Control">
@@ -198,6 +217,34 @@ export default function SettingsPage({
                     <div><strong>Device control channel</strong><span>Device state and settings are exchanged over the persistent WebSocket connection.</span></div>
                     <code>/ws · port 5800</code>
                 </div>
+            </Panel>
+            <Panel title="Robot connection" className={pageLayoutStyles.fullWidth}>
+                {state ? (
+                    <>
+                        <div className={metricStyles.deviceInfoList}>
+                            <Metric label="Status" value={state.robot?.connected ? "Connected" : "Disconnected"} />
+                            <Metric label="Robot time" value={state.robot?.timeSeconds == null ? "Unavailable" : `${state.robot.timeSeconds.toFixed(3)} s`} />
+                            <Metric label="Robot pose" value={state.robot?.poseRecent ? "Receiving" : "Unavailable"} />
+                            <Metric label="External pose mode" value={state.robot?.externalPoseMode ?? "Unavailable"} />
+                        </div>
+                        <div className={styles.robotPort}>
+                            <label htmlFor="robot-port">Serial port</label>
+                            <select
+                                id="robot-port"
+                                value={state.robot?.port ?? ""}
+                                disabled={!state.robot || robotBusy}
+                                onChange={(event) => changeRobotPort(event.currentTarget.value)}
+                            >
+                                <option value="">None</option>
+                                {state.robot?.port && !state.robot.serialPorts?.includes(state.robot.port) && (
+                                    <option value={state.robot.port}>{state.robot.port} (not detected)</option>
+                                )}
+                                {state.robot?.serialPorts?.map((port) => <option key={port} value={port}>{port}</option>)}
+                            </select>
+                        </div>
+                        {robotMessage && <p className={robotError ? styles.maintenanceError : styles.maintenanceStatus} role={robotError ? "alert" : "status"}>{robotMessage}</p>}
+                    </>
+                ) : <WaitingForState />}
             </Panel>
             <Panel title="Device actions" className={pageLayoutStyles.fullWidth}>
                 <input

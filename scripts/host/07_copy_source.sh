@@ -7,9 +7,6 @@ set -Eeuo pipefail
 export GOATVISION_SRC="$ROOTFS/usr/src/goatvision"
 mkdir -p "$GOATVISION_SRC"
 
-info "Building the frontend static export on the host..."
-run_cmd pnpm --dir "$REPO_ROOT/frontend" build
-
 rsync -a --delete \
   --exclude='.git/' \
   --filter=':- .gitignore' \

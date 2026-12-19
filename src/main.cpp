@@ -46,7 +46,7 @@ int run()
     constexpr int streamPort = 5801;
     const std::filesystem::path configFile = camera_preferences::settingsPath();
     CameraPreferencesMap preferences;
-    camera_preferences::load(configFile, preferences, logger);
+    camera_preferences::load(configFile, preferences);
     const auto processStarted = std::chrono::steady_clock::now();
 
     MJPEGWriter stream(streamPort);
@@ -56,7 +56,7 @@ int run()
 
     DeviceWebSocket webSocket(webRoot, websocketPort);
     RealtimeTelemetryPublisher realtimeTelemetry(webSocket);
-    DeviceController controller(std::move(preferences), configFile, logger, stream,
+    DeviceController controller(std::move(preferences), configFile, stream,
                                 webSocket, realtimeTelemetry, processStarted);
     controller.start();
     webSocket.publish(controller.snapshot());
@@ -65,8 +65,7 @@ int run()
     std::jthread webServerThread([&webSocket, &webServerRunning](std::stop_token stopToken)
                                  {
                                      webSocket.run(stopToken);
-                                     webServerRunning = false;
-                                 });
+                                     webServerRunning = false; });
 
     auto nextDiscovery = std::chrono::steady_clock::now();
     auto lastStatePublish = nextDiscovery;
@@ -95,7 +94,8 @@ int run()
     controller.stop();
     stream.stop();
     return ShutdownSignal::stopRequested() || maintenanceAction.empty()
-               ? 0 : (maintenanceAction == "restartSoftware" ? 1 : 2);
+               ? 0
+               : (maintenanceAction == "restartSoftware" ? 1 : 2);
 }
 
 int main(int argc, char *argv[])
@@ -112,6 +112,9 @@ int main(int argc, char *argv[])
     const int action = run();
     if (action < 0)
         return 1;
+
+    auto logger = Logger::get("Main");
+
 #ifdef _WIN32
     if (action == 1)
     {
@@ -119,7 +122,7 @@ int main(int argc, char *argv[])
         const DWORD length = GetModuleFileNameW(nullptr, executable.data(), static_cast<DWORD>(executable.size()));
         if (length == 0 || length >= executable.size())
         {
-            Logger::get("Main")->error("Unable to determine executable path: {}", GetLastError());
+            logger->error("Unable to determine executable path: {}", GetLastError());
             return 1;
         }
         std::wstring commandLine = GetCommandLineW();
@@ -129,7 +132,7 @@ int main(int argc, char *argv[])
         if (!CreateProcessW(executable.data(), commandLine.data(), nullptr, nullptr, FALSE, 0,
                             nullptr, nullptr, &startup, &process))
         {
-            Logger::get("Main")->error("Unable to restart software: {}", GetLastError());
+            logger->error("Unable to restart software: {}", GetLastError());
             return 1;
         }
         CloseHandle(process.hThread);
@@ -142,7 +145,7 @@ int main(int argc, char *argv[])
         execl("/sbin/reboot", "reboot", static_cast<char *>(nullptr));
     if (action != 0)
     {
-        Logger::get("Main")->error("Unable to execute maintenance action: {}", std::strerror(errno));
+        logger->error("Unable to execute maintenance action: {}", std::strerror(errno));
         return 1;
     }
 #endif

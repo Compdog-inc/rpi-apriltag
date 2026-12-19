@@ -5,17 +5,20 @@
 #include "mjpeg/MJPEGWriter.h"
 #include "pipeline/CameraPipeline.h"
 
+#include "logger.h"
+
 #include <stdexcept>
 #include <utility>
 
 DeviceController::DeviceController(
     CameraPreferencesMap preferences, std::filesystem::path configFile,
-    std::shared_ptr<spdlog::logger> logger, MJPEGWriter &stream,
-    DeviceWebSocket &webSocket, RealtimeTelemetryPublisher &telemetry,
+    MJPEGWriter &stream, DeviceWebSocket &webSocket,
+    RealtimeTelemetryPublisher &telemetry,
     std::chrono::steady_clock::time_point processStarted)
     : preferences(std::move(preferences)), configFile(std::move(configFile)),
-      logger(std::move(logger)), stream(stream), webSocket(webSocket),
+      logger(Logger::get("DeviceController")), stream(stream), webSocket(webSocket),
       realtimeTelemetry(telemetry), processStarted(processStarted),
+      robotLink(this->configFile.parent_path() / "robot.json"),
       fieldLayout(ApriltagFieldLayout::create2027OverrideFieldLayout()),
       fieldTags(nlohmann::json::array())
 {
@@ -56,14 +59,17 @@ void DeviceController::ensurePipeline(const std::string &id)
 
 void DeviceController::persist() const
 {
-    if (!camera_preferences::save(configFile, preferences, logger))
+    if (!camera_preferences::save(configFile, preferences))
         throw std::runtime_error("Unable to persist camera settings");
 }
 
 nlohmann::json DeviceController::snapshot() const
 {
-    return makeDeviceState(preferences, pipelines, connectedDevices, fieldLayout,
-                           fieldTags, processStarted);
+    auto state = makeDeviceState(preferences, pipelines, connectedDevices, fieldLayout,
+                                 fieldTags, processStarted);
+    state["robot"] = robotLink.snapshot();
+    state["robot"]["serialPorts"] = serialDevices;
+    return state;
 }
 
 void DeviceController::stop()

@@ -9,6 +9,7 @@
 #
 #   Optional environment configuration variables:
 #       SKIP_PACKAGE_INSTALL - If set to 1, will skip package installation step.
+#       SKIP_FRONTEND_BUILD - If set to 1, will skip frontend build step.
 #       SKIP_IMAGE_COPY - If set to 1, will skip copying the base image to the output image.
 #                           Use when the output image already exists and you want to
 #                           continue using it.
@@ -81,6 +82,9 @@ info "Running 01_apt_install.sh"
 info "Running 02_setup_env.sh"
 . ./02_setup_env.sh
 
+info "Running 03_build_frontend.sh"
+. ./03_build_frontend.sh
+
 # Lockfile to detect incomplete builds and prevent concurrent builds
 LOCKFILE="$WORKSPACE/build_image.lock"
 if [[ -f "$LOCKFILE" ]]; then
@@ -91,28 +95,28 @@ if [[ -f "$LOCKFILE" ]]; then
 fi
 touch "$LOCKFILE"
 
-info "Running 03_copy_image.sh"
-. ./03_copy_image.sh
+info "Running 04_copy_image.sh"
+. ./04_copy_image.sh
 
-info "Running 04_grow_partition.sh"
-. ./04_grow_partition.sh
+info "Running 05_grow_partition.sh"
+. ./05_grow_partition.sh
 
-info "Running 05_mount_image.sh"
-. ./05_mount_image.sh
+info "Running 06_mount_image.sh"
+. ./06_mount_image.sh
 
-info "Running 06_copy_source.sh"
-. ./06_copy_source.sh
+info "Running 07_copy_source.sh"
+. ./07_copy_source.sh
 
-info "Running 07_chroot.sh"
-. ./07_chroot.sh
+info "Running 08_chroot.sh"
+. ./08_chroot.sh
 
 info "Image setup completed successfully!"
 
-info "Running 08_cleanup.sh"
-. ./08_cleanup.sh
+info "Running 09_cleanup.sh"
+. ./09_cleanup.sh
 
-info "Running 09_unmount_image.sh"
-. ./09_unmount_image.sh
+info "Running 10_unmount_image.sh"
+. ./10_unmount_image.sh
 
 # SKIP_IMAGE_TRIM: If set to 1, will skip trimming the image
 SKIP_IMAGE_TRIM="${SKIP_IMAGE_TRIM:-0}"
@@ -126,8 +130,8 @@ else
     info "Trimming image..."
     info "Set SKIP_IMAGE_TRIM=1 to skip this step."
 
-    info "Running 10_trim_image.sh"
-    . ./10_trim_image.sh
+    info "Running 11_trim_image.sh"
+    . ./11_trim_image.sh
 fi
 
 # SKIP_IMAGE_COMPRESS: If set to 1, will skip compressing the image
@@ -139,8 +143,8 @@ else
     info "Compressing image..."
     info "Set SKIP_IMAGE_COMPRESS=1 to skip this step."
 
-    info "Running 11_compress_image.sh"
-    . ./11_compress_image.sh
+    info "Running 12_compress_image.sh"
+    . ./12_compress_image.sh
 fi
 
 # Delete lockfile

@@ -19,19 +19,51 @@ namespace
 bool PoseKalmanFilter::update(TimePoint timestamp, const Pose3d &measurement,
                               const StandardDeviations &standardDeviations)
 {
+    return insert(Sample{timestamp, measurement, standardDeviations, {}});
+}
+
+bool PoseKalmanFilter::updateExternal(TimePoint timestamp, const Pose2d &pose,
+                                      const std::array<double, 3> &fieldVelocity,
+                                      ExternalMode mode)
+{
+    if (mode == ExternalMode::InternalOnly)
+        return false;
+    for (double value : fieldVelocity)
+        if (!std::isfinite(value))
+            return false;
+    Sample sample{timestamp, Pose3d(pose), {0.0001, 0.0001, 0.05, 0.05, 0.05, 0.0001}, {}};
+    sample.mode = mode;
+    sample.velocity = fieldVelocity;
+    return insert(std::move(sample));
+}
+
+bool PoseKalmanFilter::insert(Sample sample)
+{
+    const auto timestamp = sample.timestamp;
+    const auto prior = sample.mode == ExternalMode::InternalOnly ? std::nullopt : poseAt(timestamp);
     if (baselineTime && timestamp <= *baselineTime)
         return false;
-    if (lastUpdate && timestamp <= *lastUpdate)
+    const auto key = [](const Sample &item)
     {
-        const auto position = std::lower_bound(samples.begin(), samples.end(), timestamp,
-            [](const Sample &sample, TimePoint time) { return sample.timestamp < time; });
-        if (position != samples.end() && position->timestamp == timestamp)
-            return false;
+        return std::pair{item.timestamp, item.mode != ExternalMode::InternalOnly};
+    };
+    const auto position = std::lower_bound(samples.begin(), samples.end(), key(sample),
+        [&](const Sample &existing, const auto &value) { return key(existing) < value; });
+    if (position != samples.end() && key(*position) == key(sample))
+        return false;
+    const auto apply = [&](const Sample &entry)
+    {
+        return entry.mode == ExternalMode::InternalOnly
+                   ? updateOrdered(entry.timestamp, entry.measurement, entry.standardDeviations)
+                   : applyExternal(entry);
+    };
+    if (position != samples.end())
+    {
         const size_t index = static_cast<size_t>(position - samples.begin());
         const auto savedAxes = axes;
         const auto savedTime = lastUpdate;
         const auto savedSamples = samples;
-        const auto later = std::vector<Sample>(position, samples.end());
+        auto later = std::vector<Sample>(position, samples.end());
         if (index == 0)
         {
             axes = baselineAxes;
@@ -42,31 +74,57 @@ bool PoseKalmanFilter::update(TimePoint timestamp, const Pose3d &measurement,
             axes = samples[index - 1].state;
             lastUpdate = samples[index - 1].timestamp;
         }
-        if (!updateOrdered(timestamp, measurement, standardDeviations))
+        if (!apply(sample))
         {
             axes = savedAxes;
             lastUpdate = savedTime;
             return false;
         }
-        samples.erase(samples.begin() + index, samples.end());
-        samples.push_back({timestamp, measurement, standardDeviations, axes});
-        for (const auto &sample : later)
+        if (prior && sample.mode != ExternalMode::InternalOnly)
         {
-            if (!updateOrdered(sample.timestamp, sample.measurement, sample.standardDeviations))
+            const auto before = pose_math::components(*prior);
+            const double yaw = axes[5].position(0.0, true);
+            const double delta = std::remainder(yaw - before[5], 2.0 * std::numbers::pi);
+            const double cosine = std::cos(delta), sine = std::sin(delta);
+            const double x = axes[0].position(0.0, false);
+            const double y = axes[1].position(0.0, false);
+            for (auto &entry : later)
             {
+                if (entry.mode != ExternalMode::InternalOnly)
+                    break;
+                auto values = pose_math::components(entry.measurement);
+                const double dx = values[0] - before[0], dy = values[1] - before[1];
+                values[0] = x + cosine * dx - sine * dy;
+                values[1] = y + sine * dx + cosine * dy;
+                values[5] = std::remainder(values[5] + delta, 2.0 * std::numbers::pi);
+                entry.measurement = pose_math::pose(values);
+            }
+        }
+        samples.erase(samples.begin() + index, samples.end());
+        sample.state = axes;
+        samples.push_back(sample);
+        for (auto &entry : later)
+        {
+            if (!apply(entry))
+            {
+                if (sample.mode != ExternalMode::InternalOnly &&
+                    entry.mode == ExternalMode::InternalOnly)
+                    continue;
                 axes = savedAxes;
                 lastUpdate = savedTime;
                 samples = savedSamples;
                 return false;
             }
-            samples.push_back({sample.timestamp, sample.measurement, sample.standardDeviations, axes});
+            entry.state = axes;
+            samples.push_back(entry);
         }
     }
     else
     {
-        if (!updateOrdered(timestamp, measurement, standardDeviations))
+        if (!apply(sample))
             return false;
-        samples.push_back({timestamp, measurement, standardDeviations, axes});
+        sample.state = axes;
+        samples.push_back(sample);
     }
 
     while (samples.size() > 1 && *lastUpdate - samples.front().timestamp > std::chrono::seconds(1))
@@ -76,6 +134,43 @@ bool PoseKalmanFilter::update(TimePoint timestamp, const Pose3d &measurement,
         samples.erase(samples.begin());
     }
     rebuildPoseHistory();
+    return true;
+}
+
+bool PoseKalmanFilter::applyExternal(const Sample &sample)
+{
+    const auto values = pose_math::components(sample.measurement);
+    if (!std::isfinite(values[0]) || !std::isfinite(values[1]) || !std::isfinite(values[5]) ||
+        (lastUpdate && sample.timestamp < *lastUpdate))
+        return false;
+    if (!lastUpdate)
+    {
+        for (size_t i = 0; i < axes.size(); ++i)
+            axes[i].initialize(values[i], sample.standardDeviations[i], i >= 3);
+    }
+    else if (sample.timestamp > *lastUpdate)
+    {
+        const double elapsed = std::chrono::duration<double>(sample.timestamp - *lastUpdate).count();
+        for (size_t i = 0; i < axes.size(); ++i)
+            axes[i].predict(elapsed, sample.standardDeviations[i], i >= 3);
+    }
+    constexpr std::array<size_t, 3> indices{0, 1, 5};
+    for (size_t j = 0; j < indices.size(); ++j)
+    {
+        const size_t i = indices[j];
+        if (sample.mode == ExternalMode::ExternalOnly)
+        {
+            axes[i].initialize(values[i], sample.standardDeviations[i], i >= 3);
+            axes[i].setVelocity(sample.velocity[j]);
+        }
+        else
+        {
+            const double variance = sample.standardDeviations[i] * sample.standardDeviations[i];
+            axes[i].correct(values[i], variance, variance, i >= 3);
+            axes[i].correctVelocity(sample.velocity[j], 0.0001);
+        }
+    }
+    lastUpdate = sample.timestamp;
     return true;
 }
 
@@ -139,6 +234,8 @@ PoseKalmanFilter::StandardDeviations PoseKalmanFilter::temporalNoise(
     std::vector<Observation> observations;
     for (auto sample = samples.rbegin(); sample != samples.rend(); ++sample)
     {
+        if (sample->mode != ExternalMode::InternalOnly)
+            continue;
         if (sample->timestamp >= timestamp)
             continue;
         if (timestamp - sample->timestamp > std::chrono::seconds(1) || observations.size() >= 24)
@@ -221,4 +318,12 @@ std::optional<Pose3d> PoseKalmanFilter::poseAt(TimePoint timestamp) const
 std::optional<PoseKalmanFilter::TimePoint> PoseKalmanFilter::lastMeasurementTime() const
 {
     return lastUpdate;
+}
+
+bool PoseKalmanFilter::hasVisionAt(TimePoint timestamp) const
+{
+    return std::any_of(samples.begin(), samples.end(), [&](const Sample &sample)
+    {
+        return sample.timestamp == timestamp && sample.mode == ExternalMode::InternalOnly;
+    });
 }

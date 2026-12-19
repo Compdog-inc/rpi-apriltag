@@ -243,6 +243,7 @@ export default function DeviceWorkspace({ children }: { children: ReactNode }) {
                 onToggleCompact={() => setCompact(!compact)}
                 connectionStatus={connectionStatus}
                 online={connected && !stale}
+                robotOnline={connected && !stale && (state?.robot?.connected ?? false)}
                 onReconnect={reconnectNow}
             />
 

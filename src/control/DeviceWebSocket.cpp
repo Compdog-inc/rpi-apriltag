@@ -69,7 +69,7 @@ void DeviceWebSocket::publishCameraTelemetry(
         if (!inserted)
             return;
         static_cast<uWS::Loop *>(loop)->defer([this, cameraId]
-                                             {
+                                              {
                                                  std::string latest;
                                                  {
                                                      std::lock_guard lock(loopMutex);
@@ -80,8 +80,7 @@ void DeviceWebSocket::publishCameraTelemetry(
                                                      pendingCameraTelemetry.erase(pending);
                                                  }
                                                  if (broadcastCameraTelemetry)
-                                                     broadcastCameraTelemetry(cameraId, latest);
-                                             });
+                                                     broadcastCameraTelemetry(cameraId, latest); });
     }
 }
 
@@ -109,10 +108,8 @@ void DeviceWebSocket::run(std::stop_token stopToken)
         loop = eventLoop;
     }
     std::stop_callback stopOnRequest(stopToken, [eventLoop, &app]
-                                     {
-                                         eventLoop->defer([&app]
-                                                          { app.close(); });
-                                     });
+                                     { eventLoop->defer([&app]
+                                                        { app.close(); }); });
 
     broadcast = [&clients](const std::string &message)
     {
@@ -164,8 +161,7 @@ void DeviceWebSocket::run(std::stop_token stopToken)
                                       if (!state.is_null())
                                       {
                                           sendMessage(socket, stateMessage(state));
-                                      }
-                                  },
+                                      } },
                                   .message = [this, &updateSubscription](Socket *socket, std::string_view payload, uWS::OpCode opcode)
                                   {
                                       if (opcode != uWS::OpCode::BINARY)
@@ -223,11 +219,12 @@ void DeviceWebSocket::run(std::stop_token stopToken)
                                           const bool renamesCamera = type == "renameCamera";
                                           const bool maintenanceAction =
                                               type == "restartSoftware" || type == "rebootDevice";
+                                          const bool changesRobotSerialPort = type == "setRobotSerialPort";
                                           const std::string requestId =
                                               message.contains("requestId") && message["requestId"].is_string()
                                                   ? message["requestId"].get<std::string>() : std::string{};
                                           if (!changesSettings && !changesActivation &&
-                                              !importsSettings && !maintenanceAction && !renamesCamera)
+                                              !importsSettings && !maintenanceAction && !renamesCamera && !changesRobotSerialPort)
                                           {
                                               sendMessage(socket, {
                                                   {"type", "error"},
@@ -237,7 +234,7 @@ void DeviceWebSocket::run(std::stop_token stopToken)
                                           }
 
                                           if (!message.contains("requestId") || !message["requestId"].is_string() ||
-                                              ((!importsSettings && !maintenanceAction) &&
+                                              ((!importsSettings && !maintenanceAction && !changesRobotSerialPort) &&
                                                (!message.contains("cameraId") || !message["cameraId"].is_string())) ||
                                               ((changesSettings || importsSettings) &&
                                                (!message.contains("settings") || !message["settings"].is_object())) ||
@@ -259,19 +256,16 @@ void DeviceWebSocket::run(std::stop_token stopToken)
                                       catch (const nlohmann::json::exception &)
                                       {
                                           sendMessage(socket, {{"type", "error"}, {"message", "Invalid MessagePack message."}});
-                                      }
-                                  },
+                                      } },
                                   .close = [&clients, &updateSubscription](Socket *socket, int, std::string_view)
                                   {
                                       updateSubscription(socket, {});
-                                      clients.erase(std::remove(clients.begin(), clients.end(), socket), clients.end());
-                                  },
+                                      clients.erase(std::remove(clients.begin(), clients.end(), socket), clients.end()); },
                               })
         .get("/*", [&fileStreamer, logger](auto *response, auto *request)
              {
                  logger->trace("Serving file: {}", request->getUrl());
-                 fileStreamer.streamFile(response, request);
-             })
+                 fileStreamer.streamFile(response, request); })
         .listen(port, [listenPort = port, logger](auto *token)
                 {
                     if (token)
@@ -281,8 +275,7 @@ void DeviceWebSocket::run(std::stop_token stopToken)
                     else
                     {
                         logger->error("Unable to listen on port {}", listenPort);
-                    }
-                })
+                    } })
         .run();
 
     broadcast = {};
@@ -324,10 +317,9 @@ void DeviceWebSocket::publish(nlohmann::json state)
     if (loop != nullptr)
     {
         static_cast<uWS::Loop *>(loop)->defer([this, message]
-                                             {
+                                              {
                                                  if (broadcast)
-                                                     broadcast(message);
-                                             });
+                                                     broadcast(message); });
     }
 }
 
@@ -338,10 +330,9 @@ void DeviceWebSocket::respond(nlohmann::json message)
     if (loop != nullptr)
     {
         static_cast<uWS::Loop *>(loop)->defer([this, payload]
-                                             {
+                                              {
                                                  if (broadcast)
-                                                     broadcast(payload);
-                                             });
+                                                     broadcast(payload); });
     }
 }
 
@@ -361,10 +352,9 @@ void DeviceWebSocket::stallEventLoopForTesting()
     {
         std::lock_guard lock(loopMutex);
         static_cast<uWS::Loop *>(loop)->defer([started]
-                                             {
+                                              {
                                                  started->set_value();
-                                                 std::this_thread::sleep_for(std::chrono::seconds(1));
-                                             });
+                                                 std::this_thread::sleep_for(std::chrono::seconds(1)); });
     }
     ready.wait();
 }

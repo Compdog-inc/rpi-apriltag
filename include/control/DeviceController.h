@@ -10,6 +10,7 @@
 
 #include "control/CameraMatching.h"
 #include "control/DeviceState.h"
+#include "control/RobotLink.h"
 #include "pipeline/RobotPoseTracker.h"
 
 class DeviceWebSocket;
@@ -21,8 +22,8 @@ class DeviceController
 {
 public:
     DeviceController(CameraPreferencesMap preferences, std::filesystem::path configFile,
-                     std::shared_ptr<spdlog::logger> logger, MJPEGWriter &stream,
-                     DeviceWebSocket &webSocket, RealtimeTelemetryPublisher &telemetry,
+                     MJPEGWriter &stream, DeviceWebSocket &webSocket,
+                     RealtimeTelemetryPublisher &telemetry,
                      std::chrono::steady_clock::time_point processStarted);
 
     void start();
@@ -51,7 +52,9 @@ private:
     RealtimeTelemetryPublisher &realtimeTelemetry;
     std::chrono::steady_clock::time_point processStarted;
     RobotPoseTracker poseTracker;
+    RobotLink robotLink;
     std::unordered_set<std::string> connectedDevices;
+    std::vector<std::string> serialDevices;
     PipelineMap pipelines;
     std::vector<CameraIdentity> lastDiscoveredIdentities;
     ApriltagFieldLayout fieldLayout;

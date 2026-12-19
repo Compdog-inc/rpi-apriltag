@@ -17,6 +17,26 @@
     display: none;
 }
 
+.robotPort {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 16px;
+    color: #dfe5eb;
+    font-size: 11px;
+}
+
+.robotPort select {
+    min-width: 0;
+    flex: 1 1 220px;
+    padding: 9px;
+    color: var(--text);
+    border: 1px solid #35404b;
+    border-radius: 7px;
+    background: var(--surface-raised);
+}
+
 .maintenanceActions {
     display: flex;
     flex-wrap: wrap;

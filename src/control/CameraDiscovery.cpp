@@ -101,6 +101,14 @@ void DeviceController::discoverCameras()
 {
     try
     {
+        serialDevices = platform::getAvailableSerialDevices();
+    }
+    catch (const std::exception &error)
+    {
+        logger->error("Serial device discovery failed: {}", error.what());
+    }
+    try
+    {
         const auto devices = platform::getAvailableCameras();
         DiscoveryResult result = matchDiscoveredCameras(
             devices, preferences, logger, lastDiscoveredIdentities);

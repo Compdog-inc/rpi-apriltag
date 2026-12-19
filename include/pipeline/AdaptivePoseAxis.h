@@ -11,6 +11,8 @@ public:
     void predict(double elapsed, double evidenceDeviation, bool angular);
     double innovationDistance(double measurement, double variance, bool angular) const;
     void correct(double measurement, double variance, double evidenceVariance, bool angular);
+    void setVelocity(double velocity);
+    void correctVelocity(double velocity, double variance);
     double position(double dt, bool angular) const;
 
 private:

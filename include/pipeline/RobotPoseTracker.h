@@ -16,6 +16,13 @@ struct TrackedRobotPose
     std::string sourceCameraId;
 };
 
+struct RobotPoseMeasurement
+{
+    PoseKalmanFilter::TimePoint captureTime;
+    EstimatedRobotPose estimate;
+    std::string cameraId;
+};
+
 class RobotPoseTracker
 {
 public:
@@ -24,12 +31,29 @@ public:
                             std::vector<ApriltagPoseEstimate> &tagPoses,
                             const ApriltagDetectorSettings &settings,
                             ApriltagPoseEstimator &estimator);
+    using ExternalMode = PoseKalmanFilter::ExternalMode;
+    void setRobotMode(ExternalMode mode);
+    bool setRobotPose(PoseKalmanFilter::TimePoint timestamp, const Pose2d &pose,
+                      double forwardVelocity, double leftVelocity, double angularVelocity);
+    void clearRobotPose();
+    void clearCamera(const std::string &cameraId);
+    std::optional<RobotPoseMeasurement> takeMeasurement(PoseKalmanFilter::TimePoint now);
 
 private:
+    struct RobotPoseSample
+    {
+        PoseKalmanFilter::TimePoint timestamp;
+        Pose2d pose;
+        double angularVelocity;
+    };
     std::mutex mutex;
     PoseKalmanFilter filter;
     std::optional<EstimatedRobotPose> lastEstimate;
+    std::optional<PoseKalmanFilter::TimePoint> lastVisionTime;
     std::string lastCameraId;
     std::optional<PoseKalmanFilter::TimePoint> lastNoiseWarning;
     PoseObservationMatcher matcher;
+    std::optional<RobotPoseSample> robotPose;
+    ExternalMode externalMode = ExternalMode::InternalOnly;
+    std::optional<RobotPoseMeasurement> pendingMeasurement;
 };

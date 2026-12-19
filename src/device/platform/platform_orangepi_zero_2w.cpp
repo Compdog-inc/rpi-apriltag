@@ -207,6 +207,21 @@ namespace
 
 namespace platform
 {
+    std::vector<std::string> getAvailableSerialDevices()
+    {
+        const std::filesystem::path ttyRoot("/sys/class/tty");
+        std::vector<std::string> result;
+        for (const auto &entry : std::filesystem::directory_iterator(ttyRoot))
+        {
+            const auto device = std::filesystem::path("/dev") / entry.path().filename();
+            if (std::filesystem::exists(entry.path() / "device") &&
+                std::filesystem::is_character_file(device))
+                result.push_back(device.string());
+        }
+        std::sort(result.begin(), result.end());
+        return result;
+    }
+
     std::string getName()
     {
         return "Orange Pi Zero 2W";

@@ -15,6 +15,7 @@
 #   --no-cache                  Do not use cache images
 #   -o, --output-image <path>   Output image relative to workspace/output
 #   -c, --configure             Run CMake configure (default is skip if cache is used)
+#   -f, --frontend              Build frontend static export (default is skip if cache is used)
 #   -v, --verbose               Enable verbose output (default is quiet)
 #
 # Package options:
@@ -85,6 +86,7 @@ Shared options (build and package):
       --no-cache              Do not use cache images
   -o, --output-image <path>   Output image relative to output directory
   -c, --configure             Run CMake configure (default is skip if cache is used)
+  -f, --frontend              Build frontend static export (default is skip if cache is used)
 
 Package options:
       --no-trim               Skip image trimming
@@ -236,6 +238,7 @@ reset_build_environment() {
     unset BUILD_FROM_CACHE
     unset SKIP_CMAKE_CONFIGURE
     unset SKIP_PACKAGE_INSTALL
+    unset SKIP_FRONTEND_BUILD
     unset SKIP_IMAGE_COPY
     unset SKIP_IMAGE_SETUP
     unset SKIP_IMAGE_TRIM
@@ -282,6 +285,20 @@ configure_skip_cmake_configure() {
         vinfo "Skipping CMake configure"
     else
         vinfo "Running CMake configure"
+    fi
+}
+
+configure_frontend_build() {
+    local frontend="$1"
+
+    # Skip frontend build by default when building from cache
+    # --frontend explicitly enables frontend build
+
+    if is_cache_image "$BASE_IMAGE" && [[ "$frontend" == "0" ]]; then
+        export SKIP_FRONTEND_BUILD=1
+        vinfo "Skipping frontend build"
+    else
+        vinfo "Building frontend"
     fi
 }
 
@@ -332,6 +349,7 @@ clean() {
 build() {
     local use_cache="$1"
     local configure="$2"
+    local frontend="$3"
 
     start_timer
 
@@ -369,6 +387,7 @@ build() {
     configure_base_image_environment
     configure_image_copy
     configure_skip_cmake_configure "$configure"
+    configure_frontend_build "$frontend"
 
     run_build_script
 
@@ -379,9 +398,10 @@ build() {
 package() {
     local use_cache="$1"
     local configure="$2"
-    local no_trim="$3"
-    local no_compress="$4"
-    local keep_uncompressed="$5"
+    local frontend="$3"
+    local no_trim="$4"
+    local no_compress="$5"
+    local keep_uncompressed="$6"
 
     start_timer
 
@@ -411,6 +431,7 @@ package() {
     configure_base_image_environment
     configure_image_copy
     configure_skip_cmake_configure "$configure"
+    configure_frontend_build "$frontend"
 
     # Trimming
     if [[ "$no_trim" == "1" ]]; then
@@ -499,12 +520,18 @@ case "$TARGET" in
         NO_TRIM=0
         NO_COMPRESS=0
         KEEP_UNCOMPRESSED=0
+        FRONTEND=0
 
         while [[ $# -gt 0 ]]; do
             case "$1" in
 
                 -v|--verbose)
                     VERBOSE=1
+                    shift
+                    ;;
+
+                -f|--frontend)
+                    FRONTEND=1
                     shift
                     ;;
 
@@ -566,10 +593,10 @@ case "$TARGET" in
         done
 
         if [[ "$TARGET" == "build" ]]; then
-            build "$((1 - NO_CACHE))" "$CONFIGURE"
+            build "$((1 - NO_CACHE))" "$CONFIGURE" "$FRONTEND"
         else
             load_version
-            package "$((1 - NO_CACHE))" "$CONFIGURE" "$NO_TRIM" "$NO_COMPRESS" "$KEEP_UNCOMPRESSED"
+            package "$((1 - NO_CACHE))" "$CONFIGURE" "$FRONTEND" "$NO_TRIM" "$NO_COMPRESS" "$KEEP_UNCOMPRESSED"
         fi
         ;;
 

@@ -19,6 +19,14 @@ namespace Logger
 namespace platform
 {
     std::string getName() { return "test"; }
+    std::vector<std::string> getAvailableSerialDevices()
+    {
+#ifdef _WIN32
+        return {"COM3", "COM12"};
+#else
+        return {"/dev/ttyUSB0", "/dev/ttyACM0"};
+#endif
+    }
     SystemTelemetry getSystemTelemetry() { return {}; }
     std::vector<CameraDevice> getAvailableCameras()
     {
