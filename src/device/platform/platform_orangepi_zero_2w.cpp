@@ -433,9 +433,9 @@ namespace platform
     {
         std::vector<char *> argv;
         argv.reserve(args.size() + 1);
-        for (auto &arg : args)
+        for (const auto &arg : args)
         {
-            argv.push_back(arg.data());
+            argv.push_back(const_cast<char *>(arg.c_str()));
         }
         argv.push_back(nullptr);
 
