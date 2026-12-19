@@ -1,9 +1,4 @@
-// Three 0.187 does not bundle TypeScript declarations; the host need not install @types/three.
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore -- optional external declarations
 import * as THREE from "three";
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore -- optional external declarations
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import {
     CIRCLE21H7_BORDER,
@@ -21,17 +16,26 @@ export const views = [
     "Top-Down Target Pose in Camera Space",
     "Top-Down Camera Pose in Target Space",
 ] as const;
-export type View = typeof views[number];
+export type View = (typeof views)[number];
 type Target = PoseViewer3DProps["targets"][number] & { pose3d: PoseTransform };
 
-const isPose = (pose: PoseTransform | null | undefined): pose is PoseTransform =>
-    !!pose && [pose.x, pose.y, pose.z, pose.roll, pose.pitch, pose.yaw].every(Number.isFinite);
-const validId = (id: number) => Number.isInteger(id) && id >= 0 && id < CIRCLE21H7_COUNT;
+const isPose = (
+    pose: PoseTransform | null | undefined,
+): pose is PoseTransform =>
+    !!pose &&
+    [pose.x, pose.y, pose.z, pose.roll, pose.pitch, pose.yaw].every(
+        Number.isFinite,
+    );
+const validId = (id: number) =>
+    Number.isInteger(id) && id >= 0 && id < CIRCLE21H7_COUNT;
 
 // NWU (forward, left, up) maps to Three (right, up, backward) as (x, z, -y).
 // The native Euler convention is Rz(yaw) * Ry(pitch) * Rx(roll).
 function poseMatrix(pose: PoseTransform) {
-    const basis = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
+    const basis = new THREE.Quaternion().setFromAxisAngle(
+        new THREE.Vector3(1, 0, 0),
+        -Math.PI / 2,
+    );
     const rotation = new THREE.Quaternion().setFromEuler(
         new THREE.Euler(pose.roll, pose.pitch, pose.yaw, "ZYX"),
     );
@@ -43,18 +47,25 @@ function poseMatrix(pose: PoseTransform) {
     );
 }
 
-function setMatrix(object: InstanceType<typeof THREE.Object3D>, matrix: InstanceType<typeof THREE.Matrix4>) {
+function setMatrix(
+    object: InstanceType<typeof THREE.Object3D>,
+    matrix: InstanceType<typeof THREE.Matrix4>,
+) {
     object.matrixAutoUpdate = false;
     object.matrix.copy(matrix);
 }
 
 export function disposeTree(root: InstanceType<typeof THREE.Object3D>) {
-    root.traverse((object: {
-        geometry?: { dispose: () => void };
-        material?: { dispose: () => void } | { dispose: () => void }[];
-    }) => {
-        object.geometry?.dispose();
-        const materials = Array.isArray(object.material) ? object.material : [object.material];
+    root.traverse((object) => {
+        const disposable = object as THREE.Object3D & {
+            geometry?: { dispose: () => void };
+            material?: { dispose: () => void } | { dispose: () => void }[];
+        };
+
+        disposable.geometry?.dispose();
+        const materials = Array.isArray(disposable.material)
+            ? disposable.material
+            : [disposable.material];
         materials.forEach((material) => material?.dispose());
     });
 }
@@ -68,15 +79,25 @@ function makeCameraModel() {
         new THREE.MeshStandardMaterial({ color: 0x303030, roughness: 0.5 }),
     );
     group.add(body);
-    const lensGeometry = new THREE.CylinderGeometry(0.0065, 0.0065, lensLength, 20);
-    lensGeometry.groups[2].materialIndex = 0;
-    const lens = new THREE.Mesh(
-        lensGeometry,
-        [
-            new THREE.MeshStandardMaterial({ color: 0x242424, metalness: 0.3, roughness: 0.5 }),
-            new THREE.MeshStandardMaterial({ color: 0x168fd1, metalness: 0.3, roughness: 0.2 }),
-        ],
+    const lensGeometry = new THREE.CylinderGeometry(
+        0.0065,
+        0.0065,
+        lensLength,
+        20,
     );
+    lensGeometry.groups[2].materialIndex = 0;
+    const lens = new THREE.Mesh(lensGeometry, [
+        new THREE.MeshStandardMaterial({
+            color: 0x242424,
+            metalness: 0.3,
+            roughness: 0.5,
+        }),
+        new THREE.MeshStandardMaterial({
+            color: 0x168fd1,
+            metalness: 0.3,
+            roughness: 0.2,
+        }),
+    ]);
     lens.rotation.z = -Math.PI / 2;
     lens.position.x = (bodyThickness + lensLength) / 2;
     group.add(lens);
@@ -93,24 +114,43 @@ function makeRobot(robotToCamera: PoseTransform) {
     for (const side of [-1, 1]) {
         const endRail = new THREE.Mesh(
             new THREE.BoxGeometry(railWidth, 0.065, size),
-            new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.6, metalness: 0.15 }),
+            new THREE.MeshStandardMaterial({
+                color: 0x2563eb,
+                roughness: 0.6,
+                metalness: 0.15,
+            }),
         );
-        endRail.position.set(side * (size - railWidth) / 2, 0.0325, 0);
+        endRail.position.set((side * (size - railWidth)) / 2, 0.0325, 0);
         robot.add(endRail);
         const sideRail = new THREE.Mesh(
             new THREE.BoxGeometry(size - 2 * railWidth, 0.065, railWidth),
-            new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.6, metalness: 0.15 }),
+            new THREE.MeshStandardMaterial({
+                color: 0x2563eb,
+                roughness: 0.6,
+                metalness: 0.15,
+            }),
         );
-        sideRail.position.set(0, 0.0325, side * (size - railWidth) / 2);
+        sideRail.position.set(0, 0.0325, (side * (size - railWidth)) / 2);
         robot.add(sideRail);
         for (const position of [-1, 0, 1]) {
             const wheel = new THREE.Mesh(
-                new THREE.CylinderGeometry(wheelRadius, wheelRadius, wheelThickness, 24),
-                new THREE.MeshStandardMaterial({ color: 0x18202d, roughness: 0.85 }),
+                new THREE.CylinderGeometry(
+                    wheelRadius,
+                    wheelRadius,
+                    wheelThickness,
+                    24,
+                ),
+                new THREE.MeshStandardMaterial({
+                    color: 0x18202d,
+                    roughness: 0.85,
+                }),
             );
             wheel.rotation.x = Math.PI / 2;
-            wheel.position.set(position * wheelSpacing, wheelRadius,
-                side * (size / 2 - railWidth - wheelThickness / 2));
+            wheel.position.set(
+                position * wheelSpacing,
+                wheelRadius,
+                side * (size / 2 - railWidth - wheelThickness / 2),
+            );
             robot.add(wheel);
         }
     }
@@ -126,13 +166,17 @@ function makeRobot(robotToCamera: PoseTransform) {
     return robot;
 }
 
-function makeTag(id: number, tagSizeMeters: number, atlas: InstanceType<typeof THREE.Texture>) {
+function makeTag(
+    id: number,
+    tagSizeMeters: number,
+    atlas: InstanceType<typeof THREE.Texture>,
+) {
     // The reported physical size is width_at_border; the atlas includes a 2-pixel margin.
-    const size = tagSizeMeters * CIRCLE21H7_PIXELS / CIRCLE21H7_BORDER;
+    const size = (tagSizeMeters * CIRCLE21H7_PIXELS) / CIRCLE21H7_BORDER;
     const thickness = tagSizeMeters / CIRCLE21H7_BORDER;
     const geometry = new THREE.BoxGeometry(size, size, thickness);
     geometry.translate(0, 0, -thickness / 2);
-    geometry.groups.forEach((group: { materialIndex: number }) => {
+    geometry.groups.forEach((group) => {
         group.materialIndex = group.materialIndex === 4 ? 1 : 0;
     });
     const uv = geometry.attributes.uv;
@@ -158,15 +202,34 @@ function makeGrid(size: number, divisions: number) {
     const colors: number[] = [];
     const centerTolerance = size * 1e-6;
     for (let i = 0; i < position.count; i += 2) {
-        if ((Math.abs(position.getX(i)) < centerTolerance && Math.abs(position.getX(i + 1)) < centerTolerance) ||
-            (Math.abs(position.getZ(i)) < centerTolerance && Math.abs(position.getZ(i + 1)) < centerTolerance)) continue;
+        if (
+            (Math.abs(position.getX(i)) < centerTolerance &&
+                Math.abs(position.getX(i + 1)) < centerTolerance) ||
+            (Math.abs(position.getZ(i)) < centerTolerance &&
+                Math.abs(position.getZ(i + 1)) < centerTolerance)
+        )
+            continue;
         for (const vertex of [i, i + 1]) {
-            positions.push(position.getX(vertex), position.getY(vertex), position.getZ(vertex));
-            colors.push(color.getX(vertex), color.getY(vertex), color.getZ(vertex));
+            positions.push(
+                position.getX(vertex),
+                position.getY(vertex),
+                position.getZ(vertex),
+            );
+            colors.push(
+                color.getX(vertex),
+                color.getY(vertex),
+                color.getZ(vertex),
+            );
         }
     }
-    grid.geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-    grid.geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+    grid.geometry.setAttribute(
+        "position",
+        new THREE.Float32BufferAttribute(positions, 3),
+    );
+    grid.geometry.setAttribute(
+        "color",
+        new THREE.Float32BufferAttribute(colors, 3),
+    );
     return grid;
 }
 
@@ -184,7 +247,10 @@ function addGround(
         const ground = new THREE.Mesh(
             new THREE.PlaneGeometry(imageSize, imageSize),
             new THREE.MeshStandardMaterial({
-                color: 0xffffff, roughness: 1, side: THREE.DoubleSide, map: fieldTexture,
+                color: 0xffffff,
+                roughness: 1,
+                side: THREE.DoubleSide,
+                map: fieldTexture,
             }),
         );
         ground.rotation.x = -Math.PI / 2;
@@ -204,15 +270,21 @@ function addGround(
     }
     const halfSize = size / 2;
     const centerPoints = [
-        new THREE.Vector3(-halfSize, -0.001, 0), new THREE.Vector3(0, -0.001, 0),
-        new THREE.Vector3(axisLength, -0.001, 0), new THREE.Vector3(halfSize, -0.001, 0),
-        new THREE.Vector3(0, -0.001, -halfSize), new THREE.Vector3(0, -0.001, -axisLength),
-        new THREE.Vector3(0, -0.001, 0), new THREE.Vector3(0, -0.001, halfSize),
+        new THREE.Vector3(-halfSize, -0.001, 0),
+        new THREE.Vector3(0, -0.001, 0),
+        new THREE.Vector3(axisLength, -0.001, 0),
+        new THREE.Vector3(halfSize, -0.001, 0),
+        new THREE.Vector3(0, -0.001, -halfSize),
+        new THREE.Vector3(0, -0.001, -axisLength),
+        new THREE.Vector3(0, -0.001, 0),
+        new THREE.Vector3(0, -0.001, halfSize),
     ];
     if (!field && !topDown) {
         centerPoints.push(
-            new THREE.Vector3(0, -halfSize, 0), new THREE.Vector3(0, 0, 0),
-            new THREE.Vector3(0, axisLength, 0), new THREE.Vector3(0, halfSize, 0),
+            new THREE.Vector3(0, -halfSize, 0),
+            new THREE.Vector3(0, 0, 0),
+            new THREE.Vector3(0, axisLength, 0),
+            new THREE.Vector3(0, halfSize, 0),
         );
     }
     const centerLines = new THREE.LineSegments(
@@ -227,9 +299,12 @@ function addGround(
 }
 
 function usedFieldTags(props: PoseViewer3DProps) {
-    return props.fieldTags.filter((tag) => props.robotPose?.usedTags?.some((used) =>
-        used.id === tag.id && used.discriminator === tag.discriminator,
-    ));
+    return props.fieldTags.filter((tag) =>
+        props.robotPose?.usedTags?.some(
+            (used) =>
+                used.id === tag.id && used.discriminator === tag.discriminator,
+        ),
+    );
 }
 
 export type SceneState = {
@@ -243,7 +318,11 @@ export type SceneState = {
     view: View | null;
 };
 
-export function updateScene(state: SceneState, props: PoseViewer3DProps, view: View) {
+export function updateScene(
+    state: SceneState,
+    props: PoseViewer3DProps,
+    view: View,
+) {
     state.scene.remove(state.content);
     disposeTree(state.content);
     const content = new THREE.Group();
@@ -256,13 +335,22 @@ export function updateScene(state: SceneState, props: PoseViewer3DProps, view: V
     const robotSpace = view === "Target Pose in Robot Space";
     const cameraSpace = view === "Target Pose in Camera Space";
     const robotInTarget = view === "Robot Pose in Target Space";
-    const detections = props.targets.filter((target): target is Target => isPose(target.pose3d));
-    const tagSize = Number.isFinite(props.tagSizeMeters) && props.tagSizeMeters > 0
-        ? props.tagSizeMeters : 0;
-    const cameraTransform = isPose(props.robotToCamera) ? poseMatrix(props.robotToCamera) : null;
-    const sightLineTransform = props.sightLineCamera === undefined
-        ? cameraTransform
-        : isPose(props.sightLineCamera) ? poseMatrix(props.sightLineCamera) : null;
+    const detections = props.targets.filter((target): target is Target =>
+        isPose(target.pose3d),
+    );
+    const tagSize =
+        Number.isFinite(props.tagSizeMeters) && props.tagSizeMeters > 0
+            ? props.tagSizeMeters
+            : 0;
+    const cameraTransform = isPose(props.robotToCamera)
+        ? poseMatrix(props.robotToCamera)
+        : null;
+    const sightLineTransform =
+        props.sightLineCamera === undefined
+            ? cameraTransform
+            : isPose(props.sightLineCamera)
+              ? poseMatrix(props.sightLineCamera)
+              : null;
 
     addGround(content, field, topDown, state.fieldTexture);
     const addTag = (id: number, matrix: InstanceType<typeof THREE.Matrix4>) => {
@@ -279,9 +367,16 @@ export function updateScene(state: SceneState, props: PoseViewer3DProps, view: V
         if (isPose(props.rawRobotPose)) {
             const rawPole = new THREE.Mesh(
                 new THREE.CylinderGeometry(0.024, 0.024, 0.2, 16),
-                new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.5 }),
+                new THREE.MeshStandardMaterial({
+                    color: 0xf97316,
+                    roughness: 0.5,
+                }),
             );
-            rawPole.position.set(props.rawRobotPose.x, 0.1, -props.rawRobotPose.y);
+            rawPole.position.set(
+                props.rawRobotPose.x,
+                0.1,
+                -props.rawRobotPose.y,
+            );
             content.add(rawPole);
         }
         if (isPose(props.robotPose) && cameraTransform) {
@@ -291,19 +386,34 @@ export function updateScene(state: SceneState, props: PoseViewer3DProps, view: V
             content.add(robot);
             const pole = new THREE.Mesh(
                 new THREE.CylinderGeometry(0.012, 0.012, 0.4, 16),
-                new THREE.MeshStandardMaterial({ color: 0x67e8f9, roughness: 0.5 }),
+                new THREE.MeshStandardMaterial({
+                    color: 0x67e8f9,
+                    roughness: 0.5,
+                }),
             );
             pole.position.set(props.robotPose.x, 0.2, -props.robotPose.y);
             content.add(pole);
             if (sightLineTransform) {
-                const cameraPosition = new THREE.Vector3().setFromMatrixPosition(
-                    robotTransform.clone().multiply(sightLineTransform),
-                );
+                const cameraPosition =
+                    new THREE.Vector3().setFromMatrixPosition(
+                        robotTransform.clone().multiply(sightLineTransform),
+                    );
                 usedFieldTags(props).forEach((tag) => {
                     if (!isPose(tag.pose)) return;
-                    const tagPosition = new THREE.Vector3().setFromMatrixPosition(poseMatrix(tag.pose));
-                    const geometry = new THREE.BufferGeometry().setFromPoints([cameraPosition, tagPosition]);
-                    content.add(new THREE.Line(geometry, new THREE.LineBasicMaterial({ color: 0x67e8f9 })));
+                    const tagPosition =
+                        new THREE.Vector3().setFromMatrixPosition(
+                            poseMatrix(tag.pose),
+                        );
+                    const geometry = new THREE.BufferGeometry().setFromPoints([
+                        cameraPosition,
+                        tagPosition,
+                    ]);
+                    content.add(
+                        new THREE.Line(
+                            geometry,
+                            new THREE.LineBasicMaterial({ color: 0x67e8f9 }),
+                        ),
+                    );
                 });
             }
         }
@@ -315,7 +425,12 @@ export function updateScene(state: SceneState, props: PoseViewer3DProps, view: V
             const cameraInTarget = poseMatrix(target.pose3d).invert();
             if (robotInTarget && cameraTransform) {
                 const robot = makeRobot(props.robotToCamera);
-                setMatrix(robot, cameraInTarget.clone().multiply(cameraTransform.clone().invert()));
+                setMatrix(
+                    robot,
+                    cameraInTarget
+                        .clone()
+                        .multiply(cameraTransform.clone().invert()),
+                );
                 content.add(robot);
             } else if (!robotInTarget) {
                 const camera = makeCameraModel();
@@ -332,7 +447,12 @@ export function updateScene(state: SceneState, props: PoseViewer3DProps, view: V
         detections.forEach((target) => {
             if (robotSpace && !cameraTransform) return;
             const transform = poseMatrix(target.pose3d);
-            addTag(target.id, robotSpace ? cameraTransform!.clone().multiply(transform) : transform);
+            addTag(
+                target.id,
+                robotSpace
+                    ? cameraTransform!.clone().multiply(transform)
+                    : transform,
+            );
         });
     }
 
@@ -350,7 +470,11 @@ export function updateScene(state: SceneState, props: PoseViewer3DProps, view: V
             state.controls.target.set(0.35, 0.1, 0);
         } else {
             state.camera.up.set(0, 1, 0);
-            state.camera.position.set(field ? 2 : 1.2, field ? 1.9 : 1, field ? 2 : 1.2);
+            state.camera.position.set(
+                field ? 2 : 1.2,
+                field ? 1.9 : 1,
+                field ? 2 : 1.2,
+            );
         }
         state.controls.update();
     }

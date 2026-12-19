@@ -1,15 +1,16 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-// Three 0.187 does not bundle TypeScript declarations; the host need not install @types/three.
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore -- optional external declarations
 import * as THREE from "three";
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore -- optional external declarations
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { makeCircle21h7Atlas } from "./circle21h7";
-import { disposeTree, updateScene, views, type SceneState, type View } from "./PoseViewer3DScene";
+import {
+    disposeTree,
+    updateScene,
+    views,
+    type SceneState,
+    type View,
+} from "./PoseViewer3DScene";
 import styles from "./PoseViewer3D.module.css";
 import placeholderStyles from "./PoseViewer3DPlaceholder.module.css";
 
@@ -24,8 +25,16 @@ export type PoseTransform = {
 
 export type PoseViewer3DProps = {
     enabled: boolean;
-    targets: { id: number; discriminator?: number; pose3d?: PoseTransform | null }[];
-    robotPose: (PoseTransform & { usedTags?: { id: number; discriminator: number }[] }) | null;
+    targets: {
+        id: number;
+        discriminator?: number;
+        pose3d?: PoseTransform | null;
+    }[];
+    robotPose:
+        | (PoseTransform & {
+              usedTags?: { id: number; discriminator: number }[];
+          })
+        | null;
     rawRobotPose?: PoseTransform | null;
     robotToCamera: PoseTransform;
     sightLineCamera?: PoseTransform | null;
@@ -54,11 +63,17 @@ export default function PoseViewer3D(props: PoseViewer3DProps) {
         let observer: ResizeObserver | undefined;
         let disposed = false;
         try {
-            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+            renderer = new THREE.WebGLRenderer({
+                antialias: true,
+                alpha: false,
+            });
             renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
             renderer.setClearColor(0x101010);
             renderer.domElement.tabIndex = 0;
-            renderer.domElement.setAttribute("aria-label", "3D pose visualization. Drag to orbit, scroll to zoom, and use arrow keys to pan.");
+            renderer.domElement.setAttribute(
+                "aria-label",
+                "3D pose visualization. Drag to orbit, scroll to zoom, and use arrow keys to pan.",
+            );
             mount.appendChild(renderer.domElement);
             const scene = new THREE.Scene();
             const camera = new THREE.PerspectiveCamera(45, 1, 0.01, 1000);
@@ -84,7 +99,8 @@ export default function PoseViewer3D(props: PoseViewer3DProps) {
                 undefined,
                 () => {
                     if (!disposed && errorElement) {
-                        errorElement.textContent = "Could not load the field image.";
+                        errorElement.textContent =
+                            "Could not load the field image.";
                     }
                 },
             );
@@ -92,7 +108,14 @@ export default function PoseViewer3D(props: PoseViewer3DProps) {
             const content = new THREE.Group();
             scene.add(content);
             const state: SceneState = {
-                renderer, scene, camera, controls, content, atlas, fieldTexture, view: null,
+                renderer,
+                scene,
+                camera,
+                controls,
+                content,
+                atlas,
+                fieldTexture,
+                view: null,
             };
             sceneRef.current = state;
             const resize = () => {
@@ -112,7 +135,9 @@ export default function PoseViewer3D(props: PoseViewer3DProps) {
             };
             render();
         } catch {
-            if (errorElement) errorElement.textContent = "3D visualization is unavailable in this browser.";
+            if (errorElement)
+                errorElement.textContent =
+                    "3D visualization is unavailable in this browser.";
         }
         return () => {
             disposed = true;
@@ -130,15 +155,22 @@ export default function PoseViewer3D(props: PoseViewer3DProps) {
     }, [props.enabled]);
 
     useEffect(() => {
-        if (props.enabled && sceneRef.current) updateScene(sceneRef.current, props, view);
+        if (props.enabled && sceneRef.current)
+            updateScene(sceneRef.current, props, view);
     }, [props, view]);
 
     if (!props.enabled) {
         return (
             <div className={placeholderStyles.placeholder}>
                 <div className={placeholderStyles.content}>
-                    <span role="status">3D mode required to view pose visualization.</span>
-                    <button type="button" onClick={props.onEnable} disabled={props.enableDisabled || !props.onEnable}>
+                    <span role="status">
+                        3D mode required to view pose visualization.
+                    </span>
+                    <button
+                        type="button"
+                        onClick={props.onEnable}
+                        disabled={props.enableDisabled || !props.onEnable}
+                    >
                         Enable 3D mode
                     </button>
                 </div>
@@ -149,8 +181,16 @@ export default function PoseViewer3D(props: PoseViewer3DProps) {
         <section className={styles.viewer} aria-label="3D pose viewer">
             <div className={styles.toolbar}>
                 <label htmlFor={selectId}>View</label>
-                <select id={selectId} value={view} onChange={(event) => setView(event.target.value as View)}>
-                    {views.map((option) => <option key={option} value={option}>{option}</option>)}
+                <select
+                    id={selectId}
+                    value={view}
+                    onChange={(event) => setView(event.target.value as View)}
+                >
+                    {views.map((option) => (
+                        <option key={option} value={option}>
+                            {option}
+                        </option>
+                    ))}
                 </select>
             </div>
             <div className={styles.canvasWrap}>

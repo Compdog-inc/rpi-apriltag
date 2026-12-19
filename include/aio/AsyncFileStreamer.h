@@ -63,7 +63,19 @@ public:
         if (it == asyncFileReaders.end())
         {
             logger->error("Did not find file: {}", url);
-            res->writeStatus("404 Not Found")->end();
+            res->writeStatus("404 Not Found");
+
+            auto itNotFound = asyncFileReaders.find("/404.html");
+            if (itNotFound != asyncFileReaders.end())
+            {
+                res->writeHeader("Content-Type", "text/html");
+                streamFile(res, itNotFound->second);
+            }
+            else
+            {
+                logger->warn("Couldn't find 404.html, returning empty response");
+                res->end();
+            }
         }
         else
         {
