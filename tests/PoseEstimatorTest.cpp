@@ -2,6 +2,7 @@
 #include "pipeline/PoseKalmanFilter.h"
 #include "pipeline/PoseMeasurementNoise.h"
 #include "pipeline/RobotPoseTracker.h"
+#include "math/util/MathUtils.h"
 
 #include <cmath>
 #include <numbers>
@@ -28,6 +29,25 @@ CalibratedCamera::CalibratedCamera(Camera &&camera, Transform3d transform,
 CalibratedCamera::~CalibratedCamera() = default;
 int16_t CalibratedCamera::getWidth() const { return 640; }
 int16_t CalibratedCamera::getHeight() const { return 480; }
+
+void makeImageCorners(CameraDetectionObject &detection, const CalibratedCamera &camera,
+                      const ApriltagFieldLayout &layout, uint8_t discriminator,
+                      const Pose3d &robotPose, double pixelError = 0.5)
+{
+    const auto corners = layout.getFieldTagCorners(detection.id, discriminator).value();
+    const auto cameraPose = Pose3d(robotPose).wpilibPlus(camera.getRobotToCamera());
+    const auto extrinsic = convertNWUToEDN(Transform3d(cameraPose, Pose3d()));
+    const auto rotation = extrinsic.getRotation().toVector();
+    const auto translation = extrinsic.getTranslation().getVector();
+    std::vector<cv::Point3f> points(corners.begin(), corners.end());
+    std::vector<cv::Point2f> image;
+    cv::projectPoints(points, cv::Vec3d(rotation.x(), rotation.y(), rotation.z()),
+                      cv::Vec3d(translation.x(), translation.y(), translation.z()),
+                      camera.getCameraMatrix(), camera.getDistortionCoeffs(), image);
+    for (size_t i = 0; i < 4; ++i)
+        detection.corners[(i + 2) % 4] = {image[i].x + (i % 2 ? pixelError : -pixelError),
+                                        image[i].y + (i < 2 ? pixelError : -pixelError)};
+}
 
 bool hasTags(const std::optional<EstimatedRobotPose> &pose,
              std::initializer_list<std::pair<uint8_t, uint8_t>> expected)
@@ -103,6 +123,7 @@ bool testSharedTracker(CalibratedCamera &camera)
     const auto start = PoseKalmanFilter::TimePoint{10s};
     const Transform3d original(Translation3d(1_m, 0_m, 0_m), Rotation3d());
     const Transform3d alternate(Translation3d(0.8_m, 0_m, 0_m), Rotation3d());
+    makeImageCorners(update.objects[0], camera, layout, 1, Pose3d());
     update.captureTime = start;
     std::vector<ApriltagPoseEstimate> first{{2, original, 1.0, alternate, 1.01, 0}};
     const auto initial = tracker.update("first", camera, update, first, settings, estimator);
@@ -118,6 +139,7 @@ bool testSharedTracker(CalibratedCamera &camera)
 
     update.captureTime = start + 50ms;
     const Transform3d secondCameraTag(Pose3d(0.1_m, 0_m, 0_m, Rotation3d()), fieldB);
+    makeImageCorners(update.objects[0], camera, layout, 2, Pose3d(0.1_m, 0_m, 0_m, Rotation3d()));
     std::vector<ApriltagPoseEstimate> second{{2, secondCameraTag, 0.5, Transform3d(), -1.0, 0}};
     const auto shared = tracker.update("second", camera, update, second, settings, estimator);
     if (!shared.raw || !shared.filtered || second[0].discriminator != 2 ||
@@ -127,6 +149,7 @@ bool testSharedTracker(CalibratedCamera &camera)
         return false;
 
     update.captureTime = start + 200ms;
+    makeImageCorners(update.objects[0], camera, layout, 1, Pose3d());
     update.objects.push_back(CameraDetectionObject{});
     update.objects[1].id = 9;
     settings.singleTagPoseAlgorithm = "lowestAmbiguity";
@@ -141,6 +164,7 @@ bool testSharedTracker(CalibratedCamera &camera)
         return false;
     update.captureTime = start + 300ms;
     std::vector<ApriltagPoseEstimate> clearAlternative{{2, alternate, 0.01, original, 1e6, 0}};
+    makeImageCorners(update.objects[0], camera, layout, 1, Pose3d(0.2_m, 0_m, 0_m, Rotation3d()));
     tracker.update("first", camera, update, clearAlternative, settings, estimator);
     if (std::abs(clearAlternative[0].poseBest.getX().value() - 0.8) >= 1e-6)
         return false;
@@ -148,6 +172,8 @@ bool testSharedTracker(CalibratedCamera &camera)
     update.captureTime = start + 400ms;
     update.objects[1].id = 2;
     const Transform3d fieldBFromOrigin(Pose3d(), fieldB);
+    makeImageCorners(update.objects[0], camera, layout, 1, Pose3d());
+    makeImageCorners(update.objects[1], camera, layout, 2, Pose3d());
     std::vector<ApriltagPoseEstimate> simultaneous{
         {2, original, 0.2, Transform3d(), -1.0, 0},
         {2, fieldBFromOrigin, 0.2, Transform3d(), -1.0, 1},
@@ -177,23 +203,371 @@ bool testSharedTracker(CalibratedCamera &camera)
 
 bool testMeasurementNoise(const CalibratedCamera &camera)
 {
+    const ApriltagFieldLayout layout({
+        {2, 1, Pose3d(2_m, 0_m, 0_m, Rotation3d())},
+        {3, 1, Pose3d(2_m, 0.4_m, 0_m, Rotation3d())},
+    }, 0.1_m);
     CameraDetectionObject detection{};
     detection.id = 2;
-    detection.area = 0.04;
+    makeImageCorners(detection, camera, layout, 1, Pose3d(), 0.05);
     EstimatedRobotPose estimate{
         .pose = Pose3d(), .timestamp = 0_s, .usedTags = {{detection, 1}},
-        .averageTagDistance = 1_m,
+        .averageTagDistance = 2_m,
     };
-    std::vector<ApriltagPoseEstimate> tags{{2, Transform3d(), 0.5, Transform3d(), -1.0, 0}};
+    const auto close = estimatePoseMeasurementNoise(estimate, camera, layout);
+    makeImageCorners(estimate.usedTags[0].detection, camera, layout, 1, Pose3d(), 0.1);
+    const auto noisy = estimatePoseMeasurementNoise(estimate, camera, layout);
+    estimate.pose = Pose3d(-2_m, 0_m, 0_m, Rotation3d());
+    makeImageCorners(estimate.usedTags[0].detection, camera, layout, 1, estimate.pose, 0.05);
+    const auto distant = estimatePoseMeasurementNoise(estimate, camera, layout);
+    estimate.pose = Pose3d();
+    estimate.usedTags[0].detection = detection;
+    CameraDetectionObject other{};
+    other.id = 3;
+    makeImageCorners(other, camera, layout, 1, estimate.pose, 0.05);
+    estimate.usedTags.push_back({other, 1});
+    const auto multiple = estimatePoseMeasurementNoise(estimate, camera, layout);
+    estimate.usedTags[0].detection.corners[0].first = std::numeric_limits<double>::quiet_NaN();
+    const auto invalid = estimatePoseMeasurementNoise(estimate, camera, layout);
+    return close && noisy && distant && multiple && !invalid &&
+           (*noisy)[0] > (*close)[0] * 1.9 &&
+           (*distant)[0] > (*close)[0] &&
+           (*multiple)[0] < (*close)[0];
+}
+
+bool testNoiseBounds(const CalibratedCamera &camera)
+{
+    const ApriltagFieldLayout layout({{2, 1, Pose3d(2_m, 0_m, 0_m, Rotation3d())}}, 0.1_m);
+    EstimatedRobotPose estimate{
+        .pose = Pose3d(), .timestamp = 0_s, .usedTags = {{CameraDetectionObject{}, 1}},
+        .averageTagDistance = 2_m,
+    };
+    auto &detection = estimate.usedTags[0].detection;
+    detection.id = 2;
+    makeImageCorners(detection, camera, layout, 1, estimate.pose, 0.0);
+    const auto minimum = estimatePoseMeasurementNoise(estimate, camera, layout);
+    makeImageCorners(detection, camera, layout, 1, estimate.pose, 100.0);
+    const auto maximum = estimatePoseMeasurementNoise(estimate, camera, layout);
+    if (!minimum || !maximum)
+        return false;
+    for (size_t i = 0; i < 6; ++i)
+    {
+        const double lower = i < 3 ? 0.0005 : 0.05 * std::numbers::pi / 180.0;
+        const double upper = i < 3 ? 0.05 : 5.0 * std::numbers::pi / 180.0;
+        if (std::abs((*minimum)[i] - lower) > 1e-10 ||
+            std::abs((*maximum)[i] - upper) > 1e-10)
+            return false;
+    }
+    return true;
+}
+
+bool testAmbiguityNoise(const CalibratedCamera &camera)
+{
+    const ApriltagFieldLayout layout({{2, 1, Pose3d(2_m, 0_m, 0_m, Rotation3d())}}, 0.1_m);
+    EstimatedRobotPose estimate{
+        .pose = Pose3d(), .timestamp = 0_s, .usedTags = {{CameraDetectionObject{}, 1}},
+        .averageTagDistance = 2_m,
+    };
+    auto &detection = estimate.usedTags[0].detection;
+    detection.id = 2;
+    makeImageCorners(detection, camera, layout, 1, estimate.pose, 0.05);
+    const Transform3d best(Translation3d(2_m, 0_m, 0_m), Rotation3d());
+    const Transform3d alternate(Translation3d(2.1_m, 0_m, 0_m), Rotation3d());
+    std::vector<ApriltagPoseEstimate> tags{{2, best, 0.8, alternate, 1.0, 0}};
     tags[0].discriminator = 1;
-    const auto close = estimatePoseMeasurementNoise(estimate, tags, camera);
-    estimate.averageTagDistance = 3_m;
-    const auto distant = estimatePoseMeasurementNoise(estimate, tags, camera);
-    estimate.averageTagDistance = 1_m;
-    estimate.usedTags[0].detection.area = 0.0001;
-    const auto small = estimatePoseMeasurementNoise(estimate, tags, camera);
-    return distant[0] > close[0] && distant[5] > close[5] &&
-           small[0] > close[0] && small[5] > close[5];
+    const auto ambiguous = estimatePoseMeasurementNoise(estimate, camera, layout, tags);
+    tags[0].errorBest = 0.1;
+    const auto clear = estimatePoseMeasurementNoise(estimate, camera, layout, tags);
+    const auto baseline = estimatePoseMeasurementNoise(estimate, camera, layout);
+    return ambiguous && clear && baseline && (*ambiguous)[0] > (*baseline)[0] &&
+           std::abs((*clear)[0] - (*baseline)[0]) < 1e-12;
+}
+
+bool testAmbiguitySelection(const CalibratedCamera &camera)
+{
+    const ApriltagFieldLayout layout({{2, 1, Pose3d(1_m, 0_m, 0_m, Rotation3d())}}, 0.1_m);
+    CameraDetectionUpdate update{};
+    update.objects.resize(1);
+    const Transform3d best(Translation3d(0.8_m, 0_m, 0_m), Rotation3d());
+    const Transform3d alternate(Translation3d(1_m, 0_m, 0_m), Rotation3d());
+    PoseObservationMatcher matcher;
+    std::vector<ApriltagPoseEstimate> clear{{2, best, 0.79, alternate, 1.0, 0}};
+    const auto selected = matcher.match("camera", camera, update, clear, layout, Pose3d());
+    if (selected.tags.empty() || std::abs(clear[0].poseBest.getX().value() - 0.8) > 1e-6)
+        return false;
+    std::vector<ApriltagPoseEstimate> ambiguous{{2, best, 0.8, alternate, 1.0, 0}};
+    const auto temporal = matcher.match("other", camera, update, ambiguous, layout, Pose3d());
+    if (temporal.tags.empty() || std::abs(ambiguous[0].poseBest.getX().value() - 1.0) > 1e-6 ||
+        std::abs(ambiguous[0].getAmbiguity() - 0.8) > 1e-6)
+        return false;
+    std::vector<ApriltagPoseEstimate> startup{{2, best, 0.9, alternate, 1.0, 0}};
+    const auto initial = matcher.match("startup", camera, update, startup, layout, std::nullopt);
+    return !initial.tags.empty() && std::abs(startup[0].poseBest.getX().value() - 0.8) < 1e-6;
+}
+
+bool testMeasuredNoiseResponse(const CalibratedCamera &camera, double pixelError)
+{
+    using namespace std::chrono_literals;
+    const ApriltagFieldLayout layout({{2, 1, Pose3d(2_m, 0_m, 0_m, Rotation3d())}}, 0.1_m);
+    PoseKalmanFilter filter;
+    const PoseKalmanFilter::TimePoint start{20s};
+    EstimatedRobotPose estimate{
+        .pose = Pose3d(), .timestamp = 0_s, .usedTags = {{CameraDetectionObject{}, 1}},
+        .averageTagDistance = 2_m,
+    };
+    estimate.usedTags[0].detection.id = 2;
+    for (int i = 0; i < 30; ++i)
+    {
+        const double measuredX = 0.01 * i + (i % 2 ? 0.004 : -0.004);
+        estimate.pose = Pose3d(meter_t(measuredX), 0_m, 0_m, Rotation3d());
+        makeImageCorners(estimate.usedTags[0].detection, camera, layout, 1, estimate.pose, pixelError);
+        const auto noise = estimatePoseMeasurementNoise(estimate, camera, layout);
+        if (!noise || !filter.update(start + i * 33ms, estimate.pose, *noise))
+        {
+            std::cerr << "Motion measurement rejected at frame " << i << '\n';
+            return false;
+        }
+    }
+    const auto filtered = filter.poseAt(start + 29 * 33ms);
+    if (!filtered || std::abs(filtered->getX().value() - 0.29) >= 0.02)
+        return false;
+
+    PoseKalmanFilter stationary;
+    double filteredError = 0.0, rawError = 0.0;
+    for (int i = 0; i < 30; ++i)
+    {
+        const double measuredX = i % 2 ? 0.004 : -0.004;
+        estimate.pose = Pose3d(meter_t(measuredX), 0_m, 0_m, Rotation3d());
+        makeImageCorners(estimate.usedTags[0].detection, camera, layout, 1, estimate.pose, pixelError);
+        const auto noise = estimatePoseMeasurementNoise(estimate, camera, layout);
+        if (!noise || !stationary.update(start + i * 33ms, estimate.pose, *noise))
+            return false;
+        if (i >= 5)
+        {
+            const double value = stationary.poseAt(start + i * 33ms)->getX().value();
+            filteredError += value * value;
+            rawError += measuredX * measuredX;
+        }
+    }
+    return filteredError < rawError;
+}
+
+bool testImageTracking(CalibratedCamera &camera)
+{
+    const ApriltagFieldLayout layout({{2, 1, Pose3d(2_m, 0_m, 0_m, Rotation3d())}}, 0.1_m);
+    ApriltagPoseEstimator estimator(layout);
+    CameraDetectionUpdate update{};
+    update.objects.resize(1);
+    update.objects[0].id = 2;
+    update.objects[0].type = CameraDetectionType::Apriltag;
+    makeImageCorners(update.objects[0], camera, layout, 1, Pose3d(), 0.1);
+    auto tags = estimator.estimateTagPoses(camera, update);
+    RobotPoseTracker tracker;
+    ApriltagDetectorSettings settings{};
+    settings.singleTagPoseAlgorithm = "lowestAmbiguity";
+    const auto tracked = tracker.update("camera", camera, update, tags, settings, estimator);
+    return tracked.raw && tracked.filtered &&
+           tracked.raw->pose.getTranslation().magnitude().value() < 0.5;
+}
+
+bool testSingleTagJitter(CalibratedCamera &camera)
+{
+    using namespace std::chrono_literals;
+    const ApriltagFieldLayout layout({{2, 1, Pose3d(1.5_m, 0_m, 0_m, Rotation3d())}}, 0.1_m);
+    ApriltagPoseEstimator estimator(layout);
+    RobotPoseTracker tracker;
+    ApriltagDetectorSettings settings{};
+    settings.singleTagPoseAlgorithm = "lowestAmbiguity";
+    CameraDetectionUpdate update{};
+    update.objects.resize(1);
+    update.objects[0].id = 2;
+    update.objects[0].type = CameraDetectionType::Apriltag;
+    double rawSum = 0.0, filteredSum = 0.0, rawSquared = 0.0, filteredSquared = 0.0;
+    int count = 0, accepted = 0;
+    for (int i = 0; i < 180; ++i)
+    {
+        update.captureTime = PoseKalmanFilter::TimePoint{50s} + i * 33ms;
+        update.timestamp = units::time::second_t(i * 0.033);
+        makeImageCorners(update.objects[0], camera, layout, 1, Pose3d(), 0.0);
+        for (size_t corner = 0; corner < 4; ++corner)
+        {
+            update.objects[0].corners[corner].first += 0.25 * std::sin(i * 2.17 + corner * 1.7);
+            update.objects[0].corners[corner].second += 0.25 * std::cos(i * 1.93 + corner * 2.1);
+        }
+        auto tags = estimator.estimateTagPoses(camera, update);
+        const auto result = tracker.update("single", camera, update, tags, settings, estimator);
+        if (!result.raw || !result.filtered)
+            return false;
+        if (i >= 30)
+        {
+            if (result.raw->timestamp == result.filtered->timestamp)
+                ++accepted;
+            const double raw = result.raw->pose.getY().value();
+            const double filtered = result.filtered->pose.getY().value();
+            rawSum += raw;
+            filteredSum += filtered;
+            rawSquared += raw * raw;
+            filteredSquared += filtered * filtered;
+            ++count;
+        }
+    }
+    const double rawVariance = rawSquared / count - std::pow(rawSum / count, 2);
+    const double filteredVariance = filteredSquared / count - std::pow(filteredSum / count, 2);
+    if (accepted < count * 0.8 || filteredVariance >= rawVariance * 0.36)
+    {
+        std::cerr << "Single-tag filtered/raw jitter ratio: "
+                  << std::sqrt(filteredVariance / rawVariance) << ", raw deviation: "
+                  << std::sqrt(rawVariance) << ", accepted: " << accepted << '/' << count << '\n';
+        return false;
+    }
+    return true;
+}
+
+bool testSingleTagMotion(CalibratedCamera &camera)
+{
+    using namespace std::chrono_literals;
+    const ApriltagFieldLayout layout({{2, 1, Pose3d(1.5_m, 0_m, 0_m, Rotation3d())}}, 0.1_m);
+    ApriltagPoseEstimator estimator(layout);
+    RobotPoseTracker tracker;
+    ApriltagDetectorSettings settings{};
+    settings.singleTagPoseAlgorithm = "lowestAmbiguity";
+    CameraDetectionUpdate update{};
+    update.objects.resize(1);
+    update.objects[0].id = 2;
+    update.objects[0].type = CameraDetectionType::Apriltag;
+    for (int i = 0; i < 75; ++i)
+    {
+        const double actual = 0.02 * std::clamp(i - 15, 0, 30);
+        const Pose3d robot(meter_t(actual), 0_m, 0_m, Rotation3d());
+        update.captureTime = PoseKalmanFilter::TimePoint{60s} + i * 33ms;
+        makeImageCorners(update.objects[0], camera, layout, 1, robot, 0.0);
+        for (size_t corner = 0; corner < 4; ++corner)
+        {
+            update.objects[0].corners[corner].first += 0.15 * std::sin(i * 2.17 + corner * 1.7);
+            update.objects[0].corners[corner].second += 0.15 * std::cos(i * 1.93 + corner * 2.1);
+        }
+        auto tags = estimator.estimateTagPoses(camera, update);
+        const auto result = tracker.update("single", camera, update, tags, settings, estimator);
+        if (!result.raw || !result.filtered)
+            return false;
+        if ((i == 20 || i == 30 || i == 45 || i == 51 || i == 60) &&
+            std::abs(result.filtered->pose.getX().value() - actual) > 0.05)
+        {
+            std::cerr << "Single-tag motion error at frame " << i << ": "
+                      << result.filtered->pose.getX().value() - actual << '\n';
+            return false;
+        }
+    }
+    return true;
+}
+
+bool testAdaptiveDelayedReplay()
+{
+    using namespace std::chrono_literals;
+    const PoseKalmanFilter::TimePoint start{70s};
+    const PoseKalmanFilter::StandardDeviations noise{0.01, 0.01, 0.01, 0.01, 0.01, 0.01};
+    PoseKalmanFilter ordered, delayed;
+    const auto sample = [](int i)
+    {
+        return Pose3d(meter_t(0.01 * i + 0.002 * std::sin(i)), 0_m, 0_m,
+                      Rotation3d(0_rad, 0_rad, radian_t(3.12 + 0.01 * i)));
+    };
+    for (int i = 0; i < 25; ++i)
+    {
+        if (!ordered.update(start + i * 33ms, sample(i), noise))
+            return false;
+        if (i != 12 && !delayed.update(start + i * 33ms, sample(i), noise))
+            return false;
+    }
+    if (!delayed.update(start + 12 * 33ms, sample(12), noise))
+        return false;
+    const auto expected = ordered.poseAt(start + 24 * 33ms);
+    const auto replayed = delayed.poseAt(start + 24 * 33ms);
+    return expected && replayed &&
+           std::abs(expected->getX().value() - replayed->getX().value()) < 1e-9 &&
+           expected->getRotation().getQuaternion().angularDistance(
+               replayed->getRotation().getQuaternion()) < 1e-9;
+}
+
+bool testBoundedNoiseMotion(const CalibratedCamera &camera)
+{
+    using namespace std::chrono_literals;
+    const ApriltagFieldLayout layout({{2, 1, Pose3d(2_m, 0_m, 0_m, Rotation3d())}}, 0.1_m);
+    const PoseKalmanFilter::TimePoint start{30s};
+    EstimatedRobotPose estimate{
+        .pose = Pose3d(), .timestamp = 0_s, .usedTags = {{CameraDetectionObject{}, 1}},
+        .averageTagDistance = 2_m,
+    };
+    estimate.usedTags[0].detection.id = 2;
+    PoseKalmanFilter filter;
+    for (int i = 0; i < 40; ++i)
+    {
+        const double value = 0.02 * std::clamp(i - 15, 0, 10);
+        estimate.pose = Pose3d(meter_t(value), 0_m, 0_m, Rotation3d(0_rad, 0_rad, radian_t(value)));
+        makeImageCorners(estimate.usedTags[0].detection, camera, layout, 1, estimate.pose,
+                         i < 15 ? 0.0 : 100.0);
+        const auto noise = estimatePoseMeasurementNoise(estimate, camera, layout);
+        if (!noise || !filter.update(start + i * 33ms, estimate.pose, *noise))
+        {
+            std::cerr << "Bounded-noise measurement rejected at frame " << i << '\n';
+            return false;
+        }
+        if (i == 25 || i == 35)
+        {
+            const auto pose = filter.poseAt(start + i * 33ms);
+            if (!pose || std::abs(pose->getX().value() - value) > 0.04 ||
+                std::abs(pose->getRotation().toRotation2d().value().value() - value) > 0.06)
+            {
+                std::cerr << "Bounded-noise error at frame " << i << ": "
+                          << (pose ? pose->getX().value() - value : -999.0)
+                          << ", yaw: " << (pose ? pose->getRotation().toRotation2d().value().value() - value : -999.0) << '\n';
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+bool testFastApproachAndStop(int fps)
+{
+    using namespace std::chrono_literals;
+    const PoseKalmanFilter::TimePoint start{40s};
+    const PoseKalmanFilter::StandardDeviations noise{0.05, 0.05, 0.05, 0.05, 0.05, 0.05};
+    const auto frameTime = std::chrono::microseconds(1'000'000 / fps);
+    const double secondsPerFrame = std::chrono::duration<double>(frameTime).count();
+    const int warmup = fps / 3;
+    const int stopFrame = warmup + fps;
+    const int settledFrame = stopFrame + static_cast<int>(std::ceil(0.13 * fps));
+    const int lastFrame = stopFrame + static_cast<int>(std::ceil(0.3 * fps));
+    PoseKalmanFilter filter;
+    for (int i = 0; i <= lastFrame; ++i)
+    {
+        const double actual = 1.5 * secondsPerFrame * std::clamp(i - warmup, 0, fps);
+        const double measured = actual + (i % 2 ? 0.003 : -0.003);
+        const Pose3d pose(meter_t(measured), 0_m, 0_m, Rotation3d());
+        const auto timestamp = start + i * frameTime;
+        if (!filter.update(timestamp, pose, noise))
+        {
+            std::cerr << "Fast motion measurement rejected at frame " << i << '\n';
+            return false;
+        }
+        if (i == stopFrame - 1 || i == settledFrame || i == lastFrame)
+        {
+            const auto filtered = filter.poseAt(timestamp);
+            const auto predicted = filter.poseAt(timestamp + 66ms);
+            if (!filtered || !predicted || std::abs(filtered->getX().value() - actual) > 0.035 ||
+                (i >= settledFrame && std::abs(predicted->getX().value() - actual) > 0.05))
+            {
+                std::cerr << "Fast motion error at frame " << i << ": "
+                          << (filtered ? filtered->getX().value() - actual : -999.0)
+                          << ", predicted: "
+                          << (predicted ? predicted->getX().value() - actual : -999.0) << '\n';
+                return false;
+            }
+        }
+    }
+    const Pose3d outlier(10_m, 0_m, 0_m, Rotation3d());
+    return !filter.update(start + (lastFrame + 1) * frameTime, outlier, noise);
 }
 
 int main()
@@ -204,7 +578,28 @@ int main()
     }, 0.1_m);
     Camera camera(CameraSettings{});
     CalibratedCamera calibrated(std::move(camera), Transform3d(), Eigen::Matrix3d::Identity(), {});
-    if (!testKalmanFilter() || !testSharedTracker(calibrated) || !testMeasurementNoise(calibrated))
+    const auto check = [](const char *name, bool passed)
+    {
+        if (!passed)
+            std::cerr << name << " failed\n";
+        return passed;
+    };
+    if (!check("Kalman filter", testKalmanFilter()) ||
+        !check("Shared tracker", testSharedTracker(calibrated)) ||
+        !check("Measurement noise", testMeasurementNoise(calibrated)) ||
+        !check("Noise bounds", testNoiseBounds(calibrated)) ||
+        !check("Ambiguity noise", testAmbiguityNoise(calibrated)) ||
+        !check("Ambiguity selection", testAmbiguitySelection(calibrated)) ||
+        !check("Low measurement noise response", testMeasuredNoiseResponse(calibrated, 0.25)) ||
+        !check("High measurement noise response", testMeasuredNoiseResponse(calibrated, 100.0)) ||
+        !check("Image tracking", testImageTracking(calibrated)) ||
+        !check("Bounded-noise motion", testBoundedNoiseMotion(calibrated)) ||
+        !check("Single-tag jitter", testSingleTagJitter(calibrated)) ||
+        !check("Single-tag motion", testSingleTagMotion(calibrated)) ||
+        !check("Adaptive delayed replay", testAdaptiveDelayedReplay()) ||
+        !check("15 FPS fast motion", testFastApproachAndStop(15)) ||
+        !check("30 FPS fast motion", testFastApproachAndStop(30)) ||
+        !check("60 FPS fast motion", testFastApproachAndStop(60)))
     {
         std::cerr << "Shared pose tracking failed\n";
         return 1;

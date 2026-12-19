@@ -42,7 +42,7 @@ PoseObservationMatcher::Match PoseObservationMatcher::match(
     std::vector<std::vector<Candidate>> candidates;
     candidates.reserve(tagPoses.size());
     for (const auto &tag : tagPoses)
-        candidates.push_back(candidatesFor(tag, camera, layout));
+        candidates.push_back(candidatesFor(tag, camera, layout, seed.has_value()));
     if (!seed)
         seed = initialPose(candidates);
     if (!seed)

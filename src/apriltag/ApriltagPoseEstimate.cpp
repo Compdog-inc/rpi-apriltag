@@ -38,5 +38,7 @@ double ApriltagPoseEstimate::getAmbiguity() const
         return 0.0;
     }
 
-    return std::max(errorBest, 0.0) / std::max(errorAlt, 1e-9);
+    const double first = std::max(errorBest, 0.0);
+    const double second = std::max(errorAlt, 0.0);
+    return std::max(first, second) > 1e-9 ? std::min(first, second) / std::max(first, second) : 1.0;
 }

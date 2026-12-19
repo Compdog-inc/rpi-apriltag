@@ -3,6 +3,6 @@
 #include "apriltag/ApriltagPoseEstimator.h"
 #include "pipeline/PoseKalmanFilter.h"
 
-PoseKalmanFilter::StandardDeviations estimatePoseMeasurementNoise(
-    const EstimatedRobotPose &estimate, const std::vector<ApriltagPoseEstimate> &tagPoses,
-    const CalibratedCamera &camera);
+std::optional<PoseKalmanFilter::StandardDeviations> estimatePoseMeasurementNoise(
+    const EstimatedRobotPose &estimate, const CalibratedCamera &camera,
+    const ApriltagFieldLayout &layout, const std::vector<ApriltagPoseEstimate> &tagPoses = {});

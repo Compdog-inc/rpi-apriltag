@@ -1,6 +1,7 @@
 #include "pipeline/RobotPoseTracker.h"
 #include "pipeline/PoseMath.h"
 #include "pipeline/PoseMeasurementNoise.h"
+#include "logger.h"
 
 #include <utility>
 
@@ -70,8 +71,19 @@ TrackedRobotPose RobotPoseTracker::update(
     const Pose2d seed2d(match.seed->getX(), match.seed->getY(),
                         units::angle::radian_t(values[5]));
     result.raw = solve(estimator, camera, update, match.tags, settings, seed2d);
-    if (result.raw && filter.update(timestamp, result.raw->pose,
-                                    estimatePoseMeasurementNoise(*result.raw, match.tags, camera)))
+    const auto noise = result.raw
+        ? estimatePoseMeasurementNoise(*result.raw, camera, estimator.getFieldLayout(), match.tags)
+        : std::nullopt;
+    if (result.raw && !noise)
+    {
+        if (!lastNoiseWarning || timestamp - *lastNoiseWarning >= std::chrono::seconds(5))
+        {
+            if (const auto logger = Logger::get("RobotPoseTracker"))
+                logger->warn("Cannot estimate pose uncertainty from tag corner geometry; measurement rejected");
+            lastNoiseWarning = timestamp;
+        }
+    }
+    if (result.raw && noise && filter.update(timestamp, result.raw->pose, *noise))
     {
         const auto last = filter.lastMeasurementTime();
         if (last && *last == timestamp)

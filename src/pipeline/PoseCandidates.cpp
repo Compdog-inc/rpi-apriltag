@@ -18,7 +18,8 @@ namespace pose_matching
 
     std::vector<Candidate> candidatesFor(const ApriltagPoseEstimate &tag,
                                          const CalibratedCamera &camera,
-                                         const ApriltagFieldLayout &layout)
+                                         const ApriltagFieldLayout &layout,
+                                         bool hasTemporalSeed)
     {
         std::vector<Candidate> candidates;
         for (const auto &fieldTag : layout.getAllTags())
@@ -37,7 +38,8 @@ namespace pose_matching
                     candidates.push_back({fieldTag.discriminator, alternate, robot, error});
             };
             add(tag.poseBest, tag.errorBest, false);
-            add(tag.poseAlt, tag.errorAlt, true);
+            if (hasTemporalSeed && tag.getAmbiguity() >= 0.8)
+                add(tag.poseAlt, tag.errorAlt, true);
         }
         return candidates;
     }

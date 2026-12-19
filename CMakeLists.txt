@@ -106,6 +106,7 @@ add_executable(pose_estimator_test EXCLUDE_FROM_ALL
     src/apriltag/ApriltagTagPoseEstimator.cpp
     src/apriltag/ApriltagFieldLayout.cpp
     src/pipeline/MinimumCostAssignment.cpp
+    src/pipeline/AdaptivePoseAxis.cpp
     src/pipeline/PoseCandidates.cpp
     src/pipeline/PoseKalmanFilter.cpp
     src/pipeline/PoseMath.cpp

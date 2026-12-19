@@ -30,5 +30,6 @@ private:
     PoseKalmanFilter filter;
     std::optional<EstimatedRobotPose> lastEstimate;
     std::string lastCameraId;
+    std::optional<PoseKalmanFilter::TimePoint> lastNoiseWarning;
     PoseObservationMatcher matcher;
 };

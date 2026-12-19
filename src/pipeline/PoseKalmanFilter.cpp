@@ -1,5 +1,6 @@
 #include "pipeline/PoseKalmanFilter.h"
 #include "pipeline/PoseMath.h"
+#include "pipeline/PoseNoiseLimits.h"
 
 #include <algorithm>
 #include <cmath>
@@ -8,11 +9,6 @@
 
 namespace
 {
-    double wrapAngle(double value)
-    {
-        return std::remainder(value, 2.0 * std::numbers::pi);
-    }
-
     units::time::second_t historyTime(PoseKalmanFilter::TimePoint timestamp)
     {
         return units::time::second_t(
@@ -93,44 +89,30 @@ bool PoseKalmanFilter::updateOrdered(TimePoint timestamp, const Pose3d &measurem
             return false;
     if (lastUpdate && timestamp <= *lastUpdate)
         return false;
+    const auto evidenceNoise = temporalNoise(timestamp, measurement, standardDeviations);
+    auto noise = evidenceNoise;
+    for (size_t i = 0; i < noise.size(); ++i)
+        noise[i] = std::max(standardDeviations[i], boundedPoseStandardDeviation(i, noise[i]));
 
     if (!lastUpdate)
     {
         for (size_t i = 0; i < axes.size(); ++i)
         {
-            axes[i].state << values[i], 0.0;
-            axes[i].covariance.setZero();
-            axes[i].covariance(0, 0) = standardDeviations[i] * standardDeviations[i];
-            axes[i].covariance(1, 1) = i < 3 ? 1.0 : 4.0;
+            axes[i].initialize(values[i], noise[i], i >= 3);
         }
         lastUpdate = timestamp;
         return true;
     }
 
     const double elapsed = std::chrono::duration<double>(timestamp - *lastUpdate).count();
-    const double dt = std::min(elapsed, 1.0);
     auto predicted = axes;
     double innovationDistance = 0.0;
-    std::array<double, 6> residuals{};
     for (size_t i = 0; i < axes.size(); ++i)
     {
         auto &axis = predicted[i];
-        if (elapsed > 1.0)
-            axis.state[1] = 0.0;
-        Eigen::Matrix2d transition;
-        transition << 1.0, dt, 0.0, 1.0;
-        const double acceleration = i < 3 ? 2.0 : 4.0;
-        Eigen::Vector2d accelerationModel(0.5 * dt * dt, dt);
-        axis.state = transition * axis.state;
-        axis.covariance = transition * axis.covariance * transition.transpose() +
-                          acceleration * acceleration * accelerationModel * accelerationModel.transpose();
-        if (elapsed > 1.0)
-            axis.covariance(0, 0) += (elapsed - 1.0) * (i < 3 ? 0.25 : 0.5);
-        residuals[i] = values[i] - axis.state[0];
-        if (i >= 3)
-            residuals[i] = wrapAngle(residuals[i]);
-        const double variance = standardDeviations[i] * standardDeviations[i];
-        innovationDistance += residuals[i] * residuals[i] / (axis.covariance(0, 0) + variance);
+        axis.predict(elapsed, evidenceNoise[i], i >= 3);
+        const double variance = noise[i] * noise[i];
+        innovationDistance += axis.innovationDistance(values[i], variance, i >= 3);
     }
 
     if (innovationDistance > 30.0)
@@ -138,20 +120,72 @@ bool PoseKalmanFilter::updateOrdered(TimePoint timestamp, const Pose3d &measurem
 
     for (size_t i = 0; i < axes.size(); ++i)
     {
-        auto &axis = predicted[i];
-        const double variance = standardDeviations[i] * standardDeviations[i];
-        const Eigen::Vector2d gain = axis.covariance.col(0) / (axis.covariance(0, 0) + variance);
-        axis.state += gain * residuals[i];
-        Eigen::Matrix2d correction = Eigen::Matrix2d::Identity();
-        correction.col(0) -= gain;
-        axis.covariance = correction * axis.covariance * correction.transpose() +
-                          variance * gain * gain.transpose();
-        if (i >= 3)
-            axis.state[0] = wrapAngle(axis.state[0]);
+        const double variance = noise[i] * noise[i];
+        predicted[i].correct(values[i], variance, evidenceNoise[i] * evidenceNoise[i], i >= 3);
     }
     axes = std::move(predicted);
     lastUpdate = timestamp;
     return true;
+}
+
+PoseKalmanFilter::StandardDeviations PoseKalmanFilter::temporalNoise(
+    TimePoint timestamp, const Pose3d &measurement, const StandardDeviations &standardDeviations) const
+{
+    struct Observation
+    {
+        TimePoint timestamp;
+        pose_math::Components values;
+    };
+    std::vector<Observation> observations;
+    for (auto sample = samples.rbegin(); sample != samples.rend(); ++sample)
+    {
+        if (sample->timestamp >= timestamp)
+            continue;
+        if (timestamp - sample->timestamp > std::chrono::seconds(1) || observations.size() >= 24)
+            break;
+        observations.push_back({sample->timestamp, pose_math::components(sample->measurement)});
+    }
+    std::reverse(observations.begin(), observations.end());
+    observations.push_back({timestamp, pose_math::components(measurement)});
+
+    // Second differences remove constant velocity; the median resists occasional pose flips.
+    std::array<std::vector<double>, 6> deviations;
+    for (size_t i = 2; i < observations.size(); ++i)
+    {
+        const double before = std::chrono::duration<double>(
+            observations[i - 1].timestamp - observations[i - 2].timestamp).count();
+        const double after = std::chrono::duration<double>(
+            observations[i].timestamp - observations[i - 1].timestamp).count();
+        if (before < 0.005 || after < 0.005 || before > 0.15 || after > 0.15 ||
+            after / before < 0.5 || after / before > 2.0)
+            continue;
+        const double ratio = after / before;
+        const double scale = std::sqrt(1.0 + (1.0 + ratio) * (1.0 + ratio) + ratio * ratio);
+        for (size_t axis = 0; axis < deviations.size(); ++axis)
+        {
+            double first = observations[i - 1].values[axis] - observations[i - 2].values[axis];
+            double second = observations[i].values[axis] - observations[i - 1].values[axis];
+            if (axis >= 3)
+            {
+                first = std::remainder(first, 2.0 * std::numbers::pi);
+                second = std::remainder(second, 2.0 * std::numbers::pi);
+            }
+            deviations[axis].push_back(std::abs(second - ratio * first) / scale);
+        }
+    }
+
+    auto result = standardDeviations;
+    for (size_t axis = 0; axis < deviations.size(); ++axis)
+    {
+        auto &values = deviations[axis];
+        if (values.size() < 7)
+            continue;
+        const auto middle = values.begin() + values.size() / 2;
+        std::nth_element(values.begin(), middle, values.end());
+        const double measured = *middle / 0.6744897501960817;
+        result[axis] = std::max(result[axis], measured);
+    }
+    return result;
 }
 
 void PoseKalmanFilter::rebuildPoseHistory()
@@ -161,7 +195,7 @@ void PoseKalmanFilter::rebuildPoseHistory()
     {
         std::array<double, 6> values{};
         for (size_t i = 0; i < values.size(); ++i)
-            values[i] = sample.state[i].state[0];
+            values[i] = sample.state[i].position(0.0, i >= 3);
         poseHistory.addSample(historyTime(sample.timestamp), pose_math::pose(values));
     }
 }
@@ -180,7 +214,7 @@ std::optional<Pose3d> PoseKalmanFilter::poseAt(TimePoint timestamp) const
     const double dt = elapsed > 1.0 ? 0.0 : std::clamp(elapsed, 0.0, 0.2);
     std::array<double, 6> values{};
     for (size_t i = 0; i < axes.size(); ++i)
-        values[i] = axes[i].state[0] + dt * axes[i].state[1];
+        values[i] = axes[i].position(dt, i >= 3);
     return pose_math::pose(values);
 }
 

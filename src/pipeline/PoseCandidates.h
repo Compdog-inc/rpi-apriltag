@@ -15,6 +15,7 @@ namespace pose_matching
     double plausibility(const Candidate &candidate);
     std::vector<Candidate> candidatesFor(const ApriltagPoseEstimate &tag,
                                          const CalibratedCamera &camera,
-                                         const ApriltagFieldLayout &layout);
+                                         const ApriltagFieldLayout &layout,
+                                         bool hasTemporalSeed);
     std::optional<Pose3d> initialPose(const std::vector<std::vector<Candidate>> &candidates);
 }
