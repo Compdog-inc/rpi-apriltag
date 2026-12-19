@@ -9,7 +9,9 @@
 #
 #   Optional environment configuration variables:
 #       SKIP_PACKAGE_INSTALL - If set to 1, will skip package installation step.
-#       SKIP_FRONTEND_BUILD - If set to 1, will skip frontend build step.
+#       SKIP_FRONTEND_BUILD - If set to 1, will skip frontend build step,
+#                               note that if the frontend output directory does not exist,
+#                               this will be ignored and the frontend will be built.
 #       SKIP_IMAGE_COPY - If set to 1, will skip copying the base image to the output image.
 #                           Use when the output image already exists and you want to
 #                           continue using it.

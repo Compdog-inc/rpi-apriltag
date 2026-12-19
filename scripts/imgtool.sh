@@ -16,6 +16,7 @@
 #   -o, --output-image <path>   Output image relative to workspace/output
 #   -c, --configure             Run CMake configure (default is skip if cache is used)
 #   -f, --frontend              Build frontend static export (default is skip if cache is used)
+#   -i, --install               Install host packages regardless of if cache is used
 #   -v, --verbose               Enable verbose output (default is quiet)
 #
 # Package options:
@@ -87,11 +88,13 @@ Shared options (build and package):
   -o, --output-image <path>   Output image relative to output directory
   -c, --configure             Run CMake configure (default is skip if cache is used)
   -f, --frontend              Build frontend static export (default is skip if cache is used)
+  -i, --install               Install host packages regardless of if cache is used
+  -v, --verbose               Enable verbose output (default is quiet)
 
 Package options:
-      --no-trim               Skip image trimming
-      --no-compress           Skip image compression
-      --keep-uncompressed     Keep uncompressed output after compression
+  --no-trim               Skip image trimming
+  --no-compress           Skip image compression
+  --keep-uncompressed     Keep uncompressed output after compression
 
 General options:
   -h, --help                  Show this help message
@@ -247,12 +250,18 @@ reset_build_environment() {
 }
 
 configure_base_image_environment() {
+    local always_install="$1"
+
     # Both build and package reuse the configured environment when
     # the selected base image is a cache image
 
     if is_cache_image "$BASE_IMAGE"; then
         export BUILD_FROM_CACHE=1
-        export SKIP_PACKAGE_INSTALL=1
+        if [[ "$always_install" == "0" ]]; then
+            export SKIP_PACKAGE_INSTALL=1
+        else
+            vinfo "Forcing package installation"
+        fi
         vinfo "Using build cache image"
     else
         vinfo "Using regular base image"
@@ -350,6 +359,7 @@ build() {
     local use_cache="$1"
     local configure="$2"
     local frontend="$3"
+    local always_install="$4"
 
     start_timer
 
@@ -384,7 +394,7 @@ build() {
     export SKIP_IMAGE_TRIM=1
     export SKIP_IMAGE_COMPRESS=1
 
-    configure_base_image_environment
+    configure_base_image_environment "$always_install"
     configure_image_copy
     configure_skip_cmake_configure "$configure"
     configure_frontend_build "$frontend"
@@ -402,6 +412,7 @@ package() {
     local no_trim="$4"
     local no_compress="$5"
     local keep_uncompressed="$6"
+    local always_install="$7"
 
     start_timer
 
@@ -428,7 +439,7 @@ package() {
     
     # Don't set BUILD_ONLY in order to package the image
 
-    configure_base_image_environment
+    configure_base_image_environment "$always_install"
     configure_image_copy
     configure_skip_cmake_configure "$configure"
     configure_frontend_build "$frontend"
@@ -521,6 +532,7 @@ case "$TARGET" in
         NO_COMPRESS=0
         KEEP_UNCOMPRESSED=0
         FRONTEND=0
+        INSTALL=0
 
         while [[ $# -gt 0 ]]; do
             case "$1" in
@@ -532,6 +544,11 @@ case "$TARGET" in
 
                 -f|--frontend)
                     FRONTEND=1
+                    shift
+                    ;;
+
+                -i|--install)
+                    INSTALL=1
                     shift
                     ;;
 
@@ -593,10 +610,10 @@ case "$TARGET" in
         done
 
         if [[ "$TARGET" == "build" ]]; then
-            build "$((1 - NO_CACHE))" "$CONFIGURE" "$FRONTEND"
+            build "$((1 - NO_CACHE))" "$CONFIGURE" "$FRONTEND" "$INSTALL"
         else
             load_version
-            package "$((1 - NO_CACHE))" "$CONFIGURE" "$FRONTEND" "$NO_TRIM" "$NO_COMPRESS" "$KEEP_UNCOMPRESSED"
+            package "$((1 - NO_CACHE))" "$CONFIGURE" "$FRONTEND" "$NO_TRIM" "$NO_COMPRESS" "$KEEP_UNCOMPRESSED" "$INSTALL"
         fi
         ;;
 

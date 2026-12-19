@@ -27,6 +27,12 @@ else
 fi
 
 SKIP_FRONTEND_BUILD="${SKIP_FRONTEND_BUILD:-0}"
+
+# Never skip frontend build if the out directory doesn't exist
+if [[ ! -d "$REPO_ROOT/frontend/out" ]]; then
+    SKIP_FRONTEND_BUILD=0
+fi
+
 if [[ "$SKIP_FRONTEND_BUILD" == "1" ]]; then
     info "Skipping frontend build step"
 else
