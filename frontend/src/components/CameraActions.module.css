@@ -1,0 +1,48 @@
+.cameraAction {
+    min-height: 32px;
+    padding: 0 11px;
+    color: #fff;
+    font: inherit;
+    font-size: 10px;
+    font-weight: 650;
+    border: 1px solid var(--accent-strong);
+    border-radius: 6px;
+    background: var(--accent-strong);
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.cameraAction:hover:not(:disabled) {
+    background: #d33747;
+}
+
+.cameraAction:disabled {
+    color: #7c8791;
+    border-color: #38414a;
+    background: #222a32;
+    cursor: not-allowed;
+}
+
+@media (max-width: 700px) {
+
+    .cameraAction {
+        margin-left: auto;
+    }
+}
+
+.cameraDetailsAction {
+    min-height: 32px;
+    padding: 0 11px;
+    color: #dce5eb;
+    font: inherit;
+    font-size: 10px;
+    font-weight: 650;
+    border: 1px solid #525252;
+    border-radius: 6px;
+    background: #303030;
+    cursor: pointer;
+}
+
+.cameraDetailsAction:hover {
+    background: #3a3a3a;
+}

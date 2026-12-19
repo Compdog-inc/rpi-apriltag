@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import styles from "./Dashboard.module.css";
-import { cameraDisplayName } from "./WorkspaceUI";
+import renameCameraDialogStyles from "./RenameCameraDialog.module.css";
+import cameraActionsStyles from "./CameraActions.module.css";
+import { cameraDisplayName } from "./workspace-utils";
 import type { CameraState } from "../lib/device-protocol";
 
 export default function RenameCameraDialog({
@@ -50,7 +51,7 @@ export default function RenameCameraDialog({
     return (
         <dialog
             ref={dialogRef}
-            className={styles.renameDialog}
+            className={renameCameraDialogStyles.renameDialog}
             aria-labelledby="rename-camera-title"
             onCancel={(event) => {
                 event.preventDefault();
@@ -68,9 +69,9 @@ export default function RenameCameraDialog({
                     disabled={saving}
                 />
                 {error && <p role="alert">{serverError ?? error}</p>}
-                <div className={styles.renameActions}>
-                    <button type="button" className={styles.cameraDetailsAction} disabled={saving} onClick={onClose}>Cancel</button>
-                    <button type="submit" className={styles.cameraAction} disabled={saving}>{saving ? "Saving…" : "Save"}</button>
+                <div className={renameCameraDialogStyles.renameActions}>
+                    <button type="button" className={cameraActionsStyles.cameraDetailsAction} disabled={saving} onClick={onClose}>Cancel</button>
+                    <button type="submit" className={cameraActionsStyles.cameraAction} disabled={saving}>{saving ? "Saving…" : "Save"}</button>
                 </div>
             </form>
         </dialog>

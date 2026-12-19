@@ -1,0 +1,243 @@
+.preview {
+    position: relative;
+    display: grid;
+    min-height: 300px;
+    overflow: hidden;
+    place-items: center;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background:
+        linear-gradient(rgba(150, 150, 150, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(150, 150, 150, 0.035) 1px, transparent 1px),
+        #111111;
+    background-size: 28px 28px;
+}
+
+.preview img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-height: 460px;
+    object-fit: contain;
+}
+
+.preview:fullscreen {
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+    background: #080b0f;
+}
+
+.preview:fullscreen img {
+    max-height: 100%;
+}
+
+.fullscreenButton {
+    position: absolute;
+    z-index: 2;
+    top: 10px;
+    right: 10px;
+    display: grid;
+    width: 34px;
+    height: 34px;
+    place-items: center;
+    color: #e7edf3;
+    border: 1px solid rgba(198, 211, 224, 0.18);
+    border-radius: 7px;
+    background: rgba(15, 20, 26, 0.78);
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+}
+
+.fullscreenButton:hover:not(:disabled) {
+    border-color: rgba(198, 211, 224, 0.38);
+    background: rgba(31, 40, 50, 0.92);
+}
+
+.fullscreenButton:disabled {
+    color: #697582;
+    cursor: not-allowed;
+}
+
+.fullscreenError {
+    position: absolute;
+    z-index: 2;
+    top: 52px;
+    right: 10px;
+    padding: 7px 9px;
+    color: #ffd2d2;
+    font-size: 10px;
+    border: 1px solid rgba(240, 120, 120, 0.3);
+    border-radius: 6px;
+    background: rgba(30, 17, 20, 0.92);
+}
+
+.previewOverlay {
+    position: absolute;
+    right: 12px;
+    bottom: 11px;
+    left: 12px;
+    display: flex;
+    justify-content: space-between;
+    color: rgba(236, 242, 247, 0.85);
+    font-family: var(--font-geist-mono), Consolas, monospace;
+    font-size: 10px;
+    pointer-events: none;
+    text-shadow: 0 1px 5px #000;
+}
+
+.previewPlaceholder {
+    display: flex;
+    max-width: 280px;
+    flex-direction: column;
+    align-items: center;
+    gap: 9px;
+    padding: 24px;
+    color: #8794a2;
+    text-align: center;
+}
+
+.previewPlaceholder strong {
+    color: #c4cdd6;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.previewPlaceholder > span:last-child {
+    color: #768391;
+    font-size: 11px;
+    line-height: 1.55;
+}
+
+.previewIcon {
+    display: grid;
+    width: 49px;
+    height: 49px;
+    place-items: center;
+    color: #8494a2;
+    border: 1px solid #36414c;
+    border-radius: 14px;
+    background: rgba(54, 65, 76, 0.25);
+}
+
+.liveLabel {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #a8b4c0;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+}
+
+.previewStatus {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    background: rgba(15, 20, 26, 0.78);
+    text-shadow: 0 1px 5px #000;
+}
+
+.liveLabel i {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 9px rgba(89, 207, 155, 0.55);
+}
+
+.liveLabelOffline {
+    color: #84919e;
+}
+
+.liveLabelOffline i {
+    background: #7d8996;
+    box-shadow: none;
+}
+
+.cameraCardPreview {
+    position: relative;
+    display: grid;
+    min-height: 250px;
+    overflow: hidden;
+    place-items: center;
+    background: #111111;
+}
+
+.cameraCardPreview img {
+    width: 100%;
+    height: 100%;
+    max-height: 370px;
+    object-fit: contain;
+}
+
+.cameraCardPreview .previewPlaceholder {
+    min-height: 250px;
+}
+
+@media (max-width: 790px) {
+
+    .cameraCardPreview {
+        min-height: 210px;
+    }
+
+    .cameraCardPreview img {
+        max-height: 300px;
+    }
+}
+
+@media (max-width: 540px) {
+
+    .preview {
+        min-height: 215px;
+    }
+}
+
+.activeCameraPreview {
+    position: relative;
+    display: block;
+    width: 100%;
+    min-height: 215px;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    background: #111111;
+    cursor: pointer;
+}
+
+.activeCameraPreview img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: contain;
+}
+
+.activeCameraPreview .previewOverlay {
+    bottom: 0;
+}
+
+.matchingCardPreview {
+    display: grid;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    min-height: 160px;
+    overflow: hidden;
+    place-items: center;
+    background: #111111;
+}
+
+.matchingCardPreview img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.matchingCardPreview .previewPlaceholder {
+    min-height: 100%;
+}

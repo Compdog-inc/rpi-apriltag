@@ -1,0 +1,96 @@
+.streamMetrics {
+    display: flex;
+    min-width: 0;
+    flex: 1 1 0;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    overflow: hidden;
+    color: #8593a0;
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
+}
+
+.streamMetrics span {
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+
+.streamMetrics strong {
+    color: #dfe5eb;
+    font-weight: 650;
+}
+
+.cameraHeaderTitle {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 8px;
+}
+
+.cameraName {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.renameButton {
+    flex: 0 0 auto;
+    padding: 5px 8px;
+    color: #c4cbd0;
+    font: inherit;
+    font-size: 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: #242424;
+    cursor: pointer;
+}
+
+.renameButton:hover:not(:disabled) {
+    background: #333;
+}
+
+.renameButton:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.cameraSelectorWrap {
+    position: relative;
+    min-width: 0;
+    max-width: min(300px, 100%);
+    flex: 0 1 auto;
+}
+
+.cameraSelectorSizer {
+    display: block;
+    height: 32px;
+    overflow: hidden;
+    padding: 0 30px 0 8px;
+    line-height: 32px;
+    white-space: nowrap;
+    visibility: hidden;
+}
+
+.cameraSelector {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    min-width: 0;
+    height: 32px;
+    padding: 0 8px;
+    color: var(--text);
+    font: inherit;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: #191919;
+}
+
+@media (max-width: 540px) {
+
+    .streamMetrics {
+        gap: 6px;
+        font-size: 9px;
+    }
+}

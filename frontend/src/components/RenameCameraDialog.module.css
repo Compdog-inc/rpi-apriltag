@@ -1,0 +1,51 @@
+.renameDialog {
+    width: min(400px, calc(100% - 32px));
+    padding: 20px;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: #202020;
+}
+
+.renameDialog::backdrop {
+    background: rgba(0, 0, 0, 0.7);
+}
+
+.renameDialog form {
+    display: grid;
+    gap: 12px;
+}
+
+.renameDialog h2 {
+    margin: 0 0 4px;
+    font-size: 16px;
+}
+
+.renameDialog label {
+    color: #c4cbd0;
+    font-size: 12px;
+}
+
+.renameDialog input {
+    width: 100%;
+    min-width: 0;
+    padding: 9px;
+    color: var(--text);
+    font: inherit;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: #151515;
+}
+
+.renameDialog p {
+    margin: 0;
+    color: #ff9a9a;
+    font-size: 12px;
+}
+
+.renameActions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 4px;
+}

@@ -1,0 +1,131 @@
+"use client";
+
+import settingControlsStyles from "./SettingControls.module.css";
+import dashboardSettingsStyles from "./DashboardSettings.module.css";
+import { NumericInput, RangeSetting, SettingRow, Toggle } from "./SettingControls";
+import { Panel } from "./Panel";
+import { WaitingForState } from "./WorkspaceStatus";
+import type { CameraSettings, DeviceState, Pose3D } from "../lib/device-protocol";
+
+export function CameraSettingsPanel({ state, cameraSettings, cameraEnabled, onCameraChange, robotToCamera }: {
+    state: DeviceState | null;
+    cameraSettings: CameraSettings | null;
+    cameraEnabled: boolean;
+    onCameraChange: (patch: Partial<CameraSettings>) => void;
+    robotToCamera: Pose3D;
+}) {
+    const robotToCameraDegrees = {
+        roll: robotToCamera.roll * 180 / Math.PI,
+        pitch: robotToCamera.pitch * 180 / Math.PI,
+        yaw: robotToCamera.yaw * 180 / Math.PI,
+    };
+    return (
+        <Panel title="Camera input">
+            {cameraSettings ? (
+                <div className={dashboardSettingsStyles.settingsList}>
+                    <SettingRow label="Auto exposure">
+                        <Toggle
+                            label="Auto exposure"
+                            checked={cameraSettings.autoExposure}
+                            disabled={!cameraEnabled}
+                            onChange={(value) => onCameraChange({ autoExposure: value })}
+                        />
+                    </SettingRow>
+                    <RangeSetting
+                        label="Exposure"
+                        value={cameraSettings.exposure}
+                        min={-13}
+                        max={0}
+                        disabled={!cameraEnabled || cameraSettings.autoExposure}
+                        onChange={(value) => onCameraChange({ exposure: value })}
+                    />
+                    <RangeSetting
+                        label="Brightness"
+                        value={cameraSettings.brightness}
+                        min={-100}
+                        max={100}
+                        disabled={!cameraEnabled}
+                        onChange={(value) => onCameraChange({ brightness: value })}
+                    />
+                    <RangeSetting
+                        label="Camera gain"
+                        value={cameraSettings.gain}
+                        min={0}
+                        max={100}
+                        disabled={!cameraEnabled}
+                        onChange={(value) => onCameraChange({ gain: value })}
+                    />
+                    <SettingRow label="Backlight compensation">
+                        <select
+                            aria-label="Backlight compensation"
+                            value={cameraSettings.backlightCompensation}
+                            disabled={!cameraEnabled}
+                            onChange={(event) => onCameraChange({ backlightCompensation: Number(event.currentTarget.value) })}
+                        >
+                            <option value={0}>Off</option>
+                            <option value={1}>Low</option>
+                            <option value={2}>High</option>
+                        </select>
+                    </SettingRow>
+                    <SettingRow label="Capture mode">
+                        <select
+                            aria-label="Capture mode"
+                            value={cameraSettings.modeIndex}
+                            disabled={!cameraEnabled}
+                            onChange={(event) => onCameraChange({ modeIndex: Number(event.currentTarget.value) })}
+                        >
+                            {state?.camera.modes.map((mode, index) => (
+                                <option key={`${mode.width}-${mode.height}-${mode.framerate}-${index}`} value={index}>
+                                    {mode.width} × {mode.height} / {mode.framerate} fps / {mode.format}
+                                </option>
+                            ))}
+                        </select>
+                    </SettingRow>
+                    <div className={dashboardSettingsStyles.transformSettings}>
+                        <div className={dashboardSettingsStyles.transformHeading}>
+                            <strong>Robot to camera</strong>
+                        </div>
+                        {([
+                            [
+                                { key: "x", short: "X (m)", label: "X position (m)", value: robotToCamera.x, angle: false },
+                                { key: "y", short: "Y (m)", label: "Y position (m)", value: robotToCamera.y, angle: false },
+                                { key: "z", short: "Z (m)", label: "Z position (m)", value: robotToCamera.z, angle: false },
+                            ],
+                            [
+                                { key: "yaw", short: "Yaw (deg)", label: "Yaw (°)", value: robotToCameraDegrees.yaw, angle: true },
+                                { key: "pitch", short: "Pitch (deg)", label: "Pitch (°)", value: robotToCameraDegrees.pitch, angle: true },
+                                { key: "roll", short: "Roll (deg)", label: "Roll (°)", value: robotToCameraDegrees.roll, angle: true },
+                            ],
+                        ] as const).map((row, index) => (
+                            <div className={dashboardSettingsStyles.transformRow} key={index}>
+                                {row.map(({ key, short, label, value, angle }) => (
+                                    <label className={dashboardSettingsStyles.transformField} key={key}>
+                                        <span>{short}</span>
+                                        <div className={settingControlsStyles.settingControl}>
+                                            <NumericInput
+                                                label={label}
+                                                step={angle ? 1 : 0.01}
+                                                value={Number.isFinite(value) ? Number(value.toFixed(angle ? 2 : 3)) : 0}
+                                                disabled={!cameraEnabled}
+                                                onChange={(next) =>
+                                                    onCameraChange({
+                                                        robotToCamera: {
+                                                            ...robotToCamera,
+                                                            [key]: angle ? next * Math.PI / 180 : next,
+                                                        },
+                                                    })
+                                                }
+                                            />
+                                        </div>
+                                    </label>
+                                ))}
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            ) : (
+                <WaitingForState />
+            )}
+        </Panel>
+    );
+}

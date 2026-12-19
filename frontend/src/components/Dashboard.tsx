@@ -3,11 +3,17 @@
 /* eslint-disable @next/next/no-img-element -- Live MJPEG streams must bypass Next's image optimizer. */
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import sharedStyles from "../app/page.module.css";
-import styles from "./Dashboard.module.css";
+import panelStyles from "./Panel.module.css";
+import dashboardLayoutStyles from "./DashboardLayout.module.css";
+import cameraHeaderStyles from "./CameraHeader.module.css";
+import cameraPreviewStyles from "./CameraPreview.module.css";
 import PoseViewer3D from "./PoseViewer3D";
-import { cameraDisplayName, Icon, identityTransform, Panel } from "./WorkspaceUI";
-import { CameraSettingsPanel, DetectionSettingsPanel, DetectedTargetsPanel } from "./DashboardPanels";
+import { cameraDisplayName, identityTransform } from "./workspace-utils";
+import { Icon } from "./Icon";
+import { Panel } from "./Panel";
+import { CameraSettingsPanel } from "./CameraSettingsPanel";
+import { DetectionSettingsPanel } from "./DetectionSettingsPanel";
+import { DetectedTargetsPanel } from "./DetectedTargetsPanel";
 import RenameCameraDialog from "./RenameCameraDialog";
 import type { CameraSettings, CameraState, DetectionSettings, DeviceState } from "../lib/device-protocol";
 
@@ -75,17 +81,17 @@ export default function Dashboard({
 
     return (
         <>
-            <div className={styles.dashboardTop}>
+            <div className={dashboardLayoutStyles.dashboardTop}>
                 <Panel
                     title={
-                        <span className={styles.cameraHeaderTitle}>
+                        <span className={cameraHeaderStyles.cameraHeaderTitle}>
                             {selectableCameras.length > 1 ? (
-                                <span className={styles.cameraSelectorWrap}>
-                                    <span className={styles.cameraSelectorSizer} aria-hidden="true">
+                                <span className={cameraHeaderStyles.cameraSelectorWrap}>
+                                    <span className={cameraHeaderStyles.cameraSelectorSizer} aria-hidden="true">
                                         {state?.camera ? cameraDisplayName(state.camera) : "Camera"}
                                     </span>
                                     <select
-                                        className={styles.cameraSelector}
+                                        className={cameraHeaderStyles.cameraSelector}
                                         aria-label="Select camera pipeline"
                                         value={selectedCameraId ?? ""}
                                         onChange={(event) => onSelectCamera(event.currentTarget.value)}
@@ -96,14 +102,14 @@ export default function Dashboard({
                                     </select>
                                 </span>
                             ) : (
-                                <span className={styles.cameraName}>
+                                <span className={cameraHeaderStyles.cameraName}>
                                     {state?.camera ? cameraDisplayName(state.camera) : "Camera"}
                                 </span>
                             )}
                             {selectedCameraId && state?.camera && (
                                 <button
                                     type="button"
-                                    className={styles.renameButton}
+                                    className={cameraHeaderStyles.renameButton}
                                     onClick={() => setRenamingCamera(state?.camera ?? null)}
                                     disabled={!connected}
                                     aria-label="Rename camera"
@@ -113,16 +119,16 @@ export default function Dashboard({
                             )}
                         </span>
                     }
-                    className={sharedStyles.previewPanel}
+                    className={panelStyles.previewPanel}
                     action={
-                        <div className={styles.streamMetrics}>
+                        <div className={cameraHeaderStyles.streamMetrics}>
                             <span><strong>{state?.metrics.fps.toFixed(1) ?? "—"}</strong> fps</span>
                             <span><strong>{state?.metrics.latencyMs.toFixed(1) ?? "—"}</strong> ms</span>
                             <span><strong>{state?.metrics.framesProcessed.toLocaleString() ?? "—"}</strong> frames</span>
                         </div>
                     }
                 >
-                    <div className={styles.preview} ref={previewRef}>
+                    <div className={cameraPreviewStyles.preview} ref={previewRef}>
                         {stream && !streamFailed ? (
                             <img
                                 src={stream}
@@ -131,20 +137,20 @@ export default function Dashboard({
                                 onLoad={onStreamLoad}
                             />
                         ) : (
-                            <div className={styles.previewPlaceholder}>
-                                <span className={styles.previewIcon}><Icon name="camera" size={26} /></span>
+                            <div className={cameraPreviewStyles.previewPlaceholder}>
+                                <span className={cameraPreviewStyles.previewIcon}><Icon name="camera" size={26} /></span>
                                 <strong>{streamFailed ? "Stream unavailable" : state?.camera.active ? "Waiting for stream" : "Activate this camera to view its stream."}</strong>
                                 {streamFailed && <span>The stream will reconnect when it is available.</span>}
                             </div>
                         )}
-                        <span className={`${styles.liveLabel} ${styles.previewStatus} ${state?.camera.active && state.camera.connected ? "" : styles.liveLabelOffline}`}>
+                        <span className={`${cameraPreviewStyles.liveLabel} ${cameraPreviewStyles.previewStatus} ${state?.camera.active && state.camera.connected ? "" : cameraPreviewStyles.liveLabelOffline}`}>
                             <i /> {!state?.camera.active ? "INACTIVE" : state.camera.connected ? "LIVE" : "DISCONNECTED"}
                         </span>
-                        <div className={styles.previewOverlay}>
+                        <div className={cameraPreviewStyles.previewOverlay}>
                             <span>{state ? `${state.camera.width} × ${state.camera.height}` : "—"}</span>
                         </div>
                         <button
-                            className={styles.fullscreenButton}
+                            className={cameraPreviewStyles.fullscreenButton}
                             type="button"
                             onClick={toggleFullscreen}
                             disabled={!stream || streamFailed}
@@ -154,14 +160,14 @@ export default function Dashboard({
                             <Icon name={isFullscreen ? "collapse" : "expand"} size={16} />
                         </button>
                         {fullscreenError && (
-                            <span className={styles.fullscreenError} role="status">
+                            <span className={cameraPreviewStyles.fullscreenError} role="status">
                                 {fullscreenError}
                             </span>
                         )}
                     </div>
                 </Panel>
 
-                <div className={`${sharedStyles.panel} ${styles.poseViewerPanel}`}>
+                <div className={`${panelStyles.panel} ${dashboardLayoutStyles.poseViewerPanel}`}>
                     <PoseViewer3D
                         enabled={detectionSettings?.poseEstimation ?? false}
                         targets={state?.vision.targets ?? []}
@@ -176,12 +182,12 @@ export default function Dashboard({
             </div>
 
             {!cameraEnabled && (
-                <div className={styles.dashboardControlHint}>
+                <div className={dashboardLayoutStyles.dashboardControlHint}>
                     Activate this camera in <Link href="/matching">Camera matching</Link> before changing pipeline settings.
                 </div>
             )}
 
-            <div className={sharedStyles.dashboardBottom}>
+            <div className={panelStyles.dashboardBottom}>
                 <CameraSettingsPanel state={state} cameraSettings={cameraSettings} cameraEnabled={cameraEnabled} onCameraChange={onCameraChange} robotToCamera={robotToCamera} />
 
                 <DetectionSettingsPanel state={state} detectionSettings={detectionSettings} enabled={enabled} onDetectionChange={onDetectionChange} />

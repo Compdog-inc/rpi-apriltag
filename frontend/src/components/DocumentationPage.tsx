@@ -1,16 +1,16 @@
-import sharedStyles from "../app/page.module.css";
+import pageLayoutStyles from "./PageLayout.module.css";
 import styles from "./DocumentationPage.module.css";
-import { Panel } from "./WorkspaceUI";
+import { Panel } from "./Panel";
 
 export default function DocumentationPage() {
     return (
-        <div className={sharedStyles.docsGrid}>
-            <Panel title="Connection overview" className={sharedStyles.fullWidth}>
+        <div className={pageLayoutStyles.docsGrid}>
+            <Panel title="Connection overview" className={pageLayoutStyles.fullWidth}>
                 <p className={styles.docIntro}>The browser connects directly to the coprocessor. Device state and control messages share one WebSocket channel; camera video is the only separate stream.</p>
                 <div className={styles.protocolCards}>
-                    <div className={sharedStyles.protocolCard}><span className={styles.protocolNumber}>01</span><strong>Control channel</strong><code>ws://&lt;device&gt;:5800/ws</code><span>Persistent connection with automatic reconnect and live state updates.</span></div>
-                    <div className={sharedStyles.protocolCard}><span className={styles.protocolNumber}>02</span><strong>Camera stream</strong><code>http://&lt;device&gt;:5801/&lt;camera-id&gt;</code><span>MJPEG video loaded directly by the camera preview.</span></div>
-                    <div className={sharedStyles.protocolCard}><span className={styles.protocolNumber}>03</span><strong>Settings changes</strong><code>MessagePack over WebSocket</code><span>Every setting update receives an acknowledgement or a clear error response.</span></div>
+                    <div className={pageLayoutStyles.protocolCard}><span className={styles.protocolNumber}>01</span><strong>Control channel</strong><code>ws://&lt;device&gt;:5800/ws</code><span>Persistent connection with automatic reconnect and live state updates.</span></div>
+                    <div className={pageLayoutStyles.protocolCard}><span className={styles.protocolNumber}>02</span><strong>Camera stream</strong><code>http://&lt;device&gt;:5801/&lt;camera-id&gt;</code><span>MJPEG video loaded directly by the camera preview.</span></div>
+                    <div className={pageLayoutStyles.protocolCard}><span className={styles.protocolNumber}>03</span><strong>Settings changes</strong><code>MessagePack over WebSocket</code><span>Every setting update receives an acknowledgement or a clear error response.</span></div>
                 </div>
             </Panel>
             <Panel title="Message examples">

@@ -1,0 +1,260 @@
+.connectionDot {
+    width: 7px;
+    height: 7px;
+    flex: 0 0 auto;
+    border-radius: 50%;
+    background: var(--text-muted);
+}
+
+.dotOnline {
+    background: var(--green);
+    box-shadow: 0 0 0 3px rgba(89, 207, 155, 0.09);
+}
+
+.dotOffline {
+    background: #7d8996;
+}
+
+.sidebarBottom {
+    display: grid;
+    gap: 10px;
+    margin-top: auto;
+}
+
+.sidebarAction {
+    display: flex;
+    min-height: 39px;
+    align-items: center;
+    gap: 11px;
+    padding: 0 11px;
+    color: #9ba7b4;
+    text-align: left;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    cursor: pointer;
+}
+
+.sidebarAction:hover {
+    color: var(--text);
+    background: var(--surface-hover);
+}
+
+.sideActionIcon {
+    color: #7e8b99;
+    font-size: 18px;
+}
+
+.sidebarAction span:last-child {
+    font-size: 11px;
+}
+
+.sidebarConnection {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 11px 11px 4px;
+    color: #95a2b0;
+    font-size: 11px;
+}
+
+.sidebarReconnect {
+    display: grid;
+    width: 30px;
+    height: 30px;
+    flex: 0 0 auto;
+    place-items: center;
+    margin-left: auto;
+    color: #9aa6b4;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: var(--surface);
+    cursor: pointer;
+}
+
+.sidebarReconnect:hover {
+    color: var(--accent);
+    border-color: #46505b;
+}
+
+.sidebarConnection .connectionDot {
+    width: 6px;
+    height: 6px;
+}
+
+.sidebarVersion {
+    overflow: hidden;
+    padding: 2px 11px 5px 27px;
+    color: #647181;
+    font-size: 10px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.connectionPill {
+    display: inline-flex;
+    min-height: 29px;
+    align-items: center;
+    gap: 8px;
+    padding: 0 10px;
+    font-size: 11px;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    background: #1a2027;
+}
+
+.connectionPill .connectionDot {
+    width: 6px;
+    height: 6px;
+}
+
+.pipelineFoot {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 15px;
+    color: #8593a0;
+    font-size: 10px;
+}
+
+.pipelineFoot .connectionDot {
+    width: 6px;
+    height: 6px;
+}
+
+.matchStatus {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    padding: 6px 0 14px;
+}
+
+.matchStatus .connectionDot {
+    width: 8px;
+    height: 8px;
+    margin-top: 3px;
+}
+
+.matchStatus div {
+    display: grid;
+    gap: 5px;
+}
+
+.matchStatus strong {
+    color: #e3e9ee;
+    font-size: 11px;
+}
+
+.matchStatus span:not(.connectionDot) {
+    color: #8794a1;
+    font-size: 10px;
+    line-height: 1.5;
+}
+
+.compact .sidebarBottom {
+    width: 100%;
+}
+
+.compact .sidebarAction span:last-child,
+.compact .sidebarVersion {
+    display: none;
+}
+
+.compact .sidebarAction {
+    justify-content: center;
+    padding: 0;
+}
+
+.compact .sidebarConnection {
+    width: 38px;
+    height: 38px;
+    justify-self: center;
+    justify-content: center;
+    padding: 0;
+}
+
+.compact .sidebarConnection .connectionDot {
+    position: absolute;
+    z-index: 1;
+    right: 2px;
+    bottom: 2px;
+    width: 9px;
+    height: 9px;
+    border: 2px solid #191919;
+    box-shadow: none;
+    pointer-events: none;
+}
+
+.compact .connectionText {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.compact .sidebarReconnect {
+    margin: 0;
+}
+
+@media (max-width: 1050px) {
+
+    .sidebarBottom {
+        width: 100%;
+    }
+
+    .sidebarAction span:last-child,
+.sidebarVersion {
+        display: none;
+    }
+
+    .sidebarAction {
+        justify-content: center;
+        padding: 0;
+    }
+
+    .sidebarConnection {
+        width: 38px;
+        height: 38px;
+        justify-self: center;
+        justify-content: center;
+        padding: 0;
+    }
+
+    .sidebarConnection .connectionDot {
+        position: absolute;
+        z-index: 1;
+        right: 2px;
+        bottom: 2px;
+        width: 9px;
+        height: 9px;
+        border: 2px solid #191919;
+        box-shadow: none;
+        pointer-events: none;
+    }
+
+    .connectionText {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    .sidebarReconnect {
+        margin: 0;
+    }
+}
+
+@media (max-width: 540px) {
+
+    .connectionPill {
+        gap: 5px;
+        padding: 0 7px;
+        font-size: 9px;
+    }
+}

@@ -1,0 +1,51 @@
+.dashboardTop {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(360px, 0.9fr);
+    gap: 12px;
+}
+
+.dashboardControlHint {
+    margin-top: 12px;
+    padding: 11px 13px;
+    color: #aab5bf;
+    font-size: 11px;
+    border: 1px solid #3b4148;
+    border-radius: 8px;
+    background: var(--surface);
+}
+
+.dashboardControlHint a {
+    color: var(--accent);
+    font-weight: 650;
+}
+
+.poseViewerPanel {
+    display: flex;
+    min-height: 100%;
+    flex-direction: column;
+}
+
+@media (max-width: 1050px) {
+
+    .dashboardTop {
+        grid-template-columns: minmax(0, 1.1fr) minmax(300px, 0.9fr);
+    }
+}
+
+@media (max-width: 790px) {
+
+    .dashboardTop {
+        grid-template-columns: 1fr;
+    }
+
+    .poseViewerPanel {
+        min-height: 320px;
+    }
+}
+
+@media (max-width: 540px) {
+
+    .dashboardTop {
+        gap: 9px;
+    }
+}

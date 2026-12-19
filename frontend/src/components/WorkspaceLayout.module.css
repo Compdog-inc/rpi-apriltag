@@ -1,0 +1,120 @@
+.appShell {
+    display: flex;
+    min-height: 100vh;
+    background: var(--background);
+}
+
+.main {
+    min-width: 0;
+    width: calc(100% - 238px);
+    margin-left: 238px;
+}
+
+.pageContent {
+    width: min(100%, 1760px);
+    margin: 0 auto;
+    padding: 30px 34px 20px;
+}
+
+.pageHeading {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 20px;
+    margin: 0 0 21px;
+}
+
+.pageHeading h1 {
+    margin: 0;
+    color: #f0f3f6;
+    font-size: 23px;
+    font-weight: 650;
+    letter-spacing: -0.5px;
+}
+
+.pageHeading p {
+    margin: 7px 0 0;
+    color: #8996a4;
+    font-size: 12px;
+}
+
+.errorBanner {
+    display: flex;
+    min-height: 42px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    margin: 16px 34px 0;
+    padding: 8px 13px;
+    color: #ffcbcb;
+    border: 1px solid rgba(240, 120, 120, 0.24);
+    border-radius: 8px;
+    background: rgba(130, 53, 58, 0.26);
+}
+
+.errorBanner button {
+    flex: 0 0 auto;
+    padding: 5px 9px;
+    color: #ffb6bc;
+    border: 1px solid rgba(240, 78, 91, 0.3);
+    border-radius: 6px;
+    background: transparent;
+    cursor: pointer;
+}
+
+.compact .main {
+    width: calc(100% - 72px);
+    margin-left: 72px;
+}
+
+@media (max-width: 1050px) {
+
+    .main {
+        width: calc(100% - 72px);
+        margin-left: 72px;
+    }
+}
+
+@media (max-width: 790px) {
+
+    .pageContent {
+        padding: 24px 18px 17px;
+    }
+
+    .errorBanner {
+        margin: 16px 18px 0;
+    }
+}
+
+@media (max-width: 540px) {
+
+    .main,
+    .compact .main {
+        width: calc(100% - 56px);
+        margin-left: 0;
+    }
+
+    .pageContent {
+        padding: 20px 11px 14px;
+    }
+
+    .pageHeading {
+        align-items: flex-start;
+    }
+
+    .pageHeading h1 {
+        font-size: 20px;
+    }
+
+    .pageHeading p {
+        max-width: 280px;
+        font-size: 10px;
+        line-height: 1.5;
+    }
+
+    .errorBanner {
+        align-items: flex-start;
+        flex-direction: column;
+        margin: 11px 11px 0;
+    }
+}

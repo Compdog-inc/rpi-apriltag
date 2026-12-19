@@ -1,14 +1,16 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import styles from "../app/page.module.css";
+import workspaceLayoutStyles from "./WorkspaceLayout.module.css";
+import workspaceSidebarStyles from "./WorkspaceSidebar.module.css";
+import workspaceConnectionStyles from "./WorkspaceConnection.module.css";
 import Dashboard from "./Dashboard";
 import SettingsPage from "./SettingsPage";
 import MatchingPage from "./MatchingPage";
 import DocumentationPage from "./DocumentationPage";
-import { Icon, streamUrl, type IconName } from "./WorkspaceUI";
+import { navigation, WorkspaceSidebar } from "./WorkspaceSidebar";
+import { streamUrl } from "./workspace-utils";
 import { useDeviceSocket } from "../lib/use-device-socket";
 import type {
     CameraSettings,
@@ -17,15 +19,6 @@ import type {
     DetectionSettings,
     DeviceState,
 } from "../lib/device-protocol";
-
-type Tab = "dashboard" | "settings" | "matching" | "documentation";
-
-const navigation: { id: Tab; href: string; label: string; icon: IconName }[] = [
-    { id: "dashboard", href: "/dashboard", label: "Dashboard", icon: "grid" },
-    { id: "settings", href: "/settings", label: "Settings", icon: "settings" },
-    { id: "matching", href: "/matching", label: "Camera matching", icon: "target" },
-    { id: "documentation", href: "/documentation", label: "Documentation", icon: "book" },
-];
 
 interface WorkspaceValue {
     state: DeviceState | null;
@@ -243,66 +236,26 @@ export default function DeviceWorkspace({ children }: { children: ReactNode }) {
 
     return (
         <WorkspaceContext.Provider value={contextValue}>
-        <div className={`${styles.appShell} ${compact ? styles.compact : ""}`}>
-            <aside className={styles.sidebar}>
-                <Link className={styles.brand} href="/dashboard" aria-label="Goat Vision dashboard" title="Goat Vision">
-                    <span className={styles.brandMark}><Icon name="target" size={23} /></span>
-                    <span className={styles.brandName}>GOAT<span>VISION</span></span>
-                </Link>
+        <div className={`${workspaceLayoutStyles.appShell} ${compact ? `${workspaceLayoutStyles.compact} ${workspaceSidebarStyles.compact} ${workspaceConnectionStyles.compact}` : ""}`}>
+            <WorkspaceSidebar
+                activeTab={activeTab}
+                compact={compact}
+                onToggleCompact={() => setCompact(!compact)}
+                connectionStatus={connectionStatus}
+                online={connected && !stale}
+                onReconnect={reconnectNow}
+            />
 
-                <nav className={styles.navigation} aria-label="Main navigation">
-                    {navigation.map((item) => (
-                        <Link
-                            href={item.href}
-                            key={item.id}
-                            aria-label={item.label}
-                            title={item.label}
-                            aria-current={activeTab === item.id ? "page" : undefined}
-                            className={`${styles.navItem} ${activeTab === item.id ? styles.navActive : ""}`}
-                        >
-                            <Icon name={item.icon} />
-                            <span>{item.label}</span>
-                        </Link>
-                    ))}
-                </nav>
-
-                <div className={styles.sidebarBottom}>
-                    <button
-                        className={styles.sidebarAction}
-                        type="button"
-                        onClick={() => setCompact(!compact)}
-                        aria-label={compact ? "Expand sidebar" : "Compact sidebar"}
-                        title={compact ? "Expand sidebar" : "Compact sidebar"}
-                    >
-                        <span className={styles.sideActionIcon}>↔</span>
-                        <span>{compact ? "Expand sidebar" : "Compact sidebar"}</span>
-                    </button>
-                    <div className={styles.sidebarConnection} title={connectionStatus}>
-                        <span className={`${styles.connectionDot} ${connected && !stale ? styles.dotOnline : styles.dotOffline}`} aria-hidden="true" />
-                        <span className={styles.connectionText} role="status">{connectionStatus}</span>
-                        <button
-                            className={styles.sidebarReconnect}
-                            type="button"
-                            onClick={reconnectNow}
-                            title="Reconnect to device"
-                            aria-label="Reconnect to device"
-                        >
-                            <Icon name="refresh" size={16} />
-                        </button>
-                    </div>
-                </div>
-            </aside>
-
-            <main className={styles.main}>
+            <main className={workspaceLayoutStyles.main}>
                 {error && (
-                    <div className={styles.errorBanner} role="status">
+                    <div className={workspaceLayoutStyles.errorBanner} role="status">
                         <span>{error}</span>
                         <button type="button" aria-label="Dismiss message" onClick={clearError}>Dismiss</button>
                     </div>
                 )}
 
-                <div className={styles.pageContent}>
-                    <div className={styles.pageHeading}>
+                <div className={workspaceLayoutStyles.pageContent}>
+                    <div className={workspaceLayoutStyles.pageHeading}>
                         <h1>{pageTitle}</h1>
                     </div>
 

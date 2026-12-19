@@ -1,0 +1,172 @@
+.eyebrow {
+    display: block;
+    margin-bottom: 7px;
+    color: #8492a1;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 1.15px;
+    text-transform: uppercase;
+}
+
+.dashboardBottom {
+    display: grid;
+    grid-template-columns: minmax(255px, 1fr) minmax(255px, 1fr) minmax(330px, 1.2fr);
+    align-items: stretch;
+    gap: 12px;
+    margin-top: 12px;
+}
+
+.panel {
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid var(--border-soft);
+    border-radius: 11px;
+    background: var(--surface);
+}
+
+.panelHeader {
+    display: flex;
+    min-height: 25px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 13px;
+}
+
+.panelHeader h2 {
+    margin: 0;
+    color: #e6ebf0;
+    font-size: 13px;
+    font-weight: 650;
+    letter-spacing: -0.1px;
+}
+
+.panelHeader .eyebrow {
+    margin-bottom: 5px;
+    font-size: 8px;
+}
+
+.previewPanel {
+    padding: 16px 16px 13px;
+}
+
+.previewPanel .panelHeader {
+    flex-wrap: nowrap;
+}
+
+.previewPanel .panelHeader h2 {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: calc(100% - 60px);
+}
+
+.dashboardBottom > .panel {
+    min-height: 343px;
+}
+
+.targetsPanel {
+    display: flex;
+    flex-direction: column;
+}
+
+.targetsPanel .panelHeader {
+    align-items: center;
+}
+
+.emptyTargets {
+    display: flex;
+    min-height: 190px;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    color: #7d8996;
+    text-align: center;
+}
+
+.emptyTargets strong {
+    color: #b6c0c9;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.emptyTargets > span:last-child {
+    max-width: 270px;
+    color: #73808d;
+    font-size: 10px;
+    line-height: 1.5;
+}
+
+.waitingState {
+    display: flex;
+    min-height: 140px;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    color: #83909d;
+    font-size: 11px;
+}
+
+.spinner {
+    width: 15px;
+    height: 15px;
+    border: 2px solid #46525e;
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 850ms linear infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+@media (max-width: 1350px) {
+    .dashboardBottom {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .targetsPanel {
+        grid-column: 1 / -1;
+        min-height: 260px !important;
+    }
+
+    .targetsPanel .emptyTargets {
+        min-height: 160px;
+    }
+}
+
+@media (max-width: 790px) {
+
+    .dashboardBottom {
+        grid-template-columns: 1fr;
+    }
+
+    .targetsPanel {
+        grid-column: auto;
+    }
+
+    .dashboardBottom > .panel {
+        min-height: auto;
+    }
+
+    .targetsPanel .emptyTargets {
+        min-height: 165px;
+    }
+}
+
+@media (max-width: 540px) {
+
+    .panelHeader {
+        flex-wrap: wrap;
+    }
+
+    .panel {
+        padding: 13px;
+    }
+
+    .dashboardBottom {
+        gap: 9px;
+        margin-top: 9px;
+    }
+}
