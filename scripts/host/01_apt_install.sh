@@ -66,16 +66,24 @@ else
     info "Corepack is already installed. Skipping."
 fi
 
-# Enable pnpm through Corepack
+# Enable pnpm through Corepack and ensure the correct version
+REQUIRED_PNPM_VERSION="11.15.1"
+
 if ! command -v pnpm >/dev/null 2>&1; then
-    info "Enabling pnpm..."
+    info "Enabling pnpm through Corepack..."
     run_cmd corepack enable pnpm
-else
-    info "pnpm is already available. Skipping enable."
+fi
+
+CURRENT_PNPM_VERSION=$(pnpm --version 2>/dev/null || echo "")
+
+if [ "$CURRENT_PNPM_VERSION" != "$REQUIRED_PNPM_VERSION" ]; then
+    info "Activating pnpm@$REQUIRED_PNPM_VERSION..."
+
+    run_cmd corepack install --global "pnpm@$REQUIRED_PNPM_VERSION"
 fi
 
 # Verify installations
 info "Node.js version: $(node -v)"
 info "npm version: $(npm -v)"
 info "Corepack version: $(corepack --version)"
-info "pnpm version: $(pnpm -v)"
+info "pnpm version: $(pnpm --version)"
