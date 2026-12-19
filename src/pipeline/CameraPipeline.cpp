@@ -75,6 +75,18 @@ void CameraPipeline::setRobotToCamera(Transform3d transform)
     robotToCamera = std::move(transform);
 }
 
+void CameraPipeline::setCalibration(std::optional<CameraCalibration> next)
+{
+    std::lock_guard lock(mutex);
+    calibration = std::move(next);
+}
+
+void CameraPipeline::setStreamSettings(StreamSettings next)
+{
+    std::lock_guard lock(mutex);
+    streamSettings = next;
+}
+
 ApriltagDetectorSettings CameraPipeline::getDetectionSettings() const
 {
     std::lock_guard lock(mutex);
@@ -100,7 +112,7 @@ nlohmann::json CameraPipeline::snapshot() const
 CameraPipeline::DesiredSettings CameraPipeline::readDesiredSettings() const
 {
     std::lock_guard lock(mutex);
-    return {cameraSettings, robotToCamera, detectionSettings, tagIds};
+    return {cameraSettings, robotToCamera, detectionSettings, tagIds, calibration, streamSettings};
 }
 
 void CameraPipeline::publishDisconnected(RunState &state)

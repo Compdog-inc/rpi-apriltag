@@ -47,8 +47,7 @@ struct RobotLinkTest
     static bool run()
     {
         using namespace std::chrono_literals;
-        auto logger = spdlog::null_logger_mt("robot-link-test");
-        RobotLink link(std::filesystem::path("nonexistent-robot-link-test-settings.json"), logger);
+        RobotLink link(std::filesystem::path("nonexistent-robot-link-test-settings.json"));
         RobotPoseTracker tracker;
         const auto now = RobotLink::Clock::time_point{10s};
         const std::vector<uint8_t> expected{
@@ -139,7 +138,7 @@ struct RobotLinkTest
 // These test-only constructors supply calibration without opening a physical camera.
 namespace Logger
 {
-    std::shared_ptr<spdlog::logger> get(const std::string &) { return nullptr; }
+    std::shared_ptr<spdlog::logger> get(const std::string &) { return spdlog::default_logger(); }
 }
 
 Camera::Camera(const CameraSettings &settings) : settings(settings), width(0), height(0) {}
@@ -153,6 +152,7 @@ CalibratedCamera::CalibratedCamera(Camera &&camera, Transform3d transform,
     cameraMatrix.at<double>(1, 1) = 500;
     cameraMatrix.at<double>(0, 2) = 320;
     cameraMatrix.at<double>(1, 2) = 240;
+    calibrated = true;
 }
 CalibratedCamera::~CalibratedCamera() = default;
 int16_t CalibratedCamera::getWidth() const { return 640; }
@@ -441,7 +441,7 @@ bool testNoiseBounds(const CalibratedCamera &camera)
     for (size_t i = 0; i < 6; ++i)
     {
         const double lower = i < 3 ? 0.0005 : 0.05 * std::numbers::pi / 180.0;
-        const double upper = i < 3 ? 0.05 : 5.0 * std::numbers::pi / 180.0;
+        const double upper = i < 3 ? 0.02 : 3.0 * std::numbers::pi / 180.0;
         if (std::abs((*minimum)[i] - lower) > 1e-10 ||
             std::abs((*maximum)[i] - upper) > 1e-10)
             return false;

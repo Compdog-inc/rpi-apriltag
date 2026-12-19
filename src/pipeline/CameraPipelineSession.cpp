@@ -22,11 +22,8 @@ void CameraPipeline::runCameraSession(
 
     const int width = std::max<int>(1, camera.getWidth());
     const int height = std::max<int>(1, camera.getHeight());
-    const double focalLength = static_cast<double>(std::max(width, height));
-    const Eigen::Matrix3d cameraMatrix = CalibratedCamera::createCameraMatrix(
-        focalLength, focalLength, width / 2.0, height / 2.0);
-    CalibratedCamera calibratedCamera(
-        std::move(camera), desired.robotToCamera, cameraMatrix, std::array<double, 8>{});
+    CalibratedCamera calibratedCamera(std::move(camera), desired.robotToCamera);
+    calibratedCamera.setCalibration(desired.calibration, width, height);
     calibratedCamera.setDetectorSettings(desired.detection);
     calibratedCamera.setTagIdFilter(std::move(desired.tagIds));
     {
@@ -41,11 +38,17 @@ void CameraPipeline::runCameraSession(
         CameraSettings latestCamera;
         ApriltagDetectorSettings latestDetection;
         std::unordered_set<uint8_t> latestTagIds;
+        std::optional<CameraCalibration> latestCalibration;
+        StreamSettings latestStream;
+        Transform3d latestRobotToCamera;
         {
             std::lock_guard lock(mutex);
             latestCamera = cameraSettings;
             latestDetection = detectionSettings;
             latestTagIds = tagIds;
+            latestCalibration = calibration;
+            latestStream = streamSettings;
+            latestRobotToCamera = robotToCamera;
         }
 
         const bool cameraChanged =
@@ -63,15 +66,11 @@ void CameraPipeline::runCameraSession(
                 ++missedFrames;
                 continue;
             }
-            const int updatedWidth = std::max<int>(1, calibratedCamera.getWidth());
-            const int updatedHeight = std::max<int>(1, calibratedCamera.getHeight());
-            const double updatedFocalLength =
-                static_cast<double>(std::max(updatedWidth, updatedHeight));
-            calibratedCamera.setCameraMatrix(CalibratedCamera::createCameraMatrix(
-                updatedFocalLength, updatedFocalLength,
-                updatedWidth / 2.0, updatedHeight / 2.0));
             desired.camera = latestCamera;
         }
+        calibratedCamera.setCalibration(latestCalibration, calibratedCamera.getWidth(), calibratedCamera.getHeight());
+        calibratedCamera.setRobotToCamera(latestRobotToCamera);
+        latestDetection.poseEstimation = latestDetection.poseEstimation && calibratedCamera.hasCalibration();
         calibratedCamera.setDetectorSettings(latestDetection);
         calibratedCamera.setTagIdFilter(std::move(latestTagIds));
 
@@ -92,7 +91,11 @@ void CameraPipeline::runCameraSession(
         state.rawRobotPose = nullptr;
         processFrame(calibratedCamera, *update, latestDetection, poseEstimator,
                      fieldLayout, tagPoses, state.robotPose, state.rawRobotPose);
-        stream.write(id, update->bgrFrame);
+        cv::Mat streamFrame;
+        const int captureFps = latestCamera.getMode().framerate;
+        if (state.streamProcessor.process(update->bgrFrame, latestStream, captureFps,
+                                          update->captureTime, streamFrame))
+            stream.write(id, streamFrame);
         state.targets = makeTargets(*update, tagPoses, latestDetection);
 
         ++state.framesProcessed;

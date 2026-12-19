@@ -5,7 +5,11 @@ void MJPEGWriter::registerCamera(const std::string &cameraId, const std::string 
     pthread_mutex_lock(&mutex_writer);
     cameraNames[cameraId] = cameraName;
     if (lastFrames.find(cameraId) == lastFrames.end())
+    {
         lastFrames[cameraId] = createDisconnectedFrame(cameraId, cameraName);
+        ++frameVersions[cameraId];
+        disconnectedFrames[cameraId] = true;
+    }
     pthread_mutex_unlock(&mutex_writer);
 }
 
@@ -20,6 +24,7 @@ void MJPEGWriter::unregisterCamera(const std::string &cameraId)
             SHUTDOWN_SOCKET(*client);
             CLOSE_SOCKET(*client);
             clientCameraIds.erase(mapped);
+            clientFrameVersions.erase(*client);
             client = clients.erase(client);
         }
         else
@@ -32,6 +37,8 @@ void MJPEGWriter::unregisterCamera(const std::string &cameraId)
     pthread_mutex_lock(&mutex_writer);
     cameraNames.erase(cameraId);
     lastFrames.erase(cameraId);
+    frameVersions.erase(cameraId);
+    disconnectedFrames.erase(cameraId);
     pthread_mutex_unlock(&mutex_writer);
 }
 
@@ -42,6 +49,8 @@ void MJPEGWriter::write(const std::string &cameraId, Mat frame)
     if (!frame.empty())
     {
         lastFrames[cameraId] = frame.clone();
+        ++frameVersions[cameraId];
+        disconnectedFrames[cameraId] = false;
     }
 
     pthread_mutex_unlock(&mutex_writer);
@@ -52,6 +61,8 @@ void MJPEGWriter::setDisconnected(const std::string &cameraId, const std::string
     pthread_mutex_lock(&mutex_writer);
     cameraNames[cameraId] = cameraName;
     lastFrames[cameraId] = createDisconnectedFrame(cameraId, cameraName);
+    ++frameVersions[cameraId];
+    disconnectedFrames[cameraId] = true;
     pthread_mutex_unlock(&mutex_writer);
 }
 

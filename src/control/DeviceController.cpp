@@ -50,8 +50,12 @@ void DeviceController::ensurePipeline(const std::string &id)
     if (!connectedDevices.contains(id))
         settings.device.supportedModes.clear();
     auto pipeline = std::make_shared<CameraPipeline>(settings.device, settings, stream, poseTracker);
-    pipeline->setDetectionSettings(saved.detection, saved.tagIds);
+    auto detection = saved.detection;
+    detection.poseEstimation = detection.poseEstimation && saved.calibration.has_value();
+    pipeline->setDetectionSettings(detection, saved.tagIds);
     pipeline->setRobotToCamera(saved.robotToCamera);
+    pipeline->setCalibration(saved.calibration);
+    pipeline->setStreamSettings(saved.stream);
     pipeline->start();
     pipelines.emplace(id, pipeline);
     realtimeTelemetry.add(pipeline);

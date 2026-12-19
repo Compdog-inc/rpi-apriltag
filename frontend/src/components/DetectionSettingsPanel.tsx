@@ -5,14 +5,21 @@ import { RangeSetting, SettingRow, Toggle } from "./SettingControls";
 import { Panel } from "./Panel";
 import { WaitingForState } from "./WorkspaceStatus";
 import { isSingleTagPoseAlgorithm } from "../lib/device-protocol";
+import { useState } from "react";
+import { CalibrationDialog } from "./CalibrationDialog";
+import cameraActions from "./CameraActions.module.css";
+import type { CameraCalibration } from "../lib/device-protocol";
 import type { DetectionSettings, DeviceState } from "../lib/device-protocol";
 
-export function DetectionSettingsPanel({ state, detectionSettings, enabled, onDetectionChange }: {
+export function DetectionSettingsPanel({ state, detectionSettings, enabled, onDetectionChange, onCalibrationSave }: {
     state: DeviceState | null;
     detectionSettings: DetectionSettings | null;
     enabled: boolean;
     onDetectionChange: (patch: Partial<DetectionSettings>) => void;
+    onCalibrationSave: (calibration: CameraCalibration) => Promise<boolean>;
 }) {
+    const [calibrating, setCalibrating] = useState(false);
+    const calibrated = !!state?.camera.settings.calibration;
     return (
         <Panel title="AprilTag detection">
             {detectionSettings ? (
@@ -28,9 +35,11 @@ export function DetectionSettingsPanel({ state, detectionSettings, enabled, onDe
                         <Toggle
                             label="3D AprilTag mode"
                             checked={detectionSettings.poseEstimation ?? false}
-                            disabled={!enabled}
+                            disabled={!enabled || !calibrated}
                             onChange={(value) => onDetectionChange({ poseEstimation: value })}
                         />
+                        <button type="button" className={cameraActions.cameraDetailsAction} disabled={!enabled}
+                            onClick={() => setCalibrating(true)}>{calibrated ? "Edit Calibration" : "Add Calibration"}</button>
                     </SettingRow>
                     <SettingRow label="Snap robot pose to floor" description="Keep the estimated robot level at floor height.">
                         <Toggle
@@ -103,6 +112,8 @@ export function DetectionSettingsPanel({ state, detectionSettings, enabled, onDe
             ) : (
                 <WaitingForState />
             )}
+            {calibrating && <CalibrationDialog calibration={state?.camera.settings.calibration}
+                onSave={onCalibrationSave} onClose={() => setCalibrating(false)} />}
         </Panel>
     );
 }

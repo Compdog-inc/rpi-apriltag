@@ -4,6 +4,7 @@
 #include <fstream>
 #include <sstream>
 #include <algorithm>
+#include <chrono>
 #include <vector>
 
 // Send all bytes, handling partial sends.
@@ -176,7 +177,8 @@ void MJPEGWriter::Listener()
 
 void MJPEGWriter::Writer()
 {
-    const int milis2wait = 16666;
+    const int milis2wait = 1000;
+    auto lastDisconnected = std::chrono::steady_clock::now();
 
     while (running)
     {
@@ -197,15 +199,36 @@ void MJPEGWriter::Writer()
         }
 
         int totalClients = 0;
+        const auto now = std::chrono::steady_clock::now();
+        const bool repeatDisconnected = now - lastDisconnected >= std::chrono::seconds(1);
+        if (repeatDisconnected)
+            lastDisconnected = now;
         for (const auto &[cameraId, cameraClients] : clientsByCamera)
         {
             Mat frame;
+            uint64_t version = 0;
+            bool disconnected = false;
             pthread_mutex_lock(&mutex_writer);
             const auto currentFrame = lastFrames.find(cameraId);
             if (currentFrame != lastFrames.end())
                 frame = currentFrame->second.clone();
+            if (frameVersions.contains(cameraId))
+                version = frameVersions[cameraId];
+            if (disconnectedFrames.contains(cameraId))
+                disconnected = disconnectedFrames[cameraId];
             pthread_mutex_unlock(&mutex_writer);
             if (frame.empty())
+                continue;
+            std::vector<SOCKET> recipients;
+            pthread_mutex_lock(&mutex_client);
+            for (const auto client : cameraClients)
+                if (clientFrameVersions[client] != version || (disconnected && repeatDisconnected))
+                {
+                    clientFrameVersions[client] = version;
+                    recipients.push_back(client);
+                }
+            pthread_mutex_unlock(&mutex_client);
+            if (recipients.empty())
                 continue;
 
             std::vector<uchar> outbuf;
@@ -217,7 +240,7 @@ void MJPEGWriter::Writer()
             std::vector<clientPayload *> payloads;
             int count = 0;
 
-            for (SOCKET client : cameraClients)
+            for (SOCKET client : recipients)
             {
                 if (totalClients >= NUM_CONNECTIONS)
                     break;
@@ -304,6 +327,7 @@ void MJPEGWriter::ClientWrite(clientFrame &cf)
         {
             clients.erase(it);
             clientCameraIds.erase(cf.client);
+            clientFrameVersions.erase(cf.client);
             SHUTDOWN_SOCKET(cf.client);
             CLOSE_SOCKET(cf.client);
         }

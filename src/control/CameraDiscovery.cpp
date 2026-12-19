@@ -152,6 +152,11 @@ bool DeviceController::updateDiscoveredCamera(const CameraDevice &device, const 
     if (updatedDevice.supportedModes.empty() && !saved.device.supportedModes.empty())
         updatedDevice.supportedModes = saved.device.supportedModes;
     bool changed = saved.physicalId != device.id;
+    if (!updatedDevice.supportedModes.empty() && saved.modeIndex >= updatedDevice.supportedModes.size())
+    {
+        saved.modeIndex = 0;
+        changed = true;
+    }
     saved.physicalId = device.id;
     saved.device = updatedDevice;
     if (!updatedDevice.supportedModes.empty() &&
@@ -160,10 +165,30 @@ bool DeviceController::updateDiscoveredCamera(const CameraDevice &device, const 
         saved.modeIndex = 0;
         changed = true;
     }
+    if (!updatedDevice.supportedModes.empty())
+    {
+        const auto &mode = updatedDevice.supportedModes.at(saved.modeIndex);
+        if (saved.calibration && !saved.calibration->width && !saved.calibration->height)
+        {
+            saved.calibration->width = mode.width;
+            saved.calibration->height = mode.height;
+            changed = true;
+        }
+        const auto stream = boundedStreamSettings(saved.stream, mode.width, mode.height, mode.framerate);
+        if (stream != saved.stream)
+        {
+            saved.stream = stream;
+            changed = true;
+        }
+    }
     if (inserted || previousDevice != camera_preferences::deviceToJson(updatedDevice).dump())
         changed = true;
     const auto pipeline = pipelines.find(id);
     if (pipeline != pipelines.end())
-        dynamic_cast<CameraPipeline &>(*pipeline->second).updateDevice(updatedDevice);
+    {
+        auto &camera = dynamic_cast<CameraPipeline &>(*pipeline->second);
+        camera.updateDevice(updatedDevice);
+        camera.setStreamSettings(saved.stream);
+    }
     return changed;
 }

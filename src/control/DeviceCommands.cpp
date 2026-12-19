@@ -126,18 +126,38 @@ void DeviceController::setCameraSettings(CameraPreferences &saved, CameraPipelin
     if (settings.contains("robotToCamera"))
         nextRobotToCamera = camera_preferences::robotToCameraFromJson(
             settings.at("robotToCamera"), saved.robotToCamera);
+    const auto &modes = next.device.supportedModes.empty() ? saved.device.supportedModes : next.device.supportedModes;
     next.modeIndex = static_cast<uint8_t>(readInteger(
-        settings, "modeIndex", next.modeIndex, 0,
-        static_cast<int>(next.device.supportedModes.size()) - 1));
+        settings, "modeIndex", next.modeIndex, 0, modes.empty() ? 255 : static_cast<int>(modes.size()) - 1));
     next.autoExposure = readBoolean(settings, "autoExposure", next.autoExposure);
     next.exposure = static_cast<int16_t>(readInteger(settings, "exposure", next.exposure, -13, 0));
     next.brightness = static_cast<int16_t>(readInteger(settings, "brightness", next.brightness, -100, 100));
     next.gain = static_cast<int16_t>(readInteger(settings, "gain", next.gain, 0, 100));
     next.backlightCompensation = static_cast<BacklightCompensation>(readInteger(
         settings, "backlightCompensation", static_cast<uint8_t>(next.backlightCompensation), 0, 2));
-    next.getMode();
+    auto calibration = saved.calibration;
+    if (settings.contains("calibration"))
+    {
+        calibration = cameraCalibrationFromJson(settings.at("calibration"), saved.calibration);
+        if (calibration && !calibration->width && !calibration->height && !modes.empty())
+        {
+            const auto &mode = modes.at(next.modeIndex);
+            calibration->width = mode.width;
+            calibration->height = mode.height;
+        }
+    }
+    auto streamSettings = saved.stream;
+    if (settings.contains("stream"))
+        streamSettings = streamSettingsFromJson(settings.at("stream"), streamSettings);
+    if (!modes.empty())
+    {
+        const auto &mode = modes.at(next.modeIndex);
+        streamSettings = boundedStreamSettings(streamSettings, mode.width, mode.height, mode.framerate);
+    }
     pipeline.setCameraSettings(next);
     pipeline.setRobotToCamera(nextRobotToCamera);
+    pipeline.setCalibration(calibration);
+    pipeline.setStreamSettings(streamSettings);
     saved.modeIndex = next.modeIndex;
     saved.autoExposure = next.autoExposure;
     saved.exposure = next.exposure;
@@ -145,7 +165,15 @@ void DeviceController::setCameraSettings(CameraPreferences &saved, CameraPipelin
     saved.gain = next.gain;
     saved.backlightCompensation = next.backlightCompensation;
     saved.robotToCamera = nextRobotToCamera;
+    saved.calibration = std::move(calibration);
+    saved.stream = streamSettings;
+    if (!saved.calibration)
+    {
+        saved.detection.poseEstimation = false;
+        pipeline.setDetectionSettings(saved.detection, saved.tagIds);
+    }
     persist();
+    webSocket.publish(snapshot());
 }
 
 void DeviceController::setDetectionSettings(CameraPreferences &saved, CameraPipeline &pipeline,
@@ -154,6 +182,8 @@ void DeviceController::setDetectionSettings(CameraPreferences &saved, CameraPipe
     ApriltagDetectorSettings next = pipeline.getDetectionSettings();
     auto nextTagIds = saved.tagIds;
     readDetectionSettings(settings, next, nextTagIds);
+    if (next.poseEstimation && !saved.calibration)
+        throw std::invalid_argument("Add a camera calibration before enabling 3D AprilTag mode");
     saved.tagIds = nextTagIds;
     saved.detection = next;
     pipeline.setDetectionSettings(next, std::move(nextTagIds));

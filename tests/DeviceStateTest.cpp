@@ -8,6 +8,11 @@
 #include <fstream>
 #include <memory>
 
+namespace Logger
+{
+    std::shared_ptr<spdlog::logger> get(const std::string &) { return spdlog::default_logger(); }
+}
+
 namespace platform
 {
     std::string getName() { return "test"; }
@@ -53,6 +58,8 @@ int main()
     inactive.configured = true;
     inactive.tagIds = {8, 2};
     inactive.detection.poseEstimation = true;
+    inactive.calibration = CameraCalibration{500, 501, 320, 240, {0.1, 0, 0, 0, 0, 0, 0, 0}, 640, 480};
+    inactive.stream = {2, 2, 15};
     inactive.detection.singleTagPoseAlgorithm = "averagePose";
     inactive.robotToCamera = Transform3d(
         Translation3d(units::length::meter_t(1.25), units::length::meter_t(0), units::length::meter_t(0)),
@@ -64,16 +71,17 @@ int main()
     active.displayName = "Rear";
     active.active = true;
     CameraPreferencesMap original{{"a", inactive}, {"b", active}};
-    const auto logger = spdlog::default_logger();
-    assert(camera_preferences::save(settingsFile, original, logger));
+    assert(camera_preferences::save(settingsFile, original));
     CameraPreferencesMap loaded;
-    camera_preferences::load(settingsFile, loaded, logger);
+    camera_preferences::load(settingsFile, loaded);
     assert(loaded.size() == 2);
     assert(loaded.at("a").physicalId == "physical-a");
     assert(loaded.at("b").displayName == "Rear" && loaded.at("b").active);
     assert(loaded.at("a").tagIds == inactive.tagIds);
     assert(loaded.at("a").detection.singleTagPoseAlgorithm == "averagePose");
     assert(loaded.at("a").robotToCamera == inactive.robotToCamera);
+    assert(loaded.at("a").calibration->fx == 500 && loaded.at("a").stream.fps == 15);
+    assert(loaded.at("a").detection.poseEstimation);
 
     const auto layout = ApriltagFieldLayout::create2027OverrideFieldLayout();
     const auto now = std::chrono::steady_clock::now();
@@ -93,6 +101,9 @@ int main()
     assert(state["cameras"][1]["camera"]["connected"] == false);
     assert(state["cameras"][1]["camera"]["physicalId"] == "physical-b");
     assert(state["cameras"][1]["camera"]["displayName"] == "Rear");
+    assert(state["cameras"][1]["camera"]["settings"]["calibration"]["fx"] == 500);
+    assert(state["cameras"][1]["camera"]["settings"]["stream"]["orientation"] == 2);
+    assert(state["cameras"][1]["camera"]["settings"]["streamFrameRates"] == nlohmann::json::array({15, 30}));
     assert(state["vision"]["settings"]["tagIds"] == nlohmann::json::array({2, 8}));
     assert(state["metrics"]["fps"] == 20.0 && state["metrics"]["latencyMs"] == 5.0);
     assert(state["metrics"]["activeCameras"] == 1 && state["metrics"]["connectedCameras"] == 0);
@@ -103,7 +114,7 @@ int main()
         std::ofstream corrupt(settingsFile, std::ios::trunc);
         corrupt << "{";
     }
-    camera_preferences::load(settingsFile, loaded, logger);
+    camera_preferences::load(settingsFile, loaded);
     assert(loaded.empty());
     assert(std::filesystem::remove(settingsFile));
     assert(std::filesystem::remove(directory));

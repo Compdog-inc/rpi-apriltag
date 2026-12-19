@@ -96,7 +96,7 @@ void CameraPipeline::processFrame(
 {
     robotPose = nullptr;
     rawRobotPose = nullptr;
-    if (!latestDetection.poseEstimation)
+    if (!latestDetection.poseEstimation || !calibratedCamera.hasCalibration())
     {
         poseTracker.clearCamera(id);
         StreamDecorator::draw2DTagOutlines(update);

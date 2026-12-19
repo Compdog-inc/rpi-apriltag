@@ -78,7 +78,7 @@ namespace
                      {"threads", saved.detection.threads},
                      {"decisionMargin", saved.detection.decisionMargin},
                      {"refineEdges", saved.detection.refineEdges},
-                     {"poseEstimation", saved.detection.poseEstimation},
+                     {"poseEstimation", saved.calibration && saved.detection.poseEstimation},
                      {"snapRobotPoseToFloor", saved.detection.snapRobotPoseToFloor},
                      {"alwaysUseSingleTagPoseEstimation", saved.detection.alwaysUseSingleTagPoseEstimation},
                      {"singleTagPoseAlgorithm", saved.detection.singleTagPoseAlgorithm},
@@ -102,7 +102,19 @@ namespace
             {"gain", saved.gain},
             {"backlightCompensation", static_cast<uint8_t>(saved.backlightCompensation)},
             {"robotToCamera", robotToCameraToJson(saved.robotToCamera)},
+            {"calibration", cameraCalibrationToJson(saved.calibration)},
+            {"stream", streamSettingsToJson(saved.stream)},
         };
+        if (!saved.device.supportedModes.empty() && current.modeIndex < saved.device.supportedModes.size())
+        {
+            const auto mode = current.getMode();
+            const auto sizes = streamResolutions(mode.width, mode.height);
+            nlohmann::json options = nlohmann::json::array();
+            for (const auto &size : sizes)
+                options.push_back({{"width", size.width}, {"height", size.height}, {"divisor", size.divisor}});
+            cameraState["settings"]["streamResolutions"] = options;
+            cameraState["settings"]["streamFrameRates"] = streamFrameRates(mode.framerate);
+        }
         std::vector<uint8_t> currentTagIds(saved.tagIds.begin(), saved.tagIds.end());
         std::sort(currentTagIds.begin(), currentTagIds.end());
         visionState["settings"] = {
@@ -143,6 +155,8 @@ namespace
                  {"gain", 0},
                  {"backlightCompensation", 0},
                  {"robotToCamera", robotToCameraToJson(Transform3d())},
+                 {"calibration", nullptr},
+                 {"stream", streamSettingsToJson(StreamSettings{})},
              }},
         };
         primaryVision = {

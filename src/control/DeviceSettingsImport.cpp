@@ -82,6 +82,8 @@ void DeviceController::importSettings(const nlohmann::json &document)
         next.detection.alwaysUseSingleTagPoseEstimation = false;
         next.detection.singleTagPoseAlgorithm = "closestToFloor";
         readDetectionSettings(item.at("detection"), next.detection, next.tagIds);
+        if (!next.calibration)
+            next.detection.poseEstimation = false;
         proposed.push_back(std::move(next));
     }
     for (size_t i = 0; i < proposed.size(); ++i)
@@ -97,6 +99,8 @@ void DeviceController::applyImportedPreferences(const std::string &id, const Cam
         saved.exposure != next.exposure || saved.brightness != next.brightness ||
         saved.gain != next.gain || saved.backlightCompensation != next.backlightCompensation;
     const bool robotToCameraChanged = saved.robotToCamera != next.robotToCamera;
+    const bool calibrationChanged = cameraCalibrationToJson(saved.calibration) != cameraCalibrationToJson(next.calibration);
+    const bool streamChanged = saved.stream != next.stream;
     const bool detectionChanged =
         saved.tagIds != next.tagIds || saved.detection.decimate != next.detection.decimate ||
         saved.detection.blur != next.detection.blur || saved.detection.threads != next.detection.threads ||
@@ -124,7 +128,11 @@ void DeviceController::applyImportedPreferences(const std::string &id, const Cam
             camera.setCameraSettings(camera_preferences::makeCameraSettings(saved));
         if (robotToCameraChanged)
             camera.setRobotToCamera(saved.robotToCamera);
-        if (detectionChanged)
+        if (calibrationChanged)
+            camera.setCalibration(saved.calibration);
+        if (streamChanged)
+            camera.setStreamSettings(saved.stream);
+        if (detectionChanged || calibrationChanged)
             camera.setDetectionSettings(saved.detection, saved.tagIds);
     }
 }

@@ -15,7 +15,7 @@ import { CameraSettingsPanel } from "./CameraSettingsPanel";
 import { DetectionSettingsPanel } from "./DetectionSettingsPanel";
 import { DetectedTargetsPanel } from "./DetectedTargetsPanel";
 import RenameCameraDialog from "./RenameCameraDialog";
-import type { CameraSettings, CameraState, DetectionSettings, DeviceState } from "../lib/device-protocol";
+import type { CameraCalibration, CameraSettings, CameraState, DetectionSettings, DeviceState } from "../lib/device-protocol";
 
 export default function Dashboard({
     state,
@@ -33,6 +33,7 @@ export default function Dashboard({
     onStreamLoad,
     onCameraChange,
     onDetectionChange,
+    onCalibrationSave,
 }: {
     state: DeviceState | null;
     selectableCameras: CameraState[];
@@ -49,6 +50,7 @@ export default function Dashboard({
     onStreamLoad: () => void;
     onCameraChange: (patch: Partial<CameraSettings>) => void;
     onDetectionChange: (patch: Partial<DetectionSettings>) => void;
+    onCalibrationSave: (calibration: CameraCalibration) => Promise<boolean>;
 }) {
     const enabled = connected && !!state?.camera.active;
     const cameraEnabled = enabled;
@@ -182,7 +184,7 @@ export default function Dashboard({
                         fieldTags={state?.fieldTags ?? []}
                         tagSizeMeters={state?.tagSizeMeters ?? 0.018}
                         onEnable={() => onDetectionChange({ poseEstimation: true })}
-                        enableDisabled={!cameraEnabled}
+                        enableDisabled={!cameraEnabled || !cameraSettings?.calibration}
                     />
                 </div>
             </div>
@@ -196,7 +198,7 @@ export default function Dashboard({
             <div className={panelStyles.dashboardBottom}>
                 <CameraSettingsPanel state={state} cameraSettings={cameraSettings} cameraEnabled={cameraEnabled} onCameraChange={onCameraChange} robotToCamera={robotToCamera} />
 
-                <DetectionSettingsPanel state={state} detectionSettings={detectionSettings} enabled={enabled} onDetectionChange={onDetectionChange} />
+                <DetectionSettingsPanel state={state} detectionSettings={detectionSettings} enabled={enabled} onDetectionChange={onDetectionChange} onCalibrationSave={onCalibrationSave} />
 
                 <DetectedTargetsPanel state={state} detectionSettings={detectionSettings} />
             </div>

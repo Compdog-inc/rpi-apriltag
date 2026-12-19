@@ -9,6 +9,7 @@
 #include <nlohmann/json.hpp>
 
 #include "vision/CalibratedCamera.h"
+#include "vision/StreamSettings.h"
 
 struct CameraPreferences
 {
@@ -18,6 +19,8 @@ struct CameraPreferences
     bool configured = false;
     bool active = false;
     Transform3d robotToCamera;
+    std::optional<CameraCalibration> calibration;
+    StreamSettings stream;
     uint8_t modeIndex = 0;
     bool autoExposure = true;
     int16_t exposure = -9;

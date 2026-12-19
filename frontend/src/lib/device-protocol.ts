@@ -13,6 +13,42 @@ export interface CameraSettings {
     gain: number;
     backlightCompensation: number;
     robotToCamera?: Pose3D;
+    calibration?: CameraCalibration | null;
+    stream?: StreamSettings;
+    streamResolutions?: { width: number; height: number; divisor: number }[];
+    streamFrameRates?: number[];
+}
+
+export interface CameraCalibration {
+    fx: number;
+    fy: number;
+    cx: number;
+    cy: number;
+    distortion: number[];
+    width?: number;
+    height?: number;
+}
+
+export interface StreamSettings {
+    orientation: number;
+    resolutionDivisor: number;
+    fps: number;
+}
+
+export function isCameraCalibration(value: unknown): value is CameraCalibration {
+    return isRecord(value) && isFiniteNumber(value.fx) && value.fx > 0 &&
+        isFiniteNumber(value.fy) && value.fy > 0 && isFiniteNumber(value.cx) &&
+        isFiniteNumber(value.cy) && Array.isArray(value.distortion) &&
+        value.distortion.length === 8 && value.distortion.every(isFiniteNumber) &&
+        (!("width" in value) || isFiniteNumber(value.width)) &&
+        (!("height" in value) || isFiniteNumber(value.height));
+}
+
+function isStreamSettings(value: unknown): value is StreamSettings {
+    return isRecord(value) && Number.isInteger(value.orientation) &&
+        Number(value.orientation) >= 0 && Number(value.orientation) <= 3 &&
+        Number.isInteger(value.resolutionDivisor) && Number(value.resolutionDivisor) >= 1 &&
+        Number.isInteger(value.fps) && Number(value.fps) >= 0;
 }
 
 export interface DetectionSettings {
@@ -289,6 +325,13 @@ function isCameraState(value: unknown): value is CameraState {
         isFiniteNumber(settings.brightness) &&
         isFiniteNumber(settings.gain) &&
         isFiniteNumber(settings.backlightCompensation) &&
+        (!("calibration" in settings) || settings.calibration === null || isCameraCalibration(settings.calibration)) &&
+        (!("stream" in settings) || isStreamSettings(settings.stream)) &&
+        (!("streamResolutions" in settings) || (Array.isArray(settings.streamResolutions) &&
+            settings.streamResolutions.every((item) => isRecord(item) && isFiniteNumber(item.width) &&
+                isFiniteNumber(item.height) && isFiniteNumber(item.divisor)))) &&
+        (!("streamFrameRates" in settings) || (Array.isArray(settings.streamFrameRates) &&
+            settings.streamFrameRates.every(isFiniteNumber))) &&
         (!("robotToCamera" in settings) || isPose3D(settings.robotToCamera))
     );
 }
@@ -343,6 +386,9 @@ export function isSettingsExport(value: unknown): value is SettingsExport {
                 isFiniteNumber(camera.settings.brightness) &&
                 isFiniteNumber(camera.settings.gain) &&
                 isFiniteNumber(camera.settings.backlightCompensation) &&
+                (!("calibration" in camera.settings) || camera.settings.calibration === null ||
+                    isCameraCalibration(camera.settings.calibration)) &&
+                (!("stream" in camera.settings) || isStreamSettings(camera.settings.stream)) &&
                 (!("robotToCamera" in camera.settings) ||
                     isPose3D(camera.settings.robotToCamera)) &&
                 isDetectionSettings(camera.detection),

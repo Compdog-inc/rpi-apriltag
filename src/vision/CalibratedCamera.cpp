@@ -18,6 +18,7 @@ CalibratedCamera::CalibratedCamera(Camera &&camera, Transform3d robotToCamera,
 
     this->distortionCoeffs = cv::Mat(1, 8, CV_64F);
     std::memcpy(this->distortionCoeffs.data, distortionCoeffs.data(), 8 * sizeof(double));
+    calibrated = true;
 
     tagFamily = tagCircle21h7_create();
     detector = apriltag_detector_create();
@@ -51,6 +52,12 @@ CalibratedCamera::CalibratedCamera(Camera &&camera, Transform3d robotToCamera,
     logger->info("Initialized per-camera AprilTag detector");
 }
 
+CalibratedCamera::CalibratedCamera(Camera &&camera, Transform3d robotToCamera)
+    : CalibratedCamera(std::move(camera), robotToCamera, Eigen::Matrix3d::Identity(), {})
+{
+    calibrated = false;
+}
+
 CalibratedCamera::~CalibratedCamera()
 {
     if (detector != nullptr)
@@ -72,16 +79,38 @@ void CalibratedCamera::setCameraMatrix(const Eigen::Matrix3d &matrix)
     std::memcpy(cameraMatrix.data, transposed.data(), 9 * sizeof(double));
 }
 
+void CalibratedCamera::setCalibration(const std::optional<CameraCalibration> &calibration, int width, int height)
+{
+    if (!calibration)
+    {
+        calibrated = false;
+        return;
+    }
+    const double sx = calibration->width > 0 ? static_cast<double>(width) / calibration->width : 1.0;
+    const double sy = calibration->height > 0 ? static_cast<double>(height) / calibration->height : 1.0;
+    setCameraMatrix(createCameraMatrix(calibration->fx * sx, calibration->fy * sy,
+                                       calibration->cx * sx, calibration->cy * sy));
+    std::memcpy(distortionCoeffs.data, calibration->distortion.data(), 8 * sizeof(double));
+    calibrated = true;
+}
+
 static void populateObjectAngles(const CalibratedCamera &camera, double x, double y, radian_t &yaw,
                                  radian_t &pitch, Rotation3d &centerYawPitch)
 {
-    std::vector<cv::Point2d> src{cv::Point2d(x, y)};
-    std::vector<cv::Point2d> undistorted;
-
-    cv::undistortPoints(src, undistorted, camera.getCameraMatrix(), camera.getDistortionCoeffs());
-
-    double nx = undistorted[0].x;
-    double ny = undistorted[0].y;
+    double nx, ny;
+    if (camera.hasCalibration())
+    {
+        std::vector<cv::Point2d> src{cv::Point2d(x, y)}, undistorted;
+        cv::undistortPoints(src, undistorted, camera.getCameraMatrix(), camera.getDistortionCoeffs());
+        nx = undistorted[0].x;
+        ny = undistorted[0].y;
+    }
+    else
+    {
+        const double scale = std::max<int>(1, std::max(camera.getWidth(), camera.getHeight()));
+        nx = (x - camera.getWidth() / 2.0) / scale;
+        ny = (y - camera.getHeight() / 2.0) / scale;
+    }
 
     radian_t yawCenter = radian_t(std::atan2(nx, 1.0));
     radian_t pitchCenter = radian_t(std::atan2(ny, std::hypot(nx, 1.0)));

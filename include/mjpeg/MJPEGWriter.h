@@ -171,6 +171,9 @@ class MJPEGWriter
     pthread_mutex_t mutex_writer = PTHREAD_MUTEX_INITIALIZER;
 
     std::unordered_map<std::string, Mat> lastFrames;
+    std::unordered_map<std::string, uint64_t> frameVersions;
+    std::unordered_map<std::string, bool> disconnectedFrames;
+    std::unordered_map<SOCKET, uint64_t> clientFrameVersions;
     std::unordered_map<std::string, std::string> cameraNames;
     int port;
 

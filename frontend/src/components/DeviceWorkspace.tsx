@@ -296,6 +296,9 @@ export function DashboardRoute() {
             onStreamLoad={() => {}}
             onCameraChange={workspace.changeCameraSettings}
             onDetectionChange={workspace.changeDetectionSettings}
+            onCalibrationSave={(calibration) => workspace.selectedCameraId
+                ? workspace.sendCommand({ type: "setCameraSettings", cameraId: workspace.selectedCameraId, settings: { calibration } })
+                : Promise.resolve(false)}
         />
     );
 }

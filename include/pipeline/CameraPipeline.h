@@ -13,6 +13,7 @@
 #include "mjpeg/MJPEGWriter.h"
 #include "pipeline/Pipeline.h"
 #include "vision/CalibratedCamera.h"
+#include "vision/StreamSettings.h"
 #include "apriltag/ApriltagPoseEstimate.h"
 
 class ApriltagPoseEstimator;
@@ -36,6 +37,8 @@ public:
     CameraSettings getCameraSettings() const;
     void setCameraSettings(CameraSettings settings);
     void setRobotToCamera(Transform3d transform);
+    void setCalibration(std::optional<CameraCalibration> calibration);
+    void setStreamSettings(StreamSettings settings);
     ApriltagDetectorSettings getDetectionSettings() const;
     void setDetectionSettings(ApriltagDetectorSettings settings,
                               std::optional<std::unordered_set<uint8_t>> tagIds = std::nullopt);
@@ -47,6 +50,8 @@ private:
         Transform3d robotToCamera;
         ApriltagDetectorSettings detection;
         std::unordered_set<uint8_t> tagIds;
+        std::optional<CameraCalibration> calibration;
+        StreamSettings stream;
     };
 
     struct RunState
@@ -59,6 +64,7 @@ private:
         nlohmann::json targets = nlohmann::json::array();
         nlohmann::json robotPose = nullptr;
         nlohmann::json rawRobotPose = nullptr;
+        StreamFrameProcessor streamProcessor;
     };
 
     void run(std::stop_token stopToken);
@@ -95,6 +101,8 @@ private:
     Transform3d robotToCamera;
     ApriltagDetectorSettings detectionSettings;
     std::unordered_set<uint8_t> tagIds;
+    std::optional<CameraCalibration> calibration;
+    StreamSettings streamSettings;
     std::jthread worker;
     nlohmann::json lastSnapshot;
     bool active = false;

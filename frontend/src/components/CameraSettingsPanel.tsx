@@ -5,6 +5,7 @@ import dashboardSettingsStyles from "./DashboardSettings.module.css";
 import { NumericInput, RangeSetting, SettingRow, Toggle } from "./SettingControls";
 import { Panel } from "./Panel";
 import { WaitingForState } from "./WorkspaceStatus";
+import { StreamSettingsPanel } from "./StreamSettingsPanel";
 import type { CameraSettings, DeviceState, Pose3D } from "../lib/device-protocol";
 
 export function CameraSettingsPanel({ state, cameraSettings, cameraEnabled, onCameraChange, robotToCamera }: {
@@ -81,6 +82,7 @@ export function CameraSettingsPanel({ state, cameraSettings, cameraEnabled, onCa
                             ))}
                         </select>
                     </SettingRow>
+                    <StreamSettingsPanel settings={cameraSettings} disabled={!cameraEnabled} onChange={onCameraChange} />
                     <div className={dashboardSettingsStyles.transformSettings}>
                         <div className={dashboardSettingsStyles.transformHeading}>
                             <strong>Robot to camera</strong>

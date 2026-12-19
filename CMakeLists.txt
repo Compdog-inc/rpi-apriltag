@@ -73,6 +73,14 @@ target_link_libraries(pose_transform_test PRIVATE Eigen3::Eigen)
 add_executable(settings_validation_test EXCLUDE_FROM_ALL tests/SettingsValidationTest.cpp)
 target_include_directories(settings_validation_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_link_libraries(settings_validation_test PRIVATE nlohmann_json::nlohmann_json)
+add_executable(camera_media_settings_test EXCLUDE_FROM_ALL tests/CameraMediaSettingsTest.cpp
+    src/vision/CameraCalibration.cpp src/vision/StreamSettings.cpp)
+target_include_directories(camera_media_settings_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_link_libraries(camera_media_settings_test PRIVATE nlohmann_json::nlohmann_json ${OPENCV_MODULES_BUILD})
+target_compile_options(camera_media_settings_test PRIVATE
+    $<$<CXX_COMPILER_ID:MSVC>:/UNDEBUG>
+    $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-UNDEBUG>
+)
 add_executable(camera_matching_test EXCLUDE_FROM_ALL tests/CameraMatchingTest.cpp)
 target_include_directories(camera_matching_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_link_libraries(camera_matching_test PRIVATE nlohmann_json::nlohmann_json)
@@ -80,6 +88,8 @@ add_executable(device_state_test EXCLUDE_FROM_ALL
     tests/DeviceStateTest.cpp
     src/control/CameraPreferences.cpp
     src/control/DeviceState.cpp
+    src/vision/CameraCalibration.cpp
+    src/vision/StreamSettings.cpp
     src/apriltag/ApriltagFieldLayout.cpp
     ${GEOMETRY_SOURCES}
 )

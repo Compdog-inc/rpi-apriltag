@@ -19,6 +19,7 @@ extern "C"
 #include "vision/CameraDetectionUpdate.h"
 
 #include "device/camera.h"
+#include "vision/CameraCalibration.h"
 
 #include "logger.h"
 
@@ -44,6 +45,7 @@ class CalibratedCamera
 public:
     CalibratedCamera(Camera &&camera, Transform3d robotToCamera,
                      Eigen::Matrix3d cameraMatrix, std::array<double, 8> distortionCoeffs);
+    CalibratedCamera(Camera &&camera, Transform3d robotToCamera);
     ~CalibratedCamera();
 
     static Eigen::Matrix3d createCameraMatrix(double fx, double fy, double cx, double cy);
@@ -96,6 +98,8 @@ public:
     }
 
     void setCameraMatrix(const Eigen::Matrix3d &cameraMatrix);
+    void setCalibration(const std::optional<CameraCalibration> &calibration, int width, int height);
+    bool hasCalibration() const { return calibrated; }
 
     ApriltagDetectorSettings getDetectorSettings() const
     {
@@ -193,6 +197,7 @@ private:
 
     cv::Mat cameraMatrix;
     cv::Mat distortionCoeffs;
+    bool calibrated = false;
 
     std::pair<double, double> cursor = {0.0, 0.0};
 

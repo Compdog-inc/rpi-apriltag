@@ -177,6 +177,20 @@ namespace camera_preferences
                     camera.value("backlightCompensation", uint8_t{0}));
                 if (camera.contains("robotToCamera"))
                     saved.robotToCamera = robotToCameraFromJson(camera.at("robotToCamera"));
+                if (camera.contains("calibration"))
+                    saved.calibration = cameraCalibrationFromJson(camera.at("calibration"));
+                if (camera.contains("stream"))
+                    saved.stream = streamSettingsFromJson(camera.at("stream"), saved.stream);
+                if (!saved.device.supportedModes.empty() && saved.modeIndex < saved.device.supportedModes.size())
+                {
+                    const auto mode = makeCameraSettings(saved).getMode();
+                    saved.stream = boundedStreamSettings(saved.stream, mode.width, mode.height, mode.framerate);
+                    if (saved.calibration && !saved.calibration->width && !saved.calibration->height)
+                    {
+                        saved.calibration->width = mode.width;
+                        saved.calibration->height = mode.height;
+                    }
+                }
 
                 const nlohmann::json detection = item.value("detection", nlohmann::json::object());
                 saved.detection.decimate = detection.value("decimate", 1.0);
@@ -184,7 +198,7 @@ namespace camera_preferences
                 saved.detection.threads = detection.value("threads", uint8_t{4});
                 saved.detection.decisionMargin = detection.value("decisionMargin", 30.0);
                 saved.detection.refineEdges = detection.value("refineEdges", true);
-                saved.detection.poseEstimation = detection.value("poseEstimation", false);
+                saved.detection.poseEstimation = saved.calibration && detection.value("poseEstimation", false);
                 saved.detection.snapRobotPoseToFloor = detection.value("snapRobotPoseToFloor", false);
                 saved.detection.alwaysUseSingleTagPoseEstimation =
                     detection.value("alwaysUseSingleTagPoseEstimation", false);
@@ -223,8 +237,6 @@ namespace camera_preferences
             for (const auto &[id, saved] : preferences)
                 if (saved.configured)
                     ids.push_back(id);
-            if (ids.empty())
-                return true;
             std::sort(ids.begin(), ids.end());
             std::filesystem::create_directories(path.parent_path());
 
@@ -267,6 +279,8 @@ namespace camera_preferences
                          {"gain", cameraSettings.gain},
                          {"backlightCompensation", static_cast<uint8_t>(cameraSettings.backlightCompensation)},
                          {"robotToCamera", robotToCameraToJson(saved.robotToCamera)},
+                         {"calibration", cameraCalibrationToJson(saved.calibration)},
+                         {"stream", streamSettingsToJson(saved.stream)},
                      }},
                     {"detection", detection},
                 });
@@ -336,6 +350,24 @@ namespace camera_preferences
             readInteger(settings, "backlightCompensation", static_cast<int>(next.backlightCompensation), 0, 2));
         if (settings.contains("robotToCamera"))
             next.robotToCamera = robotToCameraFromJson(settings.at("robotToCamera"), next.robotToCamera);
+        if (settings.contains("calibration"))
+        {
+            next.calibration = cameraCalibrationFromJson(settings.at("calibration"), next.calibration);
+            if (next.calibration && !next.calibration->width && !next.calibration->height &&
+                !next.device.supportedModes.empty() && next.modeIndex < next.device.supportedModes.size())
+            {
+                const auto mode = makeCameraSettings(next).getMode();
+                next.calibration->width = mode.width;
+                next.calibration->height = mode.height;
+            }
+        }
+        if (settings.contains("stream"))
+            next.stream = streamSettingsFromJson(settings.at("stream"), next.stream);
+        if (!next.device.supportedModes.empty() && next.modeIndex < next.device.supportedModes.size())
+        {
+            const auto mode = makeCameraSettings(next).getMode();
+            next.stream = boundedStreamSettings(next.stream, mode.width, mode.height, mode.framerate);
+        }
     }
 
 }

@@ -122,3 +122,19 @@ test("settings exports retain display and physical identities while accepting le
     delete camera.physicalId;
     assert.equal(exports.isSettingsExport(document), true);
 });
+
+test("camera calibration and stream settings validate without breaking legacy state", () => {
+    const calibration = { fx: 500, fy: 501, cx: 320, cy: 240, distortion: [0, 0, 0, 0, 0, 0, 0, 0] };
+    assert.equal(exports.isCameraCalibration(calibration), true);
+    assert.equal(exports.isCameraCalibration({ ...calibration, fx: 0 }), false);
+    assert.equal(exports.isCameraCalibration({ ...calibration, distortion: [0] }), false);
+    const camera = {
+        device: { id: "camera", name: "Camera" }, active: true,
+        settings: { modeIndex: 0, autoExposure: true, exposure: 0, brightness: 0, gain: 0, backlightCompensation: 0,
+            calibration, stream: { orientation: 3, resolutionDivisor: 2, fps: 15 } },
+        detection: { tagIds: [], decimate: 1, blur: 0, threads: 4, decisionMargin: 30, refineEdges: true },
+    };
+    assert.equal(exports.isSettingsExport({ version: 1, cameras: [camera] }), true);
+    camera.settings.stream.orientation = 4;
+    assert.equal(exports.isSettingsExport({ version: 1, cameras: [camera] }), false);
+});
