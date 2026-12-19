@@ -7,7 +7,7 @@ import ts from "typescript";
 import * as THREE from "three";
 
 const require = createRequire(import.meta.url);
-const source = fs.readFileSync(new URL("../src/components/PoseViewer3D.tsx", import.meta.url), "utf8");
+const source = fs.readFileSync(new URL("../src/components/PoseViewer3DScene.ts", import.meta.url), "utf8");
 const code = ts.transpileModule(`${source}\nexports.testUpdateScene = updateScene; exports.testMakeCameraModel = makeCameraModel;`, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
 }).outputText;

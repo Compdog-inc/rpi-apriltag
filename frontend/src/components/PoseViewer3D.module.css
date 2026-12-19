@@ -78,15 +78,3 @@
 .error:empty {
     display: none;
 }
-
-.placeholder {
-    display: grid;
-    min-height: 260px;
-    place-items: center;
-    padding: 1rem;
-    border: 1px dashed #555;
-    border-radius: 8px;
-    background: #191919;
-    color: #cbd5e1;
-    text-align: center;
-}

@@ -1,0 +1,37 @@
+.placeholder {
+    display: grid;
+    flex: 1;
+    min-height: 260px;
+    place-items: center;
+    padding: 1rem;
+    border: 1px dashed #555;
+    border-radius: 8px;
+    background: #191919;
+    color: #cbd5e1;
+    text-align: center;
+}
+
+.content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.content button {
+    padding: 0.5rem 0.8rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--surface-raised);
+    color: var(--text);
+    cursor: pointer;
+}
+
+.content button:hover:not(:disabled) {
+    background: var(--surface-hover);
+}
+
+.content button:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+}

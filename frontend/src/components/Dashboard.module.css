@@ -1,0 +1,663 @@
+
+
+.dashboardTop {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(360px, 0.9fr);
+    gap: 12px;
+}
+
+.dashboardControlHint {
+    margin-top: 12px;
+    padding: 11px 13px;
+    color: #aab5bf;
+    font-size: 11px;
+    border: 1px solid #3b4148;
+    border-radius: 8px;
+    background: var(--surface);
+}
+
+.dashboardControlHint a {
+    color: var(--accent);
+    font-weight: 650;
+}
+
+.streamMetrics {
+    display: flex;
+    min-width: 0;
+    flex: 1 1 0;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    overflow: hidden;
+    color: #8593a0;
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
+}
+
+.streamMetrics span {
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+
+.streamMetrics strong {
+    color: #dfe5eb;
+    font-weight: 650;
+}
+
+.cameraHeaderTitle {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 8px;
+}
+
+.cameraName {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.renameButton {
+    flex: 0 0 auto;
+    padding: 5px 8px;
+    color: #c4cbd0;
+    font: inherit;
+    font-size: 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: #242424;
+    cursor: pointer;
+}
+
+.renameButton:hover:not(:disabled) {
+    background: #333;
+}
+
+.renameButton:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.cameraSelectorWrap {
+    position: relative;
+    min-width: 0;
+    max-width: min(300px, 100%);
+    flex: 0 1 auto;
+}
+
+.cameraSelectorSizer {
+    display: block;
+    height: 32px;
+    overflow: hidden;
+    padding: 0 30px 0 8px;
+    line-height: 32px;
+    white-space: nowrap;
+    visibility: hidden;
+}
+
+.cameraSelector {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    min-width: 0;
+    height: 32px;
+    padding: 0 8px;
+    color: var(--text);
+    font: inherit;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: #191919;
+}
+
+.renameDialog {
+    width: min(400px, calc(100% - 32px));
+    padding: 20px;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: #202020;
+}
+
+.renameDialog::backdrop {
+    background: rgba(0, 0, 0, 0.7);
+}
+
+.renameDialog form {
+    display: grid;
+    gap: 12px;
+}
+
+.renameDialog h2 {
+    margin: 0 0 4px;
+    font-size: 16px;
+}
+
+.renameDialog label {
+    color: #c4cbd0;
+    font-size: 12px;
+}
+
+.renameDialog input {
+    width: 100%;
+    min-width: 0;
+    padding: 9px;
+    color: var(--text);
+    font: inherit;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: #151515;
+}
+
+.renameDialog p {
+    margin: 0;
+    color: #ff9a9a;
+    font-size: 12px;
+}
+
+.renameActions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 4px;
+}
+
+.preview {
+    position: relative;
+    display: grid;
+    min-height: 300px;
+    overflow: hidden;
+    place-items: center;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background:
+        linear-gradient(rgba(150, 150, 150, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(150, 150, 150, 0.035) 1px, transparent 1px),
+        #111111;
+    background-size: 28px 28px;
+}
+
+.poseViewerPanel {
+    display: flex;
+    min-height: 100%;
+    flex-direction: column;
+}
+
+.transformSettings {
+    padding-top: 8px;
+    margin-top: 8px;
+    border-top: 1px solid rgba(61, 61, 61, 0.72);
+}
+
+.transformHeading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 5px 10px;
+    padding: 7px 0 5px;
+}
+
+.transformHeading strong {
+    color: #e0e7ed;
+    font-size: 11px;
+    font-weight: 650;
+}
+
+.transformRow {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 70px), 1fr));
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.transformField {
+    display: grid;
+    min-width: 0;
+    gap: 4px;
+    color: #aab4bf;
+    font-size: 10px;
+}
+
+.preview img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-height: 460px;
+    object-fit: contain;
+}
+
+.preview:fullscreen {
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+    background: #080b0f;
+}
+
+.preview:fullscreen img {
+    max-height: 100%;
+}
+
+.fullscreenButton {
+    position: absolute;
+    z-index: 2;
+    top: 10px;
+    right: 10px;
+    display: grid;
+    width: 34px;
+    height: 34px;
+    place-items: center;
+    color: #e7edf3;
+    border: 1px solid rgba(198, 211, 224, 0.18);
+    border-radius: 7px;
+    background: rgba(15, 20, 26, 0.78);
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+}
+
+.fullscreenButton:hover:not(:disabled) {
+    border-color: rgba(198, 211, 224, 0.38);
+    background: rgba(31, 40, 50, 0.92);
+}
+
+.fullscreenButton:disabled {
+    color: #697582;
+    cursor: not-allowed;
+}
+
+.fullscreenError {
+    position: absolute;
+    z-index: 2;
+    top: 52px;
+    right: 10px;
+    padding: 7px 9px;
+    color: #ffd2d2;
+    font-size: 10px;
+    border: 1px solid rgba(240, 120, 120, 0.3);
+    border-radius: 6px;
+    background: rgba(30, 17, 20, 0.92);
+}
+
+.previewOverlay {
+    position: absolute;
+    right: 12px;
+    bottom: 11px;
+    left: 12px;
+    display: flex;
+    justify-content: space-between;
+    color: rgba(236, 242, 247, 0.85);
+    font-family: var(--font-geist-mono), Consolas, monospace;
+    font-size: 10px;
+    pointer-events: none;
+    text-shadow: 0 1px 5px #000;
+}
+
+.previewPlaceholder {
+    display: flex;
+    max-width: 280px;
+    flex-direction: column;
+    align-items: center;
+    gap: 9px;
+    padding: 24px;
+    color: #8794a2;
+    text-align: center;
+}
+
+.previewPlaceholder strong {
+    color: #c4cdd6;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.previewPlaceholder > span:last-child {
+    color: #768391;
+    font-size: 11px;
+    line-height: 1.55;
+}
+
+.previewIcon {
+    display: grid;
+    width: 49px;
+    height: 49px;
+    place-items: center;
+    color: #8494a2;
+    border: 1px solid #36414c;
+    border-radius: 14px;
+    background: rgba(54, 65, 76, 0.25);
+}
+
+.liveLabel {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #a8b4c0;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+}
+
+.previewStatus {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    background: rgba(15, 20, 26, 0.78);
+    text-shadow: 0 1px 5px #000;
+}
+
+.liveLabel i {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 9px rgba(89, 207, 155, 0.55);
+}
+
+.liveLabelOffline {
+    color: #84919e;
+}
+
+.liveLabelOffline i {
+    background: #7d8996;
+    box-shadow: none;
+}
+
+.settingsList {
+    display: grid;
+    gap: 2px;
+}
+
+.tagFilterInput {
+    width: 100%;
+    min-width: 0;
+    height: 30px;
+    padding: 0 8px;
+    color: #d8dfe6;
+    font-size: 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: #191919;
+}
+
+.tagFilterInput:disabled {
+    opacity: 0.55;
+}
+
+.familyNote {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 5px;
+    padding: 11px 0 2px;
+    color: #82909d;
+    font-size: 10px;
+}
+
+.familyNote strong {
+    color: #e0e6eb;
+    font-size: 10px;
+    font-weight: 600;
+}
+
+.familyNote small {
+    grid-column: 1 / -1;
+    color: #6f7c89;
+    font-size: 9px;
+    line-height: 1.5;
+}
+
+.targetCount {
+    display: inline-flex;
+    min-height: 22px;
+    align-items: center;
+    color: #a8b4c0;
+    font-size: 8px;
+    font-weight: 700;
+    letter-spacing: 0.45px;
+}
+
+.tableWrap {
+    overflow: auto;
+}
+
+.targetTable {
+    width: 100%;
+    border-collapse: collapse;
+    white-space: nowrap;
+}
+
+.targetTable th {
+    padding: 10px 8px;
+    color: #788695;
+    font-size: 9px;
+    font-weight: 650;
+    text-align: left;
+    border-bottom: 1px solid #303944;
+}
+
+.targetTable td {
+    padding: 11px 8px;
+    color: #c1cbd4;
+    font-size: 10px;
+    border-bottom: 1px solid rgba(61, 61, 61, 0.58);
+}
+
+.poseReadout {
+    min-width: 290px;
+    color: #c3ced8 !important;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.robotPoseSection {
+    display: grid;
+    gap: 12px;
+    margin-top: 20px;
+    padding-top: 18px;
+    border-top: 1px solid var(--border);
+}
+
+.robotPoseHeading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px 12px;
+}
+
+.robotPoseHeading strong {
+    color: #edf2f7;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.robotPoseEmpty {
+    color: var(--text-muted);
+    font-size: 10px;
+}
+
+.robotPoseEmpty {
+    margin: 0;
+}
+
+.robotPoseValues {
+    display: grid;
+    gap: 4px;
+}
+
+.tagId {
+    color: var(--accent);
+    font-family: var(--font-geist-mono), Consolas, monospace;
+    font-weight: 700;
+}
+
+.emptyTargetIcon {
+    display: grid;
+    width: 43px;
+    height: 43px;
+    margin-bottom: 2px;
+    place-items: center;
+    color: #8e9ba8;
+    border: 1px solid #303b46;
+    border-radius: 13px;
+    background: var(--surface-raised);
+}
+
+.cameraCardPreview {
+    position: relative;
+    display: grid;
+    min-height: 250px;
+    overflow: hidden;
+    place-items: center;
+    background: #111111;
+}
+
+.cameraCardPreview img {
+    width: 100%;
+    height: 100%;
+    max-height: 370px;
+    object-fit: contain;
+}
+
+.cameraCardPreview .previewPlaceholder {
+    min-height: 250px;
+}
+
+@media (max-width: 1050px) {
+
+    .dashboardTop {
+        grid-template-columns: minmax(0, 1.1fr) minmax(300px, 0.9fr);
+    }
+}
+
+@media (max-width: 790px) {
+
+    .dashboardTop {
+        grid-template-columns: 1fr;
+    }
+
+    .poseViewerPanel {
+        min-height: 320px;
+    }
+
+    .cameraCardPreview {
+        min-height: 210px;
+    }
+
+    .cameraCardPreview img {
+        max-height: 300px;
+    }
+}
+
+@media (max-width: 540px) {
+
+    .streamMetrics {
+        gap: 6px;
+        font-size: 9px;
+    }
+
+    .preview {
+        min-height: 215px;
+    }
+
+    .dashboardTop {
+        gap: 9px;
+    }
+}
+
+.cameraAction {
+    min-height: 32px;
+    padding: 0 11px;
+    color: #fff;
+    font: inherit;
+    font-size: 10px;
+    font-weight: 650;
+    border: 1px solid var(--accent-strong);
+    border-radius: 6px;
+    background: var(--accent-strong);
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.cameraAction:hover:not(:disabled) {
+    background: #d33747;
+}
+
+.cameraAction:disabled {
+    color: #7c8791;
+    border-color: #38414a;
+    background: #222a32;
+    cursor: not-allowed;
+}
+
+.activeCameraPreview {
+    position: relative;
+    display: block;
+    width: 100%;
+    min-height: 215px;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    background: #111111;
+    cursor: pointer;
+}
+
+.activeCameraPreview img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: contain;
+}
+
+.activeCameraPreview .previewOverlay {
+    bottom: 0;
+}
+
+@media (max-width: 700px) {
+
+    .cameraAction {
+        margin-left: auto;
+    }
+}
+
+.matchingCardPreview {
+    display: grid;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    min-height: 160px;
+    overflow: hidden;
+    place-items: center;
+    background: #111111;
+}
+
+.matchingCardPreview img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.matchingCardPreview .previewPlaceholder {
+    min-height: 100%;
+}
+
+.cameraDetailsAction {
+    min-height: 32px;
+    padding: 0 11px;
+    color: #dce5eb;
+    font: inherit;
+    font-size: 10px;
+    font-weight: 650;
+    border: 1px solid #525252;
+    border-radius: 6px;
+    background: #303030;
+    cursor: pointer;
+}
+
+.cameraDetailsAction:hover {
+    background: #3a3a3a;
+}

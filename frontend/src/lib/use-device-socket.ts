@@ -14,6 +14,8 @@ import {
 
 export type ConnectionStatus = "connecting" | "connected" | "reconnecting";
 
+const connectionError = "Connection interrupted. Reconnecting…";
+
 interface PendingRequest {
     resolve: (ok: boolean) => void;
     timeout: ReturnType<typeof setTimeout>;
@@ -81,12 +83,13 @@ export function useDeviceSocket() {
         if (disposedRef.current || socketRef.current?.readyState === WebSocket.OPEN) return;
 
         setStatus(retryCountRef.current === 0 ? "connecting" : "reconnecting");
-        setError(null);
 
         let socket: WebSocket;
         try {
             socket = new WebSocket(getSocketUrl());
         } catch {
+            setStatus("reconnecting");
+            setError(connectionError);
             scheduleReconnect();
             return;
         }
@@ -161,13 +164,14 @@ export function useDeviceSocket() {
             if (stableTimerRef.current) clearTimeout(stableTimerRef.current);
             stableTimerRef.current = null;
             setStatus("reconnecting");
+            setError(connectionError);
             rejectPending();
             scheduleReconnect();
         });
 
         socket.addEventListener("error", () => {
             if (socketRef.current !== socket) return;
-            setError("Connection interrupted. Reconnecting…");
+            setError(connectionError);
         });
     }, [rejectPending, scheduleReconnect, sendMessage]);
 

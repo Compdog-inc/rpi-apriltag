@@ -1,0 +1,258 @@
+.matchingGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 12px;
+}
+
+.fullWidth {
+    grid-column: 1 / -1;
+}
+
+.cameraList {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.cameraGroup {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+    align-items: stretch;
+    gap: 14px;
+}
+
+.cameraCard {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: #191919;
+}
+
+.cardHeader {
+    min-height: 58px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+}
+
+.cardTitleRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-width: 0;
+}
+
+.cardTitleRow h3 {
+    min-width: 0;
+    overflow: hidden;
+    margin: 0;
+    color: #e7edf2;
+    font-size: 15px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.cardSubtext {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
+    min-width: 0;
+    align-items: center;
+    gap: 8px;
+    margin-top: 4px;
+    color: #8593a0;
+    font-size: 10px;
+    white-space: nowrap;
+}
+
+.hardwareName {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.physicalId {
+    min-width: 0;
+    overflow: hidden;
+    text-align: right;
+    text-overflow: ellipsis;
+}
+
+.cameraStatus {
+    flex: 0 0 auto;
+    font-size: 10px;
+    font-weight: 650;
+    white-space: nowrap;
+}
+
+.statusActive {
+    color: #59cf9b;
+}
+
+.statusDisconnected {
+    color: #f07878;
+}
+
+.cardFacts {
+    padding: 6px 16px 10px;
+}
+
+.modeNotice {
+    margin: 0;
+    padding: 18px 16px;
+    color: #f07878;
+    font-size: 11px;
+    text-align: center;
+}
+
+.cardPreview {
+    display: grid;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    min-height: 160px;
+    overflow: hidden;
+    place-items: center;
+    background: #111111;
+}
+
+.cardPreview img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.previewPlaceholder {
+    display: flex;
+    max-width: 280px;
+    flex-direction: column;
+    align-items: center;
+    gap: 9px;
+    padding: 24px;
+    color: #8794a2;
+    font-size: 11px;
+    text-align: center;
+}
+
+.cardActions {
+    display: flex;
+    gap: 10px;
+    margin-top: auto;
+    padding: 13px 16px 16px;
+}
+
+.cardActions button {
+    flex: 1;
+    min-height: 36px;
+}
+
+.detailsAction {
+    min-height: 32px;
+    padding: 0 11px;
+    color: #dce5eb;
+    font: inherit;
+    font-size: 10px;
+    font-weight: 650;
+    border: 1px solid #525252;
+    border-radius: 6px;
+    background: #303030;
+    cursor: pointer;
+}
+
+.detailsAction:hover {
+    background: #3a3a3a;
+}
+
+.cameraAction {
+    min-height: 32px;
+    padding: 0 11px;
+    color: #fff;
+    font: inherit;
+    font-size: 10px;
+    font-weight: 650;
+    border: 1px solid var(--accent-strong);
+    border-radius: 6px;
+    background: var(--accent-strong);
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.cameraAction:hover:not(:disabled) {
+    background: #d33747;
+}
+
+.cameraAction:disabled {
+    color: #7c8791;
+    border-color: #38414a;
+    background: #222a32;
+    cursor: not-allowed;
+}
+
+.emptyState,
+.waitingState {
+    display: flex;
+    min-height: 190px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    color: #7d8996;
+    text-align: center;
+}
+
+.emptyState strong {
+    color: #b6c0c9;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.emptyState > span,
+.waitingState > span:last-child {
+    max-width: 270px;
+    color: #73808d;
+    font-size: 10px;
+    line-height: 1.5;
+}
+
+.spinner {
+    width: 18px;
+    height: 18px;
+    border: 2px solid #3c4651;
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 800ms linear infinite;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (max-width: 700px) {
+    .matchingGrid {
+        grid-template-columns: 1fr;
+    }
+
+    .fullWidth {
+        grid-column: auto;
+    }
+
+    .cameraGroup {
+        grid-template-columns: 1fr;
+    }
+
+    .cardHeader,
+    .cardFacts {
+        padding-right: 13px;
+        padding-left: 13px;
+    }
+
+    .cardActions {
+        padding: 12px 13px 13px;
+    }
+}

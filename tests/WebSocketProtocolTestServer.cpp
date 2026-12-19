@@ -53,14 +53,22 @@ int main(int argc, char **argv)
     nlohmann::json secondCamera = camera;
     secondCamera["id"] = "cam-2";
     secondCamera["physicalId"] = "physical-2";
+    secondCamera["connected"] = false;
+    secondCamera["discovered"] = false;
+    nlohmann::json availableCamera = camera;
+    availableCamera["id"] = "cam-3";
+    availableCamera["physicalId"] = "physical-3";
+    availableCamera["active"] = false;
+    availableCamera["configured"] = false;
     nlohmann::json state = {
         {"device", {{"name", "test-device"}, {"platform", "test"},
                     {"version", "1"}, {"uptimeSeconds", 42}}},
         {"camera", camera}, {"vision", vision},
         {"cameras", {{{"camera", camera}, {"vision", vision}, {"metrics", metrics}},
-                     {{"camera", secondCamera}, {"vision", vision}, {"metrics", metrics}}}},
+                     {{"camera", secondCamera}, {"vision", vision}, {"metrics", metrics}},
+                     {{"camera", availableCamera}, {"vision", vision}, {"metrics", metrics}}}},
         {"metrics", {{"fps", 30}, {"latencyMs", 2}, {"framesProcessed", 3},
-                     {"activeCameras", 1}, {"connectedCameras", 1}}},
+                     {"activeCameras", 2}, {"connectedCameras", 1}}},
     };
     server.publish(state);
     std::jthread worker([&server](std::stop_token stop) { server.run(stop); });
@@ -99,6 +107,14 @@ int main(int argc, char **argv)
             }
             if (command.at("type") == "setDetectionSettings")
             {
+                if (command.at("settings").contains("poseEstimation"))
+                {
+                    for (auto &entry : state["cameras"])
+                        if (entry["camera"]["id"] == command.at("cameraId"))
+                            entry["vision"]["settings"]["poseEstimation"] = command.at("settings").at("poseEstimation");
+                    if (state["camera"]["id"] == command.at("cameraId"))
+                        state["vision"]["settings"]["poseEstimation"] = command.at("settings").at("poseEstimation");
+                }
                 server.publish(state);
                 server.publishCameraTelemetry(
                     command.at("cameraId").get<std::string>(),
