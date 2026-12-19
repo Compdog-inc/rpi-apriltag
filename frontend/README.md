@@ -13,6 +13,8 @@ The native process serves those files on port `5800`, hosts the MessagePack WebS
 
 The App Router exposes the dashboard, camera inventory, settings, matching, and documentation as separate routes. A shared workspace layout owns the persistent WebSocket connection and navigation.
 
+Settings includes paged log history and a live log subscription over the same WebSocket; it does not use HTTP for logs or downloads. `getLogs` returns 100 lines per page, latest first, with byte cursors and an anchored end offset. `subscribeLogs` starts at the supplied cursor and `unsubscribeLogs` ends live updates. The viewer filters and searches locally; downloads assemble the complete current log file from the same pages. Factory reset removes camera and robot serial settings but retains logs.
+
 ## Device protocol
 
 The browser uses binary MessagePack WebSocket messages for device state, live inventory, settings, camera activation, and acknowledgements; text frames are rejected. The examples below show decoded message shapes. Settings import and export files remain JSON. There are no HTTP API calls. The 3D viewer loads the field image as a static asset over HTTP. An MJPEG `<img>` is created only for an activated camera and requests:

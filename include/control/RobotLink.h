@@ -24,6 +24,7 @@ public:
     ~RobotLink();
 
     void setPort(const std::string &port, RobotPoseTracker &tracker);
+    void reset(RobotPoseTracker &tracker);
     void tick(RobotPoseTracker &tracker);
     nlohmann::json snapshot() const;
 

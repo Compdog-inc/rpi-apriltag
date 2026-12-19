@@ -90,7 +90,7 @@ export function MetricHistoryGraph({
             role="img"
             aria-label={`${label} over the last 60 seconds`}
         >
-            <title>{label} history, rolling 60-second window</title>
+            <title>{label} history</title>
             {[0.25, 0.5, 0.75].map((fraction) => {
                 const y = graphHeight - bottomInset -
                     fraction * (graphHeight - topInset - bottomInset);

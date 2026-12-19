@@ -11,6 +11,7 @@
 namespace Logger
 {
     std::shared_ptr<spdlog::logger> get(const std::string &) { return spdlog::default_logger(); }
+    std::filesystem::path logFilePath() { return {}; }
 }
 
 class TestPipeline : public Pipeline
@@ -87,6 +88,7 @@ int main(int argc, char **argv)
     bool running = true;
     while (running)
     {
+        server.pollLogs();
         for (const auto &command : server.takeCommands())
         {
             server.respond({{"type", "ack"}, {"requestId", command.at("requestId")},

@@ -84,3 +84,23 @@ void DeviceController::stop()
         stream.unregisterCamera(id);
     }
 }
+
+void DeviceController::resetSettings()
+{
+    realtimeTelemetry.clear();
+    for (auto &[id, pipeline] : pipelines)
+    {
+        pipeline->stop();
+        stream.unregisterCamera(id);
+    }
+    pipelines.clear();
+    preferences.clear();
+    connectedDevices.clear();
+    lastDiscoveredIdentities.clear();
+    robotLink.reset(poseTracker);
+    poseTracker.reset();
+    std::error_code error;
+    std::filesystem::remove(configFile, error);
+    if (error)
+        throw std::runtime_error("Unable to remove camera settings: " + error.message());
+}

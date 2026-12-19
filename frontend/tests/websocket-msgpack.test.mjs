@@ -202,6 +202,15 @@ test("native WebSocket exchanges MessagePack frames end to end",
         assert.equal(initial.data.vision.robotPose.sourceCameraId, "other");
         socket.send(encode({ type: "getState", requestId: "state" }));
         assert.equal((await received.next()).type, "state");
+        socket.send(encode({ type: "getLogs", requestId: "logs" }));
+        const logs = await received.next();
+        assert.equal(logs.type, "logPage");
+        assert.equal(logs.requestId, "logs");
+        assert.equal(logs.hasMore, false);
+        socket.send(encode({ type: "subscribeLogs", requestId: "subscribe-logs" }));
+        assert.deepEqual(await received.next(), { type: "ack", requestId: "subscribe-logs", ok: true });
+        socket.send(encode({ type: "unsubscribeLogs", requestId: "unsubscribe-logs" }));
+        assert.deepEqual(await received.next(), { type: "ack", requestId: "unsubscribe-logs", ok: true });
         socket.send(encode({ type: "subscribeCamera", cameraId: "cam", requestId: "sub" }));
         assert.deepEqual(await received.next(), { type: "ack", requestId: "sub", ok: true });
         const other = await connect(port, child);

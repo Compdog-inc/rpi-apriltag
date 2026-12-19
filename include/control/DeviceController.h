@@ -35,6 +35,7 @@ public:
 private:
     void ensurePipeline(const std::string &id);
     void persist() const;
+    void resetSettings();
     void importSettings(const nlohmann::json &document);
     void applyImportedPreferences(const std::string &id, const CameraPreferences &next);
     void processCameraCommand(const std::string &type, const nlohmann::json &command);

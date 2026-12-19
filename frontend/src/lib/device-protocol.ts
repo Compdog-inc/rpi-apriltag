@@ -194,6 +194,10 @@ export type ClientMessage =
     | { type: "subscribeCamera"; requestId: string; cameraId: string }
     | { type: "restartSoftware"; requestId: string }
     | { type: "rebootDevice"; requestId: string }
+    | { type: "factoryReset"; requestId: string }
+    | { type: "getLogs"; requestId: string; cursor?: number; end?: number; generation?: string }
+    | { type: "subscribeLogs"; requestId: string; generation?: string; cursor?: number }
+    | { type: "unsubscribeLogs"; requestId: string }
     | { type: "setRobotSerialPort"; requestId: string; port: string }
     | { type: "importSettings"; requestId: string; settings: SettingsExport }
     | { type: "activateCamera" | "deactivateCamera"; requestId: string; cameraId: string }
@@ -230,6 +234,9 @@ export type ServerMessage =
           };
       }
     | { type: "ack"; requestId: string; ok: true }
+    | { type: "logPage"; requestId: string; generation: string; reset: boolean; lines: string[];
+          cursor: number; end: number; hasMore: boolean; totalPages: number }
+    | { type: "logLive"; generation: string; reset: boolean; lines: string[]; cursor: number }
     | { type: "error"; requestId?: string; message: string };
 
 export function applyCameraTelemetry(
@@ -533,6 +540,14 @@ export function isServerMessage(value: unknown): value is ServerMessage {
     if (!isRecord(value)) return false;
     if (value.type === "state") return isDeviceState(value.data);
     if (value.type === "cameraTelemetry") return isCameraTelemetry(value);
+    if (value.type === "logPage") return typeof value.requestId === "string" &&
+        typeof value.generation === "string" && typeof value.reset === "boolean" &&
+        Array.isArray(value.lines) && value.lines.every((line) => typeof line === "string") &&
+        isFiniteNumber(value.cursor) && isFiniteNumber(value.end) && typeof value.hasMore === "boolean" &&
+        isFiniteNumber(value.totalPages);
+    if (value.type === "logLive") return typeof value.generation === "string" &&
+        typeof value.reset === "boolean" && Array.isArray(value.lines) &&
+        value.lines.every((line) => typeof line === "string") && isFiniteNumber(value.cursor);
     if (value.type === "ack") return typeof value.requestId === "string" && value.ok === true;
     if (value.type === "error") {
         return typeof value.message === "string" &&

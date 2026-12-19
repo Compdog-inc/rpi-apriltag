@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-export type IconName = "grid" | "camera" | "settings" | "target" | "book" | "link" | "refresh" | "chevron" | "expand" | "collapse";
+export type IconName = "grid" | "camera" | "settings" | "target" | "book" | "link" | "refresh" | "chevron" | "expand" | "collapse" | "search" | "clock" | "download" | "trash" | "close";
 
 export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
     const shape: Record<IconName, ReactNode> = {
@@ -14,6 +14,11 @@ export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
         chevron: <path d="m7 10 5 5 5-5" />,
         expand: <path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M3 16v3a2 2 0 0 0 2 2h3" />,
         collapse: <path d="M8 3v5H3m13-5v5h5M3 16h5v5m13-5h-5v5" />,
+        search: <><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" /></>,
+        clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
+        download: <><path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4" /></>,
+        trash: <><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7" /></>,
+        close: <path d="m6 6 12 12M18 6 6 18" />,
     };
 
     return (

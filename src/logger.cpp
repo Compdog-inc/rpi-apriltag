@@ -28,6 +28,7 @@ static std::shared_ptr<spdlog::logger> _internal_get(const std::string &name, co
         sinks.end());
 
     logger->set_level(spdlog::level::debug);
+    logger->flush_on(spdlog::level::trace);
 
     spdlog::register_logger(logger);
 
@@ -36,6 +37,10 @@ static std::shared_ptr<spdlog::logger> _internal_get(const std::string &name, co
 
 namespace Logger
 {
+    std::filesystem::path logFilePath()
+    {
+        return executable_directory().parent_path() / "logs" / "goatvision.log";
+    }
     static std::mutex loggerMutex;
 
     static std::vector<spdlog::sink_ptr> sinks;
@@ -51,9 +56,7 @@ namespace Logger
 
         static constexpr size_t file_size{5ull * 1024ull * 1024ull};
         static constexpr size_t rotating_files{5u};
-        static const std::filesystem::path filename{
-            executable_directory().parent_path() / "logs" /
-            "goatvision.log"};
+        const std::filesystem::path filename = logFilePath();
 
         sinks.clear();
 

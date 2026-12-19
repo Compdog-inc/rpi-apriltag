@@ -37,6 +37,7 @@ public:
                       double forwardVelocity, double leftVelocity, double angularVelocity);
     void clearRobotPose();
     void clearCamera(const std::string &cameraId);
+    void reset();
     std::optional<RobotPoseMeasurement> takeMeasurement(PoseKalmanFilter::TimePoint now);
 
 private:

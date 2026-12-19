@@ -41,6 +41,7 @@ interface WorkspaceValue {
     reconnectNow: () => void;
     clearError: () => void;
     sendCommand: ReturnType<typeof useDeviceSocket>["sendCommand"];
+    subscribeLogs: ReturnType<typeof useDeviceSocket>["subscribeLogs"];
 }
 
 const WorkspaceContext = createContext<WorkspaceValue | null>(null);
@@ -79,7 +80,7 @@ export default function DeviceWorkspace({ children }: { children: ReactNode }) {
     const detectionClearTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const cameraPatch = useRef<Partial<CameraSettings>>({});
     const detectionPatch = useRef<Partial<DetectionSettings>>({});
-    const { status, state, lastMessageAt, error, sendCommand, reconnectNow, clearError } = useDeviceSocket();
+    const { status, state, lastMessageAt, error, sendCommand, reconnectNow, clearError, subscribeLogs } = useDeviceSocket();
 
     const connected = status === "connected";
     const requestedCameraId = activeTab === "dashboard"
@@ -205,7 +206,6 @@ export default function DeviceWorkspace({ children }: { children: ReactNode }) {
         }
     };
 
-    const pageTitle = navigation.find((item) => item.id === activeTab)?.label ?? "Dashboard";
     const stale = lastMessageAt !== null && now - lastMessageAt > 2500;
     const connectionStatus = connected
         ? stale ? "No recent updates" : "Connected"
@@ -232,6 +232,7 @@ export default function DeviceWorkspace({ children }: { children: ReactNode }) {
         reconnectNow,
         clearError,
         sendCommand,
+        subscribeLogs,
     };
 
     return (
@@ -256,10 +257,6 @@ export default function DeviceWorkspace({ children }: { children: ReactNode }) {
                 )}
 
                 <div className={workspaceLayoutStyles.pageContent}>
-                    <div className={workspaceLayoutStyles.pageHeading}>
-                        <h1>{pageTitle}</h1>
-                    </div>
-
                     {children}
                 </div>
             </main>
@@ -310,6 +307,8 @@ export function SettingsRoute() {
             state={workspace.state}
             sampleTimestamp={workspace.lastMessageAt}
             sendCommand={workspace.sendCommand}
+            subscribeLogs={workspace.subscribeLogs}
+            connected={workspace.connected}
         />
     );
 }

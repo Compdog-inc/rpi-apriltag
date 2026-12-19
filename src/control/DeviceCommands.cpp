@@ -17,6 +17,7 @@
 std::string DeviceController::processCommands(const std::atomic_bool &webServerRunning)
 {
     robotLink.tick(poseTracker);
+    webSocket.pollLogs();
     for (const nlohmann::json &command : webSocket.takeCommands())
     {
         const std::string requestId = command.value("requestId", std::string{});
@@ -39,6 +40,11 @@ std::string DeviceController::processCommands(const std::atomic_bool &webServerR
             }
             if (type == "importSettings")
                 importSettings(command.at("settings"));
+            else if (type == "factoryReset")
+            {
+                resetSettings();
+                webSocket.publish(snapshot());
+            }
             else if (type == "setRobotSerialPort")
             {
                 robotLink.setPort(command.at("port").get<std::string>(), poseTracker);

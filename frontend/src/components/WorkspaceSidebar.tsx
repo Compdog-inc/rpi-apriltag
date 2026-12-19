@@ -33,7 +33,7 @@ export function WorkspaceSidebar({
 }) {
     return (
         <aside className={styles.sidebar}>
-            <Link className={styles.brand} href="/dashboard" aria-label="Goat Vision dashboard" title="Goat Vision">
+            <Link className={styles.brand} href="/dashboard" prefetch aria-label="Goat Vision dashboard" title="Goat Vision">
                 <span className={styles.brandMark}><Icon name="target" size={23} /></span>
                 <span className={styles.brandName}>GOAT<span>VISION</span></span>
             </Link>
@@ -42,6 +42,7 @@ export function WorkspaceSidebar({
                 {navigation.map((item) => (
                     <Link
                         href={item.href}
+                        prefetch
                         key={item.id}
                         aria-label={item.label}
                         title={item.label}

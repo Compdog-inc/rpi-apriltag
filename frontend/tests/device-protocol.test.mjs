@@ -138,3 +138,12 @@ test("camera calibration and stream settings validate without breaking legacy st
     camera.settings.stream.orientation = 4;
     assert.equal(exports.isSettingsExport({ version: 1, cameras: [camera] }), false);
 });
+
+test("paged and live logs are validated without leaking into camera telemetry", () => {
+    const page = { type: "logPage", requestId: "1", generation: "file", reset: false,
+        lines: ["latest"], cursor: 0, end: 10, hasMore: false, totalPages: 1 };
+    assert.equal(exports.isServerMessage(page), true);
+    assert.equal(exports.isServerMessage({ ...page, lines: [3] }), false);
+    assert.equal(exports.isServerMessage({ type: "logLive", generation: "file", reset: false, lines: ["new"], cursor: 14 }), true);
+    assert.equal(exports.isServerMessage({ type: "logLive", generation: "file", reset: false, lines: [], cursor: "14" }), false);
+});

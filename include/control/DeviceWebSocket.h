@@ -8,6 +8,9 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+#include <chrono>
+
+#include "control/LogService.h"
 
 class DeviceWebSocket
 {
@@ -21,6 +24,7 @@ public:
     bool hasCameraSubscribers(const std::string &cameraId) const;
     void respond(nlohmann::json message);
     std::vector<nlohmann::json> takeCommands();
+    void pollLogs();
 
 #ifdef GOATVISION_WEBSOCKET_TESTING
     void stallEventLoopForTesting();
@@ -40,4 +44,7 @@ private:
     void *loop = nullptr;
     std::function<void(const std::string &)> broadcast;
     std::function<void(const std::string &, const std::string &)> broadcastCameraTelemetry;
+    std::function<void()> logPoll;
+    std::chrono::steady_clock::time_point lastLogPoll{};
+    LogService logs;
 };

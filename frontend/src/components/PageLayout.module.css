@@ -11,6 +11,10 @@
     grid-column: 1 / -1;
 }
 
+.settingsPageGrid {
+    align-items: stretch;
+}
+
 .networkInfo {
     display: flex;
     align-items: center;

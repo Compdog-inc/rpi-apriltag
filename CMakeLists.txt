@@ -73,6 +73,13 @@ target_link_libraries(pose_transform_test PRIVATE Eigen3::Eigen)
 add_executable(settings_validation_test EXCLUDE_FROM_ALL tests/SettingsValidationTest.cpp)
 target_include_directories(settings_validation_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_link_libraries(settings_validation_test PRIVATE nlohmann_json::nlohmann_json)
+add_executable(log_service_test EXCLUDE_FROM_ALL tests/LogServiceTest.cpp src/control/LogService.cpp)
+target_include_directories(log_service_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_link_libraries(log_service_test PRIVATE nlohmann_json::nlohmann_json)
+target_compile_options(log_service_test PRIVATE
+    $<$<CXX_COMPILER_ID:MSVC>:/UNDEBUG>
+    $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-UNDEBUG>
+)
 add_executable(camera_media_settings_test EXCLUDE_FROM_ALL tests/CameraMediaSettingsTest.cpp
     src/vision/CameraCalibration.cpp src/vision/StreamSettings.cpp)
 target_include_directories(camera_media_settings_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
@@ -132,7 +139,7 @@ target_link_libraries(pose_estimator_test PRIVATE Eigen3::Eigen apriltag spdlog:
 
 add_executable(websocket_protocol_test_server EXCLUDE_FROM_ALL
     tests/WebSocketProtocolTestServer.cpp src/control/DeviceWebSocket.cpp
-    src/control/RealtimeTelemetryPublisher.cpp)
+    src/control/RealtimeTelemetryPublisher.cpp src/control/LogService.cpp)
 target_include_directories(websocket_protocol_test_server PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_compile_definitions(websocket_protocol_test_server PRIVATE GOATVISION_WEBSOCKET_TESTING)
 target_link_libraries(websocket_protocol_test_server PRIVATE uWebSockets nlohmann_json::nlohmann_json spdlog::spdlog)

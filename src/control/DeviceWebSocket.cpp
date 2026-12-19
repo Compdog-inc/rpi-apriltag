@@ -21,6 +21,9 @@ namespace
     struct SocketData
     {
         std::string dashboardCameraId;
+        bool logs = false;
+        std::string logGeneration;
+        uint64_t logCursor = 0;
     };
 
     using Socket = uWS::WebSocket<false, true, SocketData>;
@@ -91,7 +94,7 @@ bool DeviceWebSocket::hasCameraSubscribers(const std::string &cameraId) const
 }
 
 DeviceWebSocket::DeviceWebSocket(std::filesystem::path webRoot, int port)
-    : webRoot(std::move(webRoot)), port(port)
+    : webRoot(std::move(webRoot)), port(port), logs(Logger::logFilePath())
 {
 }
 
@@ -125,6 +128,28 @@ void DeviceWebSocket::run(std::stop_token stopToken)
         {
             if (client->getUserData()->dashboardCameraId == cameraId && client->getBufferedAmount() == 0)
                 client->send(message, uWS::OpCode::BINARY);
+        }
+    };
+
+    logPoll = [this, &clients]
+    {
+        for (auto *client : clients)
+        {
+            auto &data = *client->getUserData();
+            if (!data.logs)
+                continue;
+            try
+            {
+                const auto update = logs.live(data.logGeneration, data.logCursor);
+                data.logGeneration = update.at("generation").get<std::string>();
+                data.logCursor = update.at("cursor").get<uint64_t>();
+                if (update.at("reset").get<bool>() || !update.at("lines").empty())
+                    sendMessage(client, update);
+            }
+            catch (const std::exception &error)
+            {
+                sendMessage(client, {{"type", "error"}, {"message", error.what()}});
+            }
         }
     };
 
@@ -211,6 +236,38 @@ void DeviceWebSocket::run(std::stop_token stopToken)
                                               return;
                                           }
 
+                                          if (type == "getLogs" || type == "subscribeLogs" || type == "unsubscribeLogs")
+                                          {
+                                              if (!message.contains("requestId") || !message.at("requestId").is_string())
+                                              {
+                                                  sendMessage(socket, {{"type", "error"}, {"message", "Log requests require a requestId."}});
+                                                  return;
+                                              }
+                                              try
+                                              {
+                                                  auto &data = *socket->getUserData();
+                                                  if (type == "getLogs")
+                                                  {
+                                                      sendMessage(socket, logs.page(message));
+                                                      return;
+                                                  }
+                                                  if (type == "subscribeLogs")
+                                                  {
+                                                      data.logs = true;
+                                                      data.logGeneration = message.value("generation", logs.generation());
+                                                      data.logCursor = message.contains("cursor") ? message.at("cursor").get<uint64_t>() : logs.size();
+                                                  }
+                                                  else
+                                                      data.logs = false;
+                                                  sendMessage(socket, {{"type", "ack"}, {"requestId", message.at("requestId")}, {"ok", true}});
+                                              }
+                                              catch (const std::exception &error)
+                                              {
+                                                  sendMessage(socket, {{"type", "error"}, {"requestId", message.at("requestId")}, {"message", error.what()}});
+                                              }
+                                              return;
+                                          }
+
                                           const bool changesSettings =
                                               type == "setCameraSettings" || type == "setDetectionSettings";
                                           const bool changesActivation =
@@ -218,7 +275,7 @@ void DeviceWebSocket::run(std::stop_token stopToken)
                                           const bool importsSettings = type == "importSettings";
                                           const bool renamesCamera = type == "renameCamera";
                                           const bool maintenanceAction =
-                                              type == "restartSoftware" || type == "rebootDevice";
+                                              type == "restartSoftware" || type == "rebootDevice" || type == "factoryReset";
                                           const bool changesRobotSerialPort = type == "setRobotSerialPort";
                                           const std::string requestId =
                                               message.contains("requestId") && message["requestId"].is_string()
@@ -280,6 +337,7 @@ void DeviceWebSocket::run(std::stop_token stopToken)
 
     broadcast = {};
     broadcastCameraTelemetry = {};
+    logPoll = {};
     {
         std::lock_guard lock(loopMutex);
         loop = nullptr;
@@ -342,6 +400,17 @@ std::vector<nlohmann::json> DeviceWebSocket::takeCommands()
     std::vector<nlohmann::json> pending;
     pending.swap(commands);
     return pending;
+}
+
+void DeviceWebSocket::pollLogs()
+{
+    std::lock_guard lock(loopMutex);
+    const auto now = std::chrono::steady_clock::now();
+    if (loop && now - lastLogPoll >= std::chrono::milliseconds(250))
+    {
+        lastLogPoll = now;
+        static_cast<uWS::Loop *>(loop)->defer([this] { if (logPoll) logPoll(); });
+    }
 }
 
 #ifdef GOATVISION_WEBSOCKET_TESTING

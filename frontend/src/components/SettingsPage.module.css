@@ -38,9 +38,23 @@
 }
 
 .maintenanceActions {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 9px;
+}
+
+.maintenanceCard {
+    margin-top: 14px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #191919;
+}
+
+.fullButton { grid-column: 1 / -1; }
+
+@media (max-width: 540px) {
+    .maintenanceActions { grid-template-columns: 1fr; }
 }
 
 .maintenanceButton {
@@ -64,6 +78,53 @@
 .maintenanceButton:disabled {
     color: #667381;
     cursor: not-allowed;
+}
+
+.downloadButton {
+    position: relative;
+    overflow: hidden;
+}
+
+.downloading:disabled {
+    color: #e4e9ee;
+    border-color: #75404a;
+    background: #302428;
+}
+
+.downloadProgress {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 3px;
+    overflow: hidden;
+    background: rgba(255, 107, 115, 0.14);
+}
+
+.downloadProgressValue,
+.downloadProgressIndeterminate {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+}
+
+.downloadProgressValue {
+    transition: width 180ms ease;
+}
+
+.downloadProgressIndeterminate {
+    width: 35%;
+    animation: downloadProgress 1.2s ease-in-out infinite;
+}
+
+@keyframes downloadProgress {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(390%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .downloadProgressValue { transition: none; }
+    .downloadProgressIndeterminate { animation: none; transform: translateX(90%); }
 }
 
 .maintenanceDanger {
@@ -159,11 +220,4 @@
     font-size: 8px;
     line-height: 1;
     font-variant-numeric: tabular-nums;
-}
-
-.telemetryNote {
-    margin: 10px 0 0;
-    color: #84919e;
-    font-size: 10px;
-    line-height: 1.5;
 }

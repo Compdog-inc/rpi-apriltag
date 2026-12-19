@@ -1,25 +1,31 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import pageLayoutStyles from "./PageLayout.module.css";
 import metricStyles from "./Metric.module.css";
 import styles from "./SettingsPage.module.css";
 import { MetricHistoryGraph } from "./MetricHistoryGraph";
 import { formatSystemMetric, formatUptime, identityTransform } from "./workspace-utils";
-import { Icon } from "./Icon";
 import { Metric, WaitingForState } from "./WorkspaceStatus";
 import { Panel } from "./Panel";
 import { isSettingsExport } from "../lib/device-protocol";
-import type { ClientRequest, DeviceState, SettingsExport } from "../lib/device-protocol";
+import { useLogTransfer } from "../lib/use-log-transfer";
+import { downloadLogLines } from "../lib/log-download";
+import { LogViewer } from "./LogViewer";
+import type { ClientRequest, DeviceState, ServerMessage, SettingsExport } from "../lib/device-protocol";
 
 export default function SettingsPage({
     state,
     sampleTimestamp,
     sendCommand,
+    subscribeLogs,
+    connected,
 }: {
     state: DeviceState | null;
     sampleTimestamp: number | null;
     sendCommand: (message: ClientRequest) => Promise<boolean>;
+    subscribeLogs: (listener: (message: Extract<ServerMessage, { type: "logPage" | "logLive" }>) => void) => () => void;
+    connected: boolean;
 }) {
     const importInput = useRef<HTMLInputElement>(null);
     const [actionMessage, setActionMessage] = useState<string | null>(null);
@@ -28,6 +34,15 @@ export default function SettingsPage({
     const [robotMessage, setRobotMessage] = useState<string | null>(null);
     const [robotError, setRobotError] = useState(false);
     const [robotBusy, setRobotBusy] = useState(false);
+    const [viewLogs, setViewLogs] = useState(false);
+    const [downloadProgress, setDownloadProgress] = useState(false);
+    const logs = useLogTransfer(sendCommand, subscribeLogs);
+    const startLogs = logs.start;
+    const previousConnection = useRef(connected);
+    useEffect(() => {
+        if (connected && !previousConnection.current && viewLogs) startLogs(true);
+        previousConnection.current = connected;
+    }, [connected, viewLogs, startLogs]);
     const systemMetrics = state?.systemMetrics;
     const metrics = [
         {
@@ -115,8 +130,9 @@ export default function SettingsPage({
         }
     };
 
-    const runDeviceAction = async (type: "restartSoftware" | "rebootDevice") => {
-        const action = type === "restartSoftware" ? "restart the software" : "reboot the device";
+    const runDeviceAction = async (type: "restartSoftware" | "rebootDevice" | "factoryReset") => {
+        const action = type === "restartSoftware" ? "restart the software" :
+            type === "rebootDevice" ? "reboot the device" : "factory reset all settings";
         if (!window.confirm(`Are you sure you want to ${action}?`)) return;
         setActionBusy(true);
         setActionError(null);
@@ -126,7 +142,8 @@ export default function SettingsPage({
             if (!accepted) {
                 throw new Error(`The device did not confirm the request to ${action}.`);
             }
-            setActionMessage(type === "restartSoftware" ? "Software restart requested." : "Device reboot requested.");
+            setActionMessage(type === "restartSoftware" ? "Software restart requested." :
+                type === "rebootDevice" ? "Device reboot requested." : "Factory reset completed.");
         } catch (error) {
             setActionError(
                 error instanceof Error ? error.message : `Unable to ${action}.`,
@@ -155,10 +172,16 @@ export default function SettingsPage({
             .finally(() => setRobotBusy(false));
     };
 
+    const downloadLogs = () => {
+        setDownloadProgress(true);
+        logs.start(false, downloadLogLines);
+    };
+
     return (
         <div className={pageLayoutStyles.settingsPageGrid}>
             <Panel title="Device Control">
                 {state ? (
+                    <>
                     <div className={metricStyles.deviceInfoList}>
                         <Metric label="Version" value={state.device.version || "Unknown"} />
                         <Metric label="Image version" value={state.device.imageVersion || "Unavailable"} />
@@ -176,6 +199,48 @@ export default function SettingsPage({
                             }
                         />
                     </div>
+                    <div className={styles.maintenanceCard}>
+                        <input ref={importInput} className={styles.hiddenFileInput} type="file"
+                            accept="application/json,.json" aria-label="Select settings file to import"
+                            onChange={(event) => { void importSettings(event.currentTarget.files?.[0]); }} />
+                        <div className={styles.maintenanceActions}>
+                            <button className={styles.maintenanceButton} type="button" disabled={!state}
+                                onClick={() => { setViewLogs(true); setDownloadProgress(false); logs.start(true); }}>View Logs</button>
+                            <button className={`${styles.maintenanceButton} ${styles.downloadButton} ${downloadProgress && logs.running ? styles.downloading : ""}`}
+                                type="button" disabled={!state || logs.running} aria-busy={downloadProgress && logs.running}
+                                onClick={downloadLogs}>
+                                Download Logs
+                                {downloadProgress && logs.running && (
+                                    <span className={styles.downloadProgress} role="progressbar" aria-label="Log download progress"
+                                        aria-valuemin={0} aria-valuemax={logs.progress.total || undefined}
+                                        aria-valuenow={logs.progress.total ? logs.progress.pages : undefined}
+                                        aria-valuetext={logs.progress.total ? `${logs.progress.pages} of ${logs.progress.total} pages` : "Loading log pages"}>
+                                        <span className={logs.progress.total ? styles.downloadProgressValue : styles.downloadProgressIndeterminate}
+                                            style={logs.progress.total ? { width: `${logs.progress.pages / logs.progress.total * 100}%` } : undefined} />
+                                    </span>
+                                )}
+                            </button>
+                            <button className={styles.maintenanceButton} type="button" disabled={!state || actionBusy}
+                                onClick={() => importInput.current?.click()}>Import Settings</button>
+                            <button className={styles.maintenanceButton} type="button" disabled={!state || actionBusy}
+                                onClick={exportSettings}>Export Settings</button>
+                            <button className={styles.maintenanceButton} type="button" disabled={!state || actionBusy}
+                                onClick={() => void runDeviceAction("restartSoftware")}>Restart Software</button>
+                            <button className={`${styles.maintenanceButton} ${styles.maintenanceDanger}`} type="button"
+                                disabled={!state || actionBusy || !supportsDeviceReboot}
+                                onClick={() => void runDeviceAction("rebootDevice")}>Reboot Device</button>
+                            <button className={`${styles.maintenanceButton} ${styles.maintenanceDanger} ${styles.fullButton}`}
+                                type="button" disabled={!state || actionBusy}
+                                onClick={() => void runDeviceAction("factoryReset")}>Factory Reset</button>
+                        </div>
+                        {(actionMessage || actionError || (downloadProgress && logs.error)) && (
+                            <p className={actionError || (downloadProgress && logs.error) ? styles.maintenanceError : styles.maintenanceStatus}
+                                role={actionError || (downloadProgress && logs.error) ? "alert" : "status"}>
+                                {actionError ?? (downloadProgress ? logs.error : null) ?? actionMessage}
+                            </p>
+                        )}
+                    </div>
+                    </>
                 ) : <WaitingForState />}
             </Panel>
 
@@ -205,18 +270,8 @@ export default function SettingsPage({
                                 </div>
                             ))}
                         </div>
-                        <p className={styles.telemetryNote}>
-                            Rolling 60-second history · samples update once per second. Some sensors may not be available on this platform.
-                        </p>
                     </>
                 ) : <WaitingForState />}
-            </Panel>
-            <Panel title="Control connection" className={pageLayoutStyles.fullWidth}>
-                <div className={pageLayoutStyles.networkInfo}>
-                    <div className={styles.networkIcon}><Icon name="link" size={20} /></div>
-                    <div><strong>Device control channel</strong><span>Device state and settings are exchanged over the persistent WebSocket connection.</span></div>
-                    <code>/ws · port 5800</code>
-                </div>
             </Panel>
             <Panel title="Robot connection" className={pageLayoutStyles.fullWidth}>
                 {state ? (
@@ -246,62 +301,9 @@ export default function SettingsPage({
                     </>
                 ) : <WaitingForState />}
             </Panel>
-            <Panel title="Device actions" className={pageLayoutStyles.fullWidth}>
-                <input
-                    ref={importInput}
-                    className={styles.hiddenFileInput}
-                    type="file"
-                    accept="application/json,.json"
-                    aria-label="Select settings file to import"
-                    onChange={(event) => {
-                        void importSettings(event.currentTarget.files?.[0]);
-                    }}
-                />
-                <div className={styles.maintenanceActions}>
-                    <button
-                        className={styles.maintenanceButton}
-                        type="button"
-                        disabled={!state || actionBusy}
-                        onClick={() => importInput.current?.click()}
-                    >
-                        Import settings
-                    </button>
-                    <button
-                        className={styles.maintenanceButton}
-                        type="button"
-                        disabled={!state || actionBusy}
-                        onClick={exportSettings}
-                    >
-                        Export settings
-                    </button>
-                    <button
-                        className={styles.maintenanceButton}
-                        type="button"
-                        disabled={!state || actionBusy}
-                        onClick={() => void runDeviceAction("restartSoftware")}
-                    >
-                        Restart software
-                    </button>
-                    {supportsDeviceReboot && (
-                        <button
-                            className={`${styles.maintenanceButton} ${styles.maintenanceDanger}`}
-                            type="button"
-                            disabled={actionBusy}
-                            onClick={() => void runDeviceAction("rebootDevice")}
-                        >
-                            Reboot device
-                        </button>
-                    )}
-                </div>
-                {(actionMessage || actionError) && (
-                    <p
-                        className={actionError ? styles.maintenanceError : styles.maintenanceStatus}
-                        role={actionError ? "alert" : "status"}
-                    >
-                        {actionError ?? actionMessage}
-                    </p>
-                )}
-            </Panel>
+            {viewLogs && <LogViewer history={logs.history} live={logs.live} progress={logs.progress}
+                complete={logs.complete} error={logs.error} onClose={() => { setViewLogs(false); logs.stop(); }}
+                onDownload={() => downloadLogLines([...logs.history, ...logs.live])} />}
         </div>
     );
 }

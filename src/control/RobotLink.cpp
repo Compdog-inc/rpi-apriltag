@@ -112,6 +112,17 @@ void RobotLink::disconnect(RobotPoseTracker &tracker)
     tracker.clearRobotPose();
 }
 
+void RobotLink::reset(RobotPoseTracker &tracker)
+{
+    disconnect(tracker);
+    port.clear();
+    nextOpen = {};
+    std::error_code error;
+    std::filesystem::remove(settingsPath, error);
+    if (error)
+        throw std::runtime_error("Unable to remove robot serial settings: " + error.message());
+}
+
 bool RobotLink::queue(const nlohmann::json &message)
 {
     const auto payload = nlohmann::json::to_msgpack(message);

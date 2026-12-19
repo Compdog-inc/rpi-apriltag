@@ -16,28 +16,6 @@
     padding: 30px 34px 20px;
 }
 
-.pageHeading {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 20px;
-    margin: 0 0 21px;
-}
-
-.pageHeading h1 {
-    margin: 0;
-    color: #f0f3f6;
-    font-size: 23px;
-    font-weight: 650;
-    letter-spacing: -0.5px;
-}
-
-.pageHeading p {
-    margin: 7px 0 0;
-    color: #8996a4;
-    font-size: 12px;
-}
-
 .errorBanner {
     display: flex;
     min-height: 42px;
@@ -96,20 +74,6 @@
 
     .pageContent {
         padding: 20px 11px 14px;
-    }
-
-    .pageHeading {
-        align-items: flex-start;
-    }
-
-    .pageHeading h1 {
-        font-size: 20px;
-    }
-
-    .pageHeading p {
-        max-width: 280px;
-        font-size: 10px;
-        line-height: 1.5;
     }
 
     .errorBanner {

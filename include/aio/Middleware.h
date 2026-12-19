@@ -32,6 +32,10 @@ uWS::HttpResponse<SSL> *serveFile(uWS::HttpResponse<SSL> *res, uWS::HttpRequest 
         logger->trace("Serving HTML file: {}", req->getUrl());
         res->writeHeader("Content-Type", "text/html");
     }
+    else if (hasExt(req->getUrl(), ".txt"))
+    {
+        res->writeHeader("Content-Type", "text/x-component");
+    }
     else if (hasExt(req->getUrl(), ".js"))
     {
         logger->trace("Serving JS file: {}", req->getUrl());
@@ -54,7 +58,11 @@ uWS::HttpResponse<SSL> *serveFile(uWS::HttpResponse<SSL> *res, uWS::HttpRequest 
     }
     else
     {
-        logger->trace("Serving file with unknown content type: {}", req->getUrl());
+        const auto url = req->getUrl();
+        if (url == "/" || url == "/dashboard" || url == "/settings" || url == "/matching" || url == "/documentation")
+            res->writeHeader("Content-Type", "text/html");
+        else
+            logger->trace("Serving file with unknown content type: {}", url);
     }
 
     return res;

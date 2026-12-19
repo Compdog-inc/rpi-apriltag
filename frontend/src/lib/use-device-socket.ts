@@ -46,6 +46,7 @@ export function useDeviceSocket() {
     const [state, setState] = useState<DeviceState | null>(null);
     const [lastMessageAt, setLastMessageAt] = useState<number | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const logListeners = useRef(new Set<(message: Extract<ServerMessage, { type: "logPage" | "logLive" }>) => void>());
 
     const sendMessage = useCallback((message: ClientMessage) => {
         const socket = socketRef.current;
@@ -133,6 +134,19 @@ export function useDeviceSocket() {
                     if (message.cameraId !== subscribedCameraRef.current) return;
                     latestTelemetryRef.current = message;
                     setState((current) => current ? applyCameraTelemetry(current, message) : current);
+                    return;
+                }
+
+                if (message.type === "logPage" || message.type === "logLive") {
+                    for (const listener of logListeners.current) listener(message);
+                    if (message.type === "logPage") {
+                        const pending = pendingRef.current.get(message.requestId);
+                        if (pending) {
+                            clearTimeout(pending.timeout);
+                            pendingRef.current.delete(message.requestId);
+                            pending.resolve(true);
+                        }
+                    }
                     return;
                 }
 
@@ -238,6 +252,10 @@ export function useDeviceSocket() {
     }, [connect]);
 
     const clearError = useCallback(() => setError(null), []);
+    const subscribeLogs = useCallback((listener: (message: Extract<ServerMessage, { type: "logPage" | "logLive" }>) => void) => {
+        logListeners.current.add(listener);
+        return () => { logListeners.current.delete(listener); };
+    }, []);
 
     return {
         status,
@@ -247,5 +265,6 @@ export function useDeviceSocket() {
         sendCommand,
         reconnectNow,
         clearError,
+        subscribeLogs,
     };
 }

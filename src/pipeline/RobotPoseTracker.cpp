@@ -178,6 +178,20 @@ void RobotPoseTracker::clearCamera(const std::string &cameraId)
         pendingMeasurement.reset();
 }
 
+void RobotPoseTracker::reset()
+{
+    std::lock_guard lock(mutex);
+    filter = PoseKalmanFilter{};
+    matcher = PoseObservationMatcher{};
+    lastEstimate.reset();
+    lastVisionTime.reset();
+    lastCameraId.clear();
+    lastNoiseWarning.reset();
+    robotPose.reset();
+    pendingMeasurement.reset();
+    externalMode = ExternalMode::InternalOnly;
+}
+
 std::optional<RobotPoseMeasurement> RobotPoseTracker::takeMeasurement(PoseKalmanFilter::TimePoint now)
 {
     std::lock_guard lock(mutex);
