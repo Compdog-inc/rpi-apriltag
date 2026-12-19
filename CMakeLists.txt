@@ -53,7 +53,8 @@ if(PLATFORM)
         )
     endif()
 
-    list(APPEND SOURCES "${PLATFORM_SOURCE}")
+    list(APPEND SOURCES "${PLATFORM_SOURCE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/device/platform/platform_${PLATFORM}_telemetry.cpp")
 else()
     message(FATAL_ERROR
         "No platform implementation selected. Please set the 'PLATFORM' CMake variable."
@@ -75,6 +76,21 @@ target_link_libraries(settings_validation_test PRIVATE nlohmann_json::nlohmann_j
 add_executable(camera_matching_test EXCLUDE_FROM_ALL tests/CameraMatchingTest.cpp)
 target_include_directories(camera_matching_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_link_libraries(camera_matching_test PRIVATE nlohmann_json::nlohmann_json)
+add_executable(device_state_test EXCLUDE_FROM_ALL
+    tests/DeviceStateTest.cpp
+    src/control/CameraPreferences.cpp
+    src/control/DeviceState.cpp
+    src/apriltag/ApriltagFieldLayout.cpp
+    ${GEOMETRY_SOURCES}
+)
+target_include_directories(device_state_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_compile_definitions(device_state_test PRIVATE GOATVISION_VERSION="test")
+target_link_libraries(device_state_test PRIVATE Eigen3::Eigen apriltag spdlog::spdlog
+    nlohmann_json::nlohmann_json ${OPENCV_MODULES_BUILD})
+target_compile_options(device_state_test PRIVATE
+    $<$<CXX_COMPILER_ID:MSVC>:/UNDEBUG>
+    $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-UNDEBUG>
+)
 target_compile_options(camera_matching_test PRIVATE
     $<$<CXX_COMPILER_ID:MSVC>:/UNDEBUG>
     $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-UNDEBUG>
@@ -87,6 +103,7 @@ add_executable(pose_estimator_test EXCLUDE_FROM_ALL
     tests/PoseEstimatorTest.cpp
     src/apriltag/ApriltagPoseEstimate.cpp
     src/apriltag/ApriltagPoseEstimator.cpp
+    src/apriltag/ApriltagTagPoseEstimator.cpp
     src/apriltag/ApriltagFieldLayout.cpp
     ${GEOMETRY_SOURCES}
 )
@@ -101,6 +118,19 @@ target_compile_definitions(websocket_protocol_test_server PRIVATE GOATVISION_WEB
 target_link_libraries(websocket_protocol_test_server PRIVATE uWebSockets nlohmann_json::nlohmann_json spdlog::spdlog)
 if(WIN32)
     target_link_libraries(websocket_protocol_test_server PRIVATE ws2_32)
+endif()
+
+set(CONTROLLER_TEST_SOURCES ${SOURCES})
+list(FILTER CONTROLLER_TEST_SOURCES EXCLUDE REGEX
+    "/src/(main\\.cpp|logger\\.cpp|radio/|device/platform/)")
+add_executable(device_controller_test_server EXCLUDE_FROM_ALL
+    tests/DeviceControllerTestServer.cpp ${CONTROLLER_TEST_SOURCES})
+target_include_directories(device_controller_test_server PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_compile_definitions(device_controller_test_server PRIVATE GOATVISION_VERSION="test")
+target_link_libraries(device_controller_test_server PRIVATE apriltag fmt::fmt spdlog::spdlog
+    uWebSockets nlohmann_json::nlohmann_json Eigen3::Eigen ${OPENCV_MODULES_BUILD})
+if(WIN32)
+    target_link_libraries(device_controller_test_server PRIVATE ws2_32)
 endif()
 
 # Opt-in integration test: requires free ports 5800 and 5801.

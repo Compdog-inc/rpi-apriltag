@@ -176,286 +176,41 @@ class MJPEGWriter
 
     bool winsock_initialized = false;
 
-    int _write(SOCKET socket, const char *s, int len)
-    {
-        if (len < 0)
-            return SOCKET_ERROR;
+    int _write(SOCKET socket, const char *s, int len);
 
-        int total = 0;
+    int _read(SOCKET socket, char *buffer);
 
-        while (total < len)
-        {
-            int n = ::send(
-                socket,
-                s + total,
-                len - total,
-                SEND_FLAGS);
+    static void *listen_Helper(void *context);
 
-            if (n <= 0)
-                return SOCKET_ERROR;
+    static void *writer_Helper(void *context);
 
-            total += n;
-        }
-
-        return total;
-    }
-
-    int _read(SOCKET socket, char *buffer)
-    {
-        int result = recv(socket, buffer, 4096, MSG_PEEK);
-
-        if (result <= 0)
-            return result;
-
-        return result;
-    }
-
-    static void *listen_Helper(void *context)
-    {
-        ((MJPEGWriter *)context)->Listener();
-        return NULL;
-    }
-
-    static void *writer_Helper(void *context)
-    {
-        ((MJPEGWriter *)context)->Writer();
-        return NULL;
-    }
-
-    static void *clientWrite_Helper(void *payload)
-    {
-        void *ctx = ((clientPayload *)payload)->context;
-        clientFrame cf = ((clientPayload *)payload)->cf;
-
-        ((MJPEGWriter *)ctx)->ClientWrite(cf);
-
-        return NULL;
-    }
+    static void *clientWrite_Helper(void *payload);
 
 public:
-    MJPEGWriter(int port = 0)
-        : sock(INVALID_SOCKET),
-          timeout(TIMEOUT_M),
-          quality(40),
-          port(port)
-    {
-        FD_ZERO(&master);
+    MJPEGWriter(int port = 0);
 
-#ifdef _WIN32
-        logger->debug("Initializing Winsock");
-        winsock_initialized = SOCKET_INIT();
-        if (!winsock_initialized)
-            logger->error("WSAStartup failed!");
-#else
-        logger->debug("Ignoring SIGPIPE signals");
-        signal(SIGPIPE, SIG_IGN);
-#endif
-    }
+    ~MJPEGWriter();
 
-    ~MJPEGWriter()
-    {
-        stop();
+    bool release();
 
-#ifdef _WIN32
-        if (winsock_initialized)
-            SOCKET_CLEANUP();
-#endif
-    }
+    bool open();
 
-    bool release()
-    {
-        if (sock != INVALID_SOCKET)
-        {
-            SHUTDOWN_SOCKET(sock);
-            CLOSE_SOCKET(sock);
-            FD_CLR(sock, &master);
-            sock = INVALID_SOCKET;
-        }
+    bool isOpened();
 
-        return false;
-    }
+    void start();
 
-    bool open()
-    {
-        if (sock != INVALID_SOCKET)
-            return true;
+    void stop();
 
-#ifdef _WIN32
-        if (!winsock_initialized)
-        {
-            logger->error("Winsock not initialized!");
-            return false;
-        }
-#endif
+    void registerCamera(const std::string &cameraId, const std::string &cameraName);
 
-        logger->debug("Creating socket");
-        sock = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    void unregisterCamera(const std::string &cameraId);
 
-        if (sock == INVALID_SOCKET)
-        {
-            logger->error("socket creation failed!");
-            return release();
-        }
+    void write(const std::string &cameraId, Mat frame);
 
-        SOCKADDR_IN address = {};
-
-        address.sin_addr.s_addr = htonl(INADDR_ANY);
-        address.sin_family = AF_INET;
-        address.sin_port = htons(port);
-
-        logger->debug("Binding socket to port {}", port);
-        if (::bind(sock, (SOCKADDR *)&address,
-                   sizeof(SOCKADDR_IN)) == SOCKET_ERROR)
-        {
-            logger->error("couldn't bind socket to port {}!", port);
-
-            return release();
-        }
-
-        logger->debug("Listening with {} max connections", NUM_CONNECTIONS);
-        if (listen(sock, NUM_CONNECTIONS) == SOCKET_ERROR)
-        {
-            logger->error("couldn't listen on port {}!", port);
-
-            return release();
-        }
-
-        logger->debug("Socket opened and listening on port {}", port);
-        FD_SET(sock, &master);
-
-        return true;
-    }
-
-    bool isOpened()
-    {
-        return sock != INVALID_SOCKET;
-    }
-
-    void start()
-    {
-        if (running)
-            return;
-        if (!open())
-            return;
-
-        running = true;
-        logger->debug("Starting listen thread");
-        if (pthread_create(&thread_listen, NULL,
-                           listen_Helper, this) != 0)
-        {
-            logger->error("couldn't create listen thread!");
-            running = false;
-            release();
-            return;
-        }
-        listenerStarted = true;
-
-        logger->debug("Starting write thread");
-        if (pthread_create(&thread_write, NULL,
-                           writer_Helper, this) != 0)
-        {
-            logger->error("couldn't create write thread!");
-            running = false;
-            pthread_join(thread_listen, NULL);
-            listenerStarted = false;
-            release();
-            return;
-        }
-        writerStarted = true;
-    }
-
-    void stop()
-    {
-        running = false;
-        if (listenerStarted)
-        {
-            pthread_join(thread_listen, NULL);
-            listenerStarted = false;
-        }
-        if (writerStarted)
-        {
-            pthread_join(thread_write, NULL);
-            writerStarted = false;
-        }
-        pthread_mutex_lock(&mutex_client);
-        for (SOCKET client : clients)
-        {
-            SHUTDOWN_SOCKET(client);
-            CLOSE_SOCKET(client);
-        }
-        clients.clear();
-        clientCameraIds.clear();
-        pthread_mutex_unlock(&mutex_client);
-        release();
-    }
-
-    void registerCamera(const std::string &cameraId, const std::string &cameraName)
-    {
-        pthread_mutex_lock(&mutex_writer);
-        cameraNames[cameraId] = cameraName;
-        if (lastFrames.find(cameraId) == lastFrames.end())
-            lastFrames[cameraId] = createDisconnectedFrame(cameraId, cameraName);
-        pthread_mutex_unlock(&mutex_writer);
-    }
-
-    void unregisterCamera(const std::string &cameraId)
-    {
-        pthread_mutex_lock(&mutex_client);
-        for (auto client = clients.begin(); client != clients.end();)
-        {
-            const auto mapped = clientCameraIds.find(*client);
-            if (mapped != clientCameraIds.end() && mapped->second == cameraId)
-            {
-                SHUTDOWN_SOCKET(*client);
-                CLOSE_SOCKET(*client);
-                clientCameraIds.erase(mapped);
-                client = clients.erase(client);
-            }
-            else
-            {
-                ++client;
-            }
-        }
-        pthread_mutex_unlock(&mutex_client);
-
-        pthread_mutex_lock(&mutex_writer);
-        cameraNames.erase(cameraId);
-        lastFrames.erase(cameraId);
-        pthread_mutex_unlock(&mutex_writer);
-    }
-
-    void write(const std::string &cameraId, Mat frame)
-    {
-        pthread_mutex_lock(&mutex_writer);
-
-        if (!frame.empty())
-        {
-            lastFrames[cameraId] = frame.clone();
-        }
-
-        pthread_mutex_unlock(&mutex_writer);
-    }
-
-    void setDisconnected(const std::string &cameraId, const std::string &cameraName)
-    {
-        pthread_mutex_lock(&mutex_writer);
-        cameraNames[cameraId] = cameraName;
-        lastFrames[cameraId] = createDisconnectedFrame(cameraId, cameraName);
-        pthread_mutex_unlock(&mutex_writer);
-    }
+    void setDisconnected(const std::string &cameraId, const std::string &cameraName);
 
 private:
-    static Mat createDisconnectedFrame(const std::string &cameraId, const std::string &cameraName)
-    {
-        Mat frame(480, 640, CV_8UC3, Scalar(10, 12, 16));
-        putText(frame, "CAMERA NOT CONNECTED", Point(75, 215),
-                FONT_HERSHEY_SIMPLEX, 1.0, Scalar(80, 120, 245), 2, LINE_AA);
-        putText(frame, cameraName, Point(75, 265),
-                FONT_HERSHEY_SIMPLEX, 0.65, Scalar(220, 220, 220), 1, LINE_AA);
-        putText(frame, cameraId, Point(75, 305),
-                FONT_HERSHEY_SIMPLEX, 0.45, Scalar(145, 150, 160), 1, LINE_AA);
-        return frame;
-    }
+    static Mat createDisconnectedFrame(const std::string &cameraId, const std::string &cameraName);
 
     void Listener();
     void Writer();

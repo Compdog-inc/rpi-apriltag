@@ -1,0 +1,122 @@
+#include "pipeline/CameraPipeline.h"
+
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <utility>
+
+void CameraPipeline::runCameraSession(
+    DesiredSettings &desired,
+    std::stop_token stopToken,
+    ApriltagPoseEstimator &poseEstimator,
+    const ApriltagFieldLayout &fieldLayout,
+    RunState &state)
+{
+    Camera camera(desired.camera);
+    if (!camera.isOpened())
+    {
+        stream.setDisconnected(id, desired.camera.device.name);
+        publishDisconnected(state);
+        return;
+    }
+
+    const int width = std::max<int>(1, camera.getWidth());
+    const int height = std::max<int>(1, camera.getHeight());
+    const double focalLength = static_cast<double>(std::max(width, height));
+    const Eigen::Matrix3d cameraMatrix = CalibratedCamera::createCameraMatrix(
+        focalLength, focalLength, width / 2.0, height / 2.0);
+    CalibratedCamera calibratedCamera(
+        std::move(camera), desired.robotToCamera, cameraMatrix, std::array<double, 8>{});
+    calibratedCamera.setDetectorSettings(desired.detection);
+    calibratedCamera.setTagIdFilter(std::move(desired.tagIds));
+    {
+        std::lock_guard lock(mutex);
+        lastSnapshot = makeSnapshot(true, width, height, 0.0, 0.0,
+                                    state.framesProcessed, state.targets);
+    }
+
+    unsigned int missedFrames = 0;
+    while (!stopToken.stop_requested() && missedFrames < 3)
+    {
+        CameraSettings latestCamera;
+        ApriltagDetectorSettings latestDetection;
+        std::unordered_set<uint8_t> latestTagIds;
+        {
+            std::lock_guard lock(mutex);
+            latestCamera = cameraSettings;
+            latestDetection = detectionSettings;
+            latestTagIds = tagIds;
+        }
+
+        const bool cameraChanged =
+            latestCamera.device.path != desired.camera.device.path ||
+            latestCamera.modeIndex != desired.camera.modeIndex ||
+            latestCamera.autoExposure != desired.camera.autoExposure ||
+            latestCamera.exposure != desired.camera.exposure ||
+            latestCamera.brightness != desired.camera.brightness ||
+            latestCamera.gain != desired.camera.gain ||
+            latestCamera.backlightCompensation != desired.camera.backlightCompensation;
+        if (cameraChanged)
+        {
+            if (!calibratedCamera.setCameraSettings(latestCamera))
+            {
+                ++missedFrames;
+                continue;
+            }
+            const int updatedWidth = std::max<int>(1, calibratedCamera.getWidth());
+            const int updatedHeight = std::max<int>(1, calibratedCamera.getHeight());
+            const double updatedFocalLength =
+                static_cast<double>(std::max(updatedWidth, updatedHeight));
+            calibratedCamera.setCameraMatrix(CalibratedCamera::createCameraMatrix(
+                updatedFocalLength, updatedFocalLength,
+                updatedWidth / 2.0, updatedHeight / 2.0));
+            desired.camera = latestCamera;
+        }
+        calibratedCamera.setDetectorSettings(latestDetection);
+        calibratedCamera.setTagIdFilter(std::move(latestTagIds));
+
+        const auto started = std::chrono::steady_clock::now();
+        auto update = calibratedCamera.waitForUpdate();
+        const double latencyMs = std::chrono::duration<double, std::milli>(
+                                     std::chrono::steady_clock::now() - started)
+                                     .count();
+        if (!update.has_value())
+        {
+            ++missedFrames;
+            continue;
+        }
+        missedFrames = 0;
+
+        std::vector<ApriltagPoseEstimate> tagPoses;
+        state.robotPose = nullptr;
+        processFrame(calibratedCamera, *update, latestDetection, poseEstimator,
+                     fieldLayout, tagPoses, state.robotPose);
+        stream.write(id, update->bgrFrame);
+        state.targets = makeTargets(*update, tagPoses, latestDetection);
+
+        ++state.framesProcessed;
+        ++state.fpsWindowFrames;
+
+        const auto now = std::chrono::steady_clock::now();
+        if (now - state.fpsWindowStart >= 1s)
+        {
+            state.fps = static_cast<double>(state.fpsWindowFrames) /
+                        std::chrono::duration<double>(now - state.fpsWindowStart).count();
+            state.fpsWindowFrames = 0;
+            state.fpsWindowStart = now;
+        }
+
+        std::lock_guard lock(mutex);
+        lastSnapshot = makeSnapshot(true, calibratedCamera.getWidth(),
+                                    calibratedCamera.getHeight(), state.fps,
+                                    latencyMs, state.framesProcessed,
+                                    state.targets, state.robotPose);
+    }
+
+    if (!stopToken.stop_requested())
+    {
+        stream.setDisconnected(id, desired.camera.device.name);
+        publishDisconnected(state);
+    }
+}
+

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -12,6 +13,11 @@
 #include "mjpeg/MJPEGWriter.h"
 #include "pipeline/Pipeline.h"
 #include "vision/CalibratedCamera.h"
+#include "apriltag/ApriltagPoseEstimate.h"
+
+class ApriltagPoseEstimator;
+class ApriltagFieldLayout;
+struct CameraDetectionUpdate;
 
 class CameraPipeline final : public Pipeline
 {
@@ -33,7 +39,44 @@ public:
                               std::optional<std::unordered_set<uint8_t>> tagIds = std::nullopt);
 
 private:
+    struct DesiredSettings
+    {
+        CameraSettings camera;
+        Transform3d robotToCamera;
+        ApriltagDetectorSettings detection;
+        std::unordered_set<uint8_t> tagIds;
+    };
+
+    struct RunState
+    {
+        uint64_t framesProcessed = 0;
+        std::chrono::steady_clock::time_point fpsWindowStart =
+            std::chrono::steady_clock::now();
+        uint64_t fpsWindowFrames = 0;
+        double fps = 0.0;
+        nlohmann::json targets = nlohmann::json::array();
+        nlohmann::json robotPose = nullptr;
+    };
+
     void run(std::stop_token stopToken);
+    DesiredSettings readDesiredSettings() const;
+    void publishDisconnected(RunState &state);
+    void runCameraSession(DesiredSettings &desired,
+                          std::stop_token stopToken,
+                          ApriltagPoseEstimator &poseEstimator,
+                          const ApriltagFieldLayout &fieldLayout,
+                          RunState &state);
+    void processFrame(CalibratedCamera &calibratedCamera,
+                      CameraDetectionUpdate &update,
+                      const ApriltagDetectorSettings &latestDetection,
+                      ApriltagPoseEstimator &poseEstimator,
+                      const ApriltagFieldLayout &fieldLayout,
+                      std::vector<ApriltagPoseEstimate> &tagPoses,
+                      nlohmann::json &robotPose);
+    nlohmann::json makeTargets(const CameraDetectionUpdate &update,
+                               const std::vector<ApriltagPoseEstimate> &tagPoses,
+                               const ApriltagDetectorSettings &latestDetection);
+
     nlohmann::json makeSnapshot(bool connected, int width, int height, double fps,
                                 double latencyMs, uint64_t frames,
                                 const nlohmann::json &targets,
