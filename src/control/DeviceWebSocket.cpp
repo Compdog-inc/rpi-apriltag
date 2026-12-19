@@ -219,13 +219,14 @@ void DeviceWebSocket::run(std::stop_token stopToken)
                                           const bool changesActivation =
                                               type == "activateCamera" || type == "deactivateCamera";
                                           const bool importsSettings = type == "importSettings";
+                                          const bool renamesCamera = type == "renameCamera";
                                           const bool maintenanceAction =
                                               type == "restartSoftware" || type == "rebootDevice";
                                           const std::string requestId =
                                               message.contains("requestId") && message["requestId"].is_string()
                                                   ? message["requestId"].get<std::string>() : std::string{};
                                           if (!changesSettings && !changesActivation &&
-                                              !importsSettings && !maintenanceAction)
+                                              !importsSettings && !maintenanceAction && !renamesCamera)
                                           {
                                               sendMessage(socket, {
                                                   {"type", "error"},
@@ -238,7 +239,9 @@ void DeviceWebSocket::run(std::stop_token stopToken)
                                               ((!importsSettings && !maintenanceAction) &&
                                                (!message.contains("cameraId") || !message["cameraId"].is_string())) ||
                                               ((changesSettings || importsSettings) &&
-                                               (!message.contains("settings") || !message["settings"].is_object())))
+                                               (!message.contains("settings") || !message["settings"].is_object())) ||
+                                              (renamesCamera &&
+                                               (!message.contains("name") || !message["name"].is_string())))
                                           {
                                               sendMessage(socket, {
                                                   {"type", "error"},

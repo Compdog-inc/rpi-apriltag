@@ -3,7 +3,7 @@
 /* eslint-disable @next/next/no-img-element -- Live MJPEG streams must bypass Next's image optimizer. */
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import styles from "../app/page.module.css";
 import PoseViewer3D from "./PoseViewer3D";
 import { isSettingsExport, isSingleTagPoseAlgorithm } from "../lib/device-protocol";
@@ -51,6 +51,10 @@ interface WorkspaceValue {
     sendCommand: ReturnType<typeof useDeviceSocket>["sendCommand"];
 }
 
+function cameraDisplayName(camera: CameraState): string {
+    return camera.displayName || camera.name;
+}
+
 const WorkspaceContext = createContext<WorkspaceValue | null>(null);
 
 function useWorkspace(): WorkspaceValue {
@@ -92,13 +96,11 @@ function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
 
 function Panel({
     title,
-    eyebrow,
     action,
     children,
     className = "",
 }: {
-    title: string;
-    eyebrow?: string;
+    title: ReactNode;
     action?: ReactNode;
     children: ReactNode;
     className?: string;
@@ -106,10 +108,7 @@ function Panel({
     return (
         <section className={`${styles.panel} ${className}`}>
             <header className={styles.panelHeader}>
-                <div>
-                    {eyebrow && <span className={styles.eyebrow}>{eyebrow}</span>}
-                    <h2>{title}</h2>
-                </div>
+                <h2>{title}</h2>
                 {action}
             </header>
             {children}
@@ -265,9 +264,23 @@ function streamUrl(cameraId: string): string {
     return `${protocol}//${window.location.hostname}:5801/${encodeURIComponent(cameraId)}`;
 }
 
+function subscribeToLocation(callback: () => void) {
+    window.addEventListener("popstate", callback);
+    return () => window.removeEventListener("popstate", callback);
+}
+
+function getLocationSearch() {
+    return window.location.search;
+}
+
+function getServerLocationSearch() {
+    return "";
+}
+
 export default function DeviceWorkspace({ children }: { children: ReactNode }) {
     const pathname = usePathname();
     const activeTab = navigation.find((item) => item.href === pathname)?.id ?? "dashboard";
+    const search = useSyncExternalStore(subscribeToLocation, getLocationSearch, getServerLocationSearch);
     const [compact, setCompact] = useState(false);
     const [selectedCameraId, setSelectedCameraId] = useState<string | null>(null);
     const [cameraDraft, setCameraDraft] = useState<Partial<CameraSettings>>({});
@@ -282,16 +295,18 @@ export default function DeviceWorkspace({ children }: { children: ReactNode }) {
     const { status, state, lastMessageAt, error, sendCommand, reconnectNow, clearError } = useDeviceSocket();
 
     const connected = status === "connected";
-    const activeDefaultId = state?.cameras.find(({ camera }) => camera.active)?.camera.id;
-    const resolvedSelectedCameraId =
-        selectedCameraId ?? activeDefaultId ?? state?.cameras[0]?.camera.id ?? null;
+    const requestedCameraId = activeTab === "dashboard"
+        ? new URLSearchParams(search).get("camera") || selectedCameraId
+        : selectedCameraId;
     const selectedPipeline = useMemo(
         () =>
-            state?.cameras.find(({ camera }) => camera.id === resolvedSelectedCameraId) ??
+            state?.cameras.find(({ camera }) => camera.id === requestedCameraId) ??
             state?.cameras.find(({ camera }) => camera.active) ??
+            state?.cameras[0] ??
             null,
-        [state, resolvedSelectedCameraId],
+        [state, requestedCameraId],
     );
+    const resolvedSelectedCameraId = selectedPipeline?.camera.id ?? null;
     const selectedCamera = selectedPipeline?.camera ?? state?.camera ?? null;
     const viewState = useMemo(
         () =>
@@ -396,16 +411,18 @@ export default function DeviceWorkspace({ children }: { children: ReactNode }) {
         setCameraDraft({});
         setDetectionDraft({});
         setSelectedCameraId(cameraId);
+        if (activeTab === "dashboard") {
+            const url = new URL(window.location.href);
+            url.searchParams.set("camera", cameraId);
+            window.history.replaceState(window.history.state, "", url);
+        }
     };
 
     const pageTitle = navigation.find((item) => item.id === activeTab)?.label ?? "Dashboard";
     const stale = lastMessageAt !== null && now - lastMessageAt > 2500;
-    const pageDescription: Record<Tab, string> = {
-        dashboard: "Live camera stream, detection output, and pipeline controls.",
-        settings: "Device information and system metrics.",
-        matching: "Activate available cameras and inspect parallel camera feeds.",
-        documentation: "Connection details and the device control protocol.",
-    };
+    const connectionStatus = connected
+        ? stale ? "No recent updates" : "Connected"
+        : status === "connecting" ? "Connecting" : "Reconnecting";
 
     const contextValue: WorkspaceValue = {
         state,
@@ -434,17 +451,18 @@ export default function DeviceWorkspace({ children }: { children: ReactNode }) {
         <WorkspaceContext.Provider value={contextValue}>
         <div className={`${styles.appShell} ${compact ? styles.compact : ""}`}>
             <aside className={styles.sidebar}>
-                <Link className={styles.brand} href="/dashboard">
+                <Link className={styles.brand} href="/dashboard" aria-label="Goat Vision dashboard" title="Goat Vision">
                     <span className={styles.brandMark}><Icon name="target" size={23} /></span>
                     <span className={styles.brandName}>GOAT<span>VISION</span></span>
                 </Link>
 
-                <div className={styles.navCaption}>Workspace</div>
                 <nav className={styles.navigation} aria-label="Main navigation">
                     {navigation.map((item) => (
                         <Link
                             href={item.href}
                             key={item.id}
+                            aria-label={item.label}
+                            title={item.label}
                             aria-current={activeTab === item.id ? "page" : undefined}
                             className={`${styles.navItem} ${activeTab === item.id ? styles.navActive : ""}`}
                         >
@@ -455,21 +473,19 @@ export default function DeviceWorkspace({ children }: { children: ReactNode }) {
                 </nav>
 
                 <div className={styles.sidebarBottom}>
-                    <button className={styles.sidebarAction} type="button" onClick={() => setCompact(!compact)}>
+                    <button
+                        className={styles.sidebarAction}
+                        type="button"
+                        onClick={() => setCompact(!compact)}
+                        aria-label={compact ? "Expand sidebar" : "Compact sidebar"}
+                        title={compact ? "Expand sidebar" : "Compact sidebar"}
+                    >
                         <span className={styles.sideActionIcon}>↔</span>
                         <span>{compact ? "Expand sidebar" : "Compact sidebar"}</span>
                     </button>
-                    <div className={styles.sidebarConnection}>
-                        <span className={`${styles.connectionDot} ${connected ? styles.dotOnline : styles.dotOffline}`} />
-                        <span>
-                            {connected
-                                ? stale
-                                    ? "No recent updates"
-                                    : "Connected"
-                                : status === "connecting"
-                                  ? "Connecting"
-                                  : "Reconnecting"}
-                        </span>
+                    <div className={styles.sidebarConnection} title={connectionStatus}>
+                        <span className={`${styles.connectionDot} ${connected && !stale ? styles.dotOnline : styles.dotOffline}`} aria-hidden="true" />
+                        <span className={styles.connectionText} role="status">{connectionStatus}</span>
                         <button
                             className={styles.sidebarReconnect}
                             type="button"
@@ -479,9 +495,6 @@ export default function DeviceWorkspace({ children }: { children: ReactNode }) {
                         >
                             <Icon name="refresh" size={16} />
                         </button>
-                    </div>
-                    <div className={styles.sidebarVersion}>
-                        {state?.device.platform ?? "Device not detected"}
                     </div>
                 </div>
             </aside>
@@ -496,21 +509,10 @@ export default function DeviceWorkspace({ children }: { children: ReactNode }) {
 
                 <div className={styles.pageContent}>
                     <div className={styles.pageHeading}>
-                        <div>
-                            <div className={styles.eyebrow}>VISION COPROCESSOR</div>
-                            <h1>{pageTitle}</h1>
-                            <p>{pageDescription[activeTab]}</p>
-                        </div>
+                        <h1>{pageTitle}</h1>
                     </div>
 
                     {children}
-
-                    <footer className={styles.pageFooter}>
-                        <span>Goat Vision · {state?.device.version ?? "Waiting for device"}</span>
-                        <span className={styles.footerProtocol}>
-                            <Icon name="link" size={14} /> WebSocket control · MJPEG stream
-                        </span>
-                    </footer>
                 </div>
             </main>
         </div>
@@ -523,37 +525,30 @@ export function DashboardRoute() {
     const stream = workspace.selectedCamera?.active && workspace.selectedCamera.id
         ? streamUrl(workspace.selectedCamera.id)
         : null;
-    const activeCameras = workspace.state?.cameras.filter(({ camera }) => camera.active) ?? [];
+    const selectableCameras = workspace.state?.cameras
+        .map(({ camera }) => camera)
+        .filter((camera) => camera.active || camera.id === workspace.selectedCameraId) ?? [];
     return (
-        <>
-            {activeCameras.length > 1 && (
-                <Panel title="Selected pipeline" eyebrow="CAMERA CONTROLS">
-                    <SettingRow label="Edit camera">
-                        <select
-                            aria-label="Select camera pipeline"
-                            value={workspace.selectedCameraId ?? ""}
-                            onChange={(event) => workspace.selectCamera(event.currentTarget.value)}
-                        >
-                            {activeCameras.map(({ camera }) => (
-                                <option key={camera.id} value={camera.id}>{camera.name} · {camera.id}</option>
-                            ))}
-                        </select>
-                    </SettingRow>
-                </Panel>
-            )}
-            <Dashboard
-                state={workspace.viewState}
-                cameraSettings={workspace.cameraSettings}
-                detectionSettings={workspace.detectionSettings}
-                connected={workspace.connected}
-                stream={stream}
-                streamFailed={false}
-                onStreamError={() => {}}
-                onStreamLoad={() => {}}
-                onCameraChange={workspace.changeCameraSettings}
-                onDetectionChange={workspace.changeDetectionSettings}
-            />
-        </>
+        <Dashboard
+            state={workspace.viewState}
+            selectableCameras={selectableCameras}
+            selectedCameraId={workspace.selectedCameraId}
+            onSelectCamera={workspace.selectCamera}
+            onRenameCamera={(cameraId, name) => {
+                workspace.clearError();
+                return workspace.sendCommand({ type: "renameCamera", cameraId, name });
+            }}
+            renameError={workspace.error}
+            cameraSettings={workspace.cameraSettings}
+            detectionSettings={workspace.detectionSettings}
+            connected={workspace.connected}
+            stream={stream}
+            streamFailed={false}
+            onStreamError={() => {}}
+            onStreamLoad={() => {}}
+            onCameraChange={workspace.changeCameraSettings}
+            onDetectionChange={workspace.changeDetectionSettings}
+        />
     );
 }
 
@@ -578,7 +573,7 @@ export function MatchingRoute() {
             onDeactivate={workspace.deactivateCamera}
             onSelect={(cameraId) => {
                 workspace.selectCamera(cameraId);
-                router.push("/dashboard");
+                router.push(`/dashboard?camera=${encodeURIComponent(cameraId)}`);
             }}
         />
     );
@@ -590,6 +585,11 @@ export function DocumentationRoute() {
 
 function Dashboard({
     state,
+    selectableCameras,
+    selectedCameraId,
+    onSelectCamera,
+    onRenameCamera,
+    renameError,
     cameraSettings,
     detectionSettings,
     connected,
@@ -601,6 +601,11 @@ function Dashboard({
     onDetectionChange,
 }: {
     state: DeviceState | null;
+    selectableCameras: CameraState[];
+    selectedCameraId: string | null;
+    onSelectCamera: (cameraId: string) => void;
+    onRenameCamera: (cameraId: string, name: string) => Promise<boolean>;
+    renameError: string | null;
     cameraSettings: CameraSettings | null;
     detectionSettings: DetectionSettings | null;
     connected: boolean;
@@ -616,6 +621,7 @@ function Dashboard({
     const previewRef = useRef<HTMLDivElement>(null);
     const [isFullscreen, setIsFullscreen] = useState(false);
     const [fullscreenError, setFullscreenError] = useState<string | null>(null);
+    const [renamingCamera, setRenamingCamera] = useState<CameraState | null>(null);
     const robotToCamera = cameraSettings?.robotToCamera ?? identityTransform;
     const robotToCameraDegrees = {
         roll: robotToCamera.roll * 180 / Math.PI,
@@ -648,8 +654,33 @@ function Dashboard({
         <>
             <div className={styles.dashboardTop}>
                 <Panel
-                    title="Live camera"
-                    eyebrow={state?.camera.name ?? "CAMERA PREVIEW"}
+                    title={
+                        <span className={styles.cameraHeaderTitle}>
+                            {selectableCameras.length > 1 ? (
+                                <select
+                                    className={styles.cameraSelector}
+                                    aria-label="Select camera pipeline"
+                                    value={selectedCameraId ?? ""}
+                                    onChange={(event) => onSelectCamera(event.currentTarget.value)}
+                                >
+                                    {selectableCameras.map((camera) => (
+                                        <option key={camera.id} value={camera.id}>{cameraDisplayName(camera)}</option>
+                                    ))}
+                                </select>
+                            ) : state?.camera ? cameraDisplayName(state.camera) : "Camera"}
+                            {selectedCameraId && state?.camera && (
+                                <button
+                                    type="button"
+                                    className={styles.renameButton}
+                                    onClick={() => setRenamingCamera(state?.camera ?? null)}
+                                    disabled={!connected}
+                                    aria-label="Rename camera"
+                                >
+                                    Rename
+                                </button>
+                            )}
+                        </span>
+                    }
                     className={styles.previewPanel}
                     action={
                         <div className={styles.streamHeaderAction}>
@@ -668,7 +699,7 @@ function Dashboard({
                         {stream && !streamFailed ? (
                             <img
                                 src={stream}
-                                alt={`${state?.camera.name ?? "Camera"} processed video stream`}
+                                alt={`${state?.camera ? cameraDisplayName(state.camera) : "Camera"} processed video stream`}
                                 onError={onStreamError}
                                 onLoad={onStreamLoad}
                             />
@@ -676,12 +707,11 @@ function Dashboard({
                             <div className={styles.previewPlaceholder}>
                                 <span className={styles.previewIcon}><Icon name="camera" size={26} /></span>
                                 <strong>{streamFailed ? "Stream unavailable" : state?.camera.active ? "Waiting for stream" : "Activate this camera to view its stream."}</strong>
-                                <span>{streamFailed ? "The MJPEG stream will reconnect when it is available." : "Disconnected cameras display a server-generated status frame on their stream."}</span>
+                                {streamFailed && <span>The stream will reconnect when it is available.</span>}
                             </div>
                         )}
                         <div className={styles.previewOverlay}>
                             <span>{state ? `${state.camera.width} × ${state.camera.height}` : "—"}</span>
-                            <span>{state?.camera.fps.toFixed(0) ?? "—"} FPS</span>
                         </div>
                         <button
                             className={styles.fullscreenButton}
@@ -701,7 +731,7 @@ function Dashboard({
                     </div>
                 </Panel>
 
-                <Panel title="Pose view" eyebrow="3D APRILTAG MODE" className={styles.poseViewerPanel}>
+                <div className={`${styles.panel} ${styles.poseViewerPanel}`}>
                     <PoseViewer3D
                         enabled={detectionSettings?.poseEstimation ?? false}
                         targets={state?.vision.targets ?? []}
@@ -710,7 +740,7 @@ function Dashboard({
                         fieldTags={state?.fieldTags ?? []}
                         tagSizeMeters={state?.tagSizeMeters ?? 0.018}
                     />
-                </Panel>
+                </div>
             </div>
 
             {!cameraEnabled && (
@@ -720,7 +750,7 @@ function Dashboard({
             )}
 
             <div className={styles.dashboardBottom}>
-                <Panel title="Camera input" eyebrow="IMAGE CONTROLS">
+                <Panel title="Camera input">
                     {cameraSettings ? (
                         <div className={styles.settingsList}>
                             <SettingRow label="Auto exposure">
@@ -829,7 +859,7 @@ function Dashboard({
                     )}
                 </Panel>
 
-                <Panel title="AprilTag detection" eyebrow="DETECTOR TUNING">
+                <Panel title="AprilTag detection">
                     {detectionSettings ? (
                         <div className={styles.settingsList}>
                             <RangeSetting label="Decimate" value={detectionSettings.decimate} min={1} max={8} step={0.25} disabled={!enabled} format={(value) => value.toFixed(2)} onChange={(value) => onDetectionChange({ decimate: value })} />
@@ -913,7 +943,6 @@ function Dashboard({
                             <div className={styles.familyNote}>
                                 <span>Tag family</span>
                                 <strong>{state?.vision.family ?? "Circle21h7"}</strong>
-                                <small>Only the detector family compiled into this device is available.</small>
                             </div>
                         </div>
                     ) : (
@@ -923,7 +952,6 @@ function Dashboard({
 
                 <Panel
                     title="Detected targets"
-                    eyebrow="LIVE OUTPUT"
                     action={<span className={styles.targetCount}>{state?.vision.targets.length ?? 0} TARGETS</span>}
                     className={styles.targetsPanel}
                 >
@@ -962,20 +990,12 @@ function Dashboard({
                         <div className={styles.emptyTargets}>
                             <span className={styles.emptyTargetIcon}><Icon name="target" size={21} /></span>
                             <strong>{state ? "No targets detected" : "Waiting for device data"}</strong>
-                            <span>AprilTag detections will appear here as they are received.</span>
                         </div>
                     )}
                     {state && (
                         <div className={styles.robotPoseSection}>
                             <div className={styles.robotPoseHeading}>
                                 <strong>Robot pose</strong>
-                                <span>
-                                    {state.vision.robotPose?.tagCount === 1
-                                        ? "Single-tag field estimate"
-                                        : state.vision.robotPose?.tagCount
-                                          ? `${state.vision.robotPose.tagCount} tags · field-relative estimate`
-                                          : "Field-relative estimate from the selected pose method"}
-                                </span>
                             </div>
                             {state.vision.robotPose ? (
                                 <div className={styles.robotPoseValues}>
@@ -990,16 +1010,94 @@ function Dashboard({
                                 </div>
                             ) : (
                                 <p className={styles.robotPoseEmpty}>
-                                    {detectionSettings?.poseEstimation
-                                        ? "Waiting for a known field tag and a valid pose estimate."
-                                        : "Enable 3D AprilTag mode to estimate robot pose."}
+                                    —
                                 </p>
                             )}
                         </div>
                     )}
                 </Panel>
             </div>
+            {renamingCamera && (
+                <RenameCameraDialog
+                    camera={renamingCamera}
+                    onRename={onRenameCamera}
+                    serverError={renameError}
+                    onClose={() => setRenamingCamera(null)}
+                />
+            )}
         </>
+    );
+}
+
+function RenameCameraDialog({
+    camera,
+    onRename,
+    serverError,
+    onClose,
+}: {
+    camera: CameraState;
+    onRename: (cameraId: string, name: string) => Promise<boolean>;
+    serverError: string | null;
+    onClose: () => void;
+}) {
+    const dialogRef = useRef<HTMLDialogElement>(null);
+    const inputRef = useRef<HTMLInputElement>(null);
+    const [name, setName] = useState(cameraDisplayName(camera));
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+
+    useEffect(() => {
+        const dialog = dialogRef.current;
+        dialog?.showModal();
+        inputRef.current?.focus();
+        inputRef.current?.select();
+        return () => dialog?.close();
+    }, []);
+
+    const submit = async (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        const nextName = name.trim();
+        if (!nextName || new TextEncoder().encode(nextName).length > 256 || /[\x00-\x1f\x7f]/.test(nextName)) {
+            setError("Enter a name of up to 256 bytes without control characters.");
+            return;
+        }
+        setSaving(true);
+        setError(null);
+        const accepted = await onRename(camera.id, nextName);
+        if (accepted) onClose();
+        else {
+            setSaving(false);
+            setError("Rename failed. Check the connection and try again.");
+        }
+    };
+
+    return (
+        <dialog
+            ref={dialogRef}
+            className={styles.renameDialog}
+            aria-labelledby="rename-camera-title"
+            onCancel={(event) => {
+                event.preventDefault();
+                if (!saving) onClose();
+            }}
+        >
+            <form onSubmit={submit}>
+                <h2 id="rename-camera-title">Rename camera</h2>
+                <label htmlFor="camera-name">Camera name</label>
+                <input
+                    ref={inputRef}
+                    id="camera-name"
+                    value={name}
+                    onChange={(event) => setName(event.currentTarget.value)}
+                    disabled={saving}
+                />
+                {error && <p role="alert">{serverError ?? error}</p>}
+                <div className={styles.renameActions}>
+                    <button type="button" className={styles.cameraDetailsAction} disabled={saving} onClick={onClose}>Cancel</button>
+                    <button type="submit" className={styles.cameraAction} disabled={saving}>{saving ? "Saving…" : "Save"}</button>
+                </div>
+            </form>
+        </dialog>
     );
 }
 
@@ -1165,7 +1263,7 @@ function CameraStream({ camera }: { camera: CameraState }) {
     return (
         <img
             src={`${streamUrl(camera.id)}?retry=${retry}`}
-            alt={`${camera.name} MJPEG stream`}
+            alt={`${cameraDisplayName(camera)} MJPEG stream`}
             onError={() => setFailedCameraId(camera.id)}
         />
     );
@@ -1191,27 +1289,27 @@ function SettingsPage({
             value: formatSystemMetric(systemMetrics?.cpuUsagePercent, "%"),
             current: systemMetrics?.cpuUsagePercent,
             maximum: 100,
-            color: "#43b5df",
+            color: "#ff6b73",
         },
         {
             label: "Memory usage",
             value: formatSystemMetric(systemMetrics?.memoryUsagePercent, "%"),
             current: systemMetrics?.memoryUsagePercent,
             maximum: 100,
-            color: "#a98bfa",
+            color: "#db5969",
         },
         {
             label: "CPU temperature",
             value: formatSystemMetric(systemMetrics?.cpuTemperatureCelsius, "°C"),
             current: systemMetrics?.cpuTemperatureCelsius,
             maximum: 100,
-            color: "#f0b955",
+            color: "#ff9495",
         },
         {
             label: "Network usage",
             value: formatSystemMetric(systemMetrics?.networkUsageMbps, " Mb/s"),
             current: systemMetrics?.networkUsageMbps,
-            color: "#59cf9b",
+            color: "#c54455",
         },
     ];
 
@@ -1223,6 +1321,8 @@ function SettingsPage({
                 .filter(({ camera }) => camera.active || camera.configured === true)
                 .map(({ camera, vision }) => ({
                 device: { id: camera.id, name: camera.name },
+                physicalId: camera.physicalId,
+                displayName: camera.displayName ?? null,
                 active: camera.active,
                 settings: {
                     ...camera.settings,
@@ -1295,7 +1395,7 @@ function SettingsPage({
 
     return (
         <div className={styles.settingsPageGrid}>
-            <Panel title="Device Control" eyebrow="SYSTEM INFORMATION">
+            <Panel title="Device Control">
                 {state ? (
                     <div className={styles.deviceInfoList}>
                         <Metric label="Version" value={state.device.version || "Unknown"} />
@@ -1317,7 +1417,7 @@ function SettingsPage({
                 ) : <WaitingForState />}
             </Panel>
 
-            <Panel title="Device Metrics" eyebrow="SYSTEM TELEMETRY">
+            <Panel title="Device Metrics">
                 {state ? (
                     <>
                         <div className={styles.systemMetricList}>
@@ -1349,14 +1449,14 @@ function SettingsPage({
                     </>
                 ) : <WaitingForState />}
             </Panel>
-            <Panel title="Control connection" eyebrow="WEBSOCKET" className={styles.fullWidth}>
+            <Panel title="Control connection" className={styles.fullWidth}>
                 <div className={styles.networkInfo}>
                     <div className={styles.networkIcon}><Icon name="link" size={20} /></div>
                     <div><strong>Device control channel</strong><span>Device state and settings are exchanged over the persistent WebSocket connection.</span></div>
                     <code>/ws · port 5800</code>
                 </div>
             </Panel>
-            <Panel title="Device actions" eyebrow="MAINTENANCE" className={styles.fullWidth}>
+            <Panel title="Device actions" className={styles.fullWidth}>
                 <input
                     ref={importInput}
                     className={styles.hiddenFileInput}
@@ -1452,7 +1552,12 @@ function MatchingPage({
     const renderCameraCard = ({ camera, vision, metrics }: CameraPipelineState) => (
         <article className={styles.cameraMatchingCard} key={camera.id}>
             <header className={styles.matchingCardHeader}>
-                <h3>{camera.name}</h3>
+                <div className={styles.matchingCardIdentity}>
+                    <h3>{cameraDisplayName(camera)}</h3>
+                    <small title={`${camera.name} · ${camera.physicalId || camera.id}`}>
+                        {camera.name} · {camera.physicalId || camera.id}
+                    </small>
+                </div>
                 <span
                     className={`${styles.matchingCardStatus} ${
                         camera.active
@@ -1500,7 +1605,6 @@ function MatchingPage({
                                   : "No supported capture mode"
                         }
                     />
-                    <code>{camera.id}</code>
                 </div>
             )}
             <footer className={styles.matchingCardActions}>
@@ -1536,7 +1640,7 @@ function MatchingPage({
 
     return (
         <div className={styles.matchingGrid}>
-            <Panel title="Camera matching" eyebrow="LIVE CAMERA INVENTORY" className={styles.fullWidth}>
+            <Panel title="Cameras" className={styles.fullWidth}>
                 {cameras.length ? (
                     <div className={styles.cameraMatchingList}>
                         {activeCameras.length > 0 && (
@@ -1566,7 +1670,7 @@ function MatchingPage({
 function DocumentationPage() {
     return (
         <div className={styles.docsGrid}>
-            <Panel title="Connection overview" eyebrow="DEVICE PROTOCOL" className={styles.fullWidth}>
+            <Panel title="Connection overview" className={styles.fullWidth}>
                 <p className={styles.docIntro}>The browser connects directly to the coprocessor. Device state and control messages share one WebSocket channel; camera video is the only separate stream.</p>
                 <div className={styles.protocolCards}>
                     <div className={styles.protocolCard}><span className={styles.protocolNumber}>01</span><strong>Control channel</strong><code>ws://&lt;device&gt;:5800/ws</code><span>Persistent connection with automatic reconnect and live state updates.</span></div>
@@ -1574,7 +1678,7 @@ function DocumentationPage() {
                     <div className={styles.protocolCard}><span className={styles.protocolNumber}>03</span><strong>Settings changes</strong><code>MessagePack over WebSocket</code><span>Every setting update receives an acknowledgement or a clear error response.</span></div>
                 </div>
             </Panel>
-            <Panel title="Message examples" eyebrow="JSON MESSAGES">
+            <Panel title="Message examples">
                 <div className={styles.codeExample}>
                     <span>Activate a discovered camera</span>
                     <pre>{`{
@@ -1604,12 +1708,13 @@ function DocumentationPage() {
 }`}</pre>
                 </div>
             </Panel>
-            <Panel title="Reliability" eyebrow="WHEN THE LINK DROPS">
+            <Panel title="Reliability">
                 <ul className={styles.reliabilityList}>
                     <li>Reconnect uses exponential backoff with jitter to avoid hammering a weak link.</li>
                     <li>Unsaved changes are not silently queued while disconnected.</li>
                     <li>Settings stay disabled until a live device state is received.</li>
                     <li>Changes that are not acknowledged are reported instead of appearing successful.</li>
+                    <li>Camera names can be changed on the dashboard. Hardware identity remains separate and is shown on camera matching cards.</li>
                 </ul>
             </Panel>
         </div>

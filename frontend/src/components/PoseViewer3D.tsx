@@ -173,7 +173,7 @@ function makeTag(id: number, tagSizeMeters: number, atlas: InstanceType<typeof T
 }
 
 function makeGrid(size: number, divisions: number) {
-    const grid = new THREE.GridHelper(size, divisions, 0x4d718d, 0x293d53);
+    const grid = new THREE.GridHelper(size, divisions, 0x707070, 0x454545);
     const position = grid.geometry.getAttribute("position");
     const color = grid.geometry.getAttribute("color");
     const positions: number[] = [];
@@ -239,7 +239,7 @@ function addGround(
     }
     const centerLines = new THREE.LineSegments(
         new THREE.BufferGeometry().setFromPoints(centerPoints),
-        new THREE.LineBasicMaterial({ color: 0x4d718d }),
+        new THREE.LineBasicMaterial({ color: 0x707070 }),
     );
     centerLines.name = "grid-center-lines";
     group.add(centerLines);
@@ -371,7 +371,6 @@ export default function PoseViewer3D(props: PoseViewer3DProps) {
     const errorRef = useRef<HTMLDivElement>(null);
     const sceneRef = useRef<SceneState | null>(null);
     const selectId = useId();
-    const hintId = useId();
 
     useEffect(() => {
         if (!props.enabled || !mountRef.current) return;
@@ -387,10 +386,9 @@ export default function PoseViewer3D(props: PoseViewer3DProps) {
         try {
             renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
             renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-            renderer.setClearColor(0x0b1220);
+            renderer.setClearColor(0x101010);
             renderer.domElement.tabIndex = 0;
-            renderer.domElement.setAttribute("aria-label", "3D pose visualization. Drag to orbit and scroll to zoom.");
-            renderer.domElement.setAttribute("aria-describedby", hintId);
+            renderer.domElement.setAttribute("aria-label", "3D pose visualization. Drag to orbit, scroll to zoom, and use arrow keys to pan.");
             mount.appendChild(renderer.domElement);
             const scene = new THREE.Scene();
             const camera = new THREE.PerspectiveCamera(45, 1, 0.01, 1000);
@@ -459,17 +457,11 @@ export default function PoseViewer3D(props: PoseViewer3DProps) {
             renderer?.domElement.remove();
             if (errorElement) errorElement.textContent = "";
         };
-    }, [props.enabled, hintId]);
+    }, [props.enabled]);
 
     useEffect(() => {
         if (props.enabled && sceneRef.current) updateScene(sceneRef.current, props, view);
     }, [props, view]);
-
-    const hasPose = props.targets.some((target) => isPose(target.pose3d));
-    const inverse = view.includes("Pose in Target Space");
-    const status = view === "Robot Pose in Field Space"
-        ? (isPose(props.robotPose) ? "Field frame · X toward blue, Y left, Z up" : "Waiting for a robot pose")
-        : (!hasPose ? "Waiting for a target pose" : inverse ? "Showing the first target with a pose" : "Showing all targets with poses");
 
     if (!props.enabled) {
         return <div className={styles.placeholder} role="status">3D mode required to view pose visualization.</div>;
@@ -485,11 +477,7 @@ export default function PoseViewer3D(props: PoseViewer3DProps) {
             <div className={styles.canvasWrap}>
                 <div ref={mountRef} className={styles.canvas} />
                 <div ref={errorRef} className={styles.error} role="status" />
-                <div className={styles.status}>{status}</div>
             </div>
-            <p className={styles.hint} id={hintId}>
-                {view.startsWith("Top-Down") ? "Top-down view" : "Drag to orbit"} · Scroll to zoom · Focus canvas and use arrow keys to pan
-            </p>
         </section>
     );
 }

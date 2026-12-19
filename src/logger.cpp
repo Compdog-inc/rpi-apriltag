@@ -27,7 +27,7 @@ static std::shared_ptr<spdlog::logger> _internal_get(const std::string &name, co
         sinks.begin(),
         sinks.end());
 
-    logger->set_level(spdlog::level::trace);
+    logger->set_level(spdlog::level::debug);
 
     spdlog::register_logger(logger);
 

@@ -242,12 +242,12 @@ public:
         FD_ZERO(&master);
 
 #ifdef _WIN32
-        logger->trace("Initializing Winsock");
+        logger->debug("Initializing Winsock");
         winsock_initialized = SOCKET_INIT();
         if (!winsock_initialized)
             logger->error("WSAStartup failed!");
 #else
-        logger->trace("Ignoring SIGPIPE signals");
+        logger->debug("Ignoring SIGPIPE signals");
         signal(SIGPIPE, SIG_IGN);
 #endif
     }
@@ -288,7 +288,7 @@ public:
         }
 #endif
 
-        logger->trace("Creating socket");
+        logger->debug("Creating socket");
         sock = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
 
         if (sock == INVALID_SOCKET)
@@ -303,7 +303,7 @@ public:
         address.sin_family = AF_INET;
         address.sin_port = htons(port);
 
-        logger->trace("Binding socket to port {}", port);
+        logger->debug("Binding socket to port {}", port);
         if (::bind(sock, (SOCKADDR *)&address,
                    sizeof(SOCKADDR_IN)) == SOCKET_ERROR)
         {
@@ -312,7 +312,7 @@ public:
             return release();
         }
 
-        logger->trace("Listening with {} max connections", NUM_CONNECTIONS);
+        logger->debug("Listening with {} max connections", NUM_CONNECTIONS);
         if (listen(sock, NUM_CONNECTIONS) == SOCKET_ERROR)
         {
             logger->error("couldn't listen on port {}!", port);
@@ -320,7 +320,7 @@ public:
             return release();
         }
 
-        logger->trace("Socket opened and listening on port {}", port);
+        logger->debug("Socket opened and listening on port {}", port);
         FD_SET(sock, &master);
 
         return true;
@@ -339,7 +339,7 @@ public:
             return;
 
         running = true;
-        logger->trace("Starting listen thread");
+        logger->debug("Starting listen thread");
         if (pthread_create(&thread_listen, NULL,
                            listen_Helper, this) != 0)
         {
@@ -350,7 +350,7 @@ public:
         }
         listenerStarted = true;
 
-        logger->trace("Starting write thread");
+        logger->debug("Starting write thread");
         if (pthread_create(&thread_write, NULL,
                            writer_Helper, this) != 0)
         {

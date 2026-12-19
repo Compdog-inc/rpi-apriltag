@@ -437,7 +437,7 @@ namespace platform
     cv::VideoCapture createVideoCapture(const CameraSettings &settings)
     {
         auto logger = Logger::get("Platform");
-        logger->trace("Creating VideoCapture for camera '{}' ({}) with settings: modeIndex={}, autoExposure={}, exposure={}, backlightCompensation={}, brightness={}, gain={}",
+        logger->debug("Creating VideoCapture for camera '{}' ({}) with settings: modeIndex={}, autoExposure={}, exposure={}, backlightCompensation={}, brightness={}, gain={}",
                       settings.device.name, settings.device.path,
                       settings.modeIndex, settings.autoExposure, settings.exposure,
                       static_cast<uint8_t>(settings.backlightCompensation), settings.brightness, settings.gain);

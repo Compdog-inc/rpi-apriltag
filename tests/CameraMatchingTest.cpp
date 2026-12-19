@@ -7,11 +7,13 @@ int main()
 {
     {
         const nlohmann::json persisted = cameraIdentityToJson(
-            {{"id", "logical-a"}, {"name", "Same"}}, "physical-a");
+            {{"id", "logical-a"}, {"name", "Same"}}, "physical-a", "Front café");
         const auto loaded = nlohmann::json::parse(persisted.dump());
         const std::string logicalId = loaded.at("device").at("id");
         assert(logicalId == "logical-a");
         assert(loaded.at("physicalId") == "physical-a");
+        assert(savedCameraDisplayName(loaded) == "Front café");
+        assert(loaded.at("device").at("name") == "Same");
         const auto physicalId = cameraPhysicalIdFromJson(loaded, logicalId);
         const auto matches = matchCameras({{physicalId, "Same"}, {"physical-b", "Same"}},
                                           {{"physical-b", "Same"}, {"physical-a", "Same"}});
@@ -20,10 +22,28 @@ int main()
         const nlohmann::json legacy{{"device", {{"id", "legacy"}}}};
         const std::string legacyId = legacy.at("device").at("id");
         assert(cameraPhysicalIdFromJson(legacy, legacyId) == "legacy");
+        assert(savedCameraDisplayName(legacy).empty());
         const auto legacyMatches = matchCameras(
             {{cameraPhysicalIdFromJson(legacy, legacyId), "Same"}, {"other", "Same"}},
             {{"legacy", "Same"}, {"other", "Same"}});
         assert(legacyMatches[0] == 0 && legacyMatches[1] == 1);
+    }
+    {
+        for (const nlohmann::json &invalid : {nlohmann::json(""), nlohmann::json("   "),
+                                              nlohmann::json("bad\nname"), nlohmann::json(42),
+                                              nlohmann::json(std::string(257, 'x'))})
+        {
+            bool rejected = false;
+            try
+            {
+                cameraDisplayNameFromJson(invalid);
+            }
+            catch (const std::invalid_argument &)
+            {
+                rejected = true;
+            }
+            assert(rejected);
+        }
     }
     {
         const std::vector<CameraIdentity> saved{{"old-a", "A"}, {"old-b", "B"}};

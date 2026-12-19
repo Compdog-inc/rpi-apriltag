@@ -50,11 +50,15 @@ int main(int argc, char **argv)
         {"targets", nlohmann::json::array()}, {"robotPose", nullptr},
     };
     const nlohmann::json metrics = {{"fps", 30}, {"latencyMs", 2}, {"framesProcessed", 3}};
-    const nlohmann::json state = {
+    nlohmann::json secondCamera = camera;
+    secondCamera["id"] = "cam-2";
+    secondCamera["physicalId"] = "physical-2";
+    nlohmann::json state = {
         {"device", {{"name", "test-device"}, {"platform", "test"},
                     {"version", "1"}, {"uptimeSeconds", 42}}},
         {"camera", camera}, {"vision", vision},
-        {"cameras", {{{"camera", camera}, {"vision", vision}, {"metrics", metrics}}}},
+        {"cameras", {{{"camera", camera}, {"vision", vision}, {"metrics", metrics}},
+                     {{"camera", secondCamera}, {"vision", vision}, {"metrics", metrics}}}},
         {"metrics", {{"fps", 30}, {"latencyMs", 2}, {"framesProcessed", 3},
                      {"activeCameras", 1}, {"connectedCameras", 1}}},
     };
@@ -68,6 +72,15 @@ int main(int argc, char **argv)
         {
             server.respond({{"type", "ack"}, {"requestId", command.at("requestId")},
                             {"ok", true}, {"echo", command}});
+            if (command.at("type") == "renameCamera")
+            {
+                for (auto &entry : state["cameras"])
+                    if (entry["camera"]["id"] == command.at("cameraId"))
+                        entry["camera"]["displayName"] = command.at("name");
+                if (state["camera"]["id"] == command.at("cameraId"))
+                    state["camera"]["displayName"] = command.at("name");
+                server.publish(state);
+            }
             if (command.at("type") == "setCameraSettings" &&
                 command.at("settings").value("testCadence", false))
             {

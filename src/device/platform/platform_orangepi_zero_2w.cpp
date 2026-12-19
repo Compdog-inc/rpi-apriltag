@@ -476,7 +476,7 @@ namespace platform
     cv::VideoCapture createVideoCapture(const CameraSettings &settings)
     {
         auto logger = Logger::get("Platform");
-        logger->trace("Creating VideoCapture for camera '{}' ({}) with settings: modeIndex={}, autoExposure={}, exposure={}, backlightCompensation={}, brightness={}, gain={}",
+        logger->debug("Creating VideoCapture for camera '{}' ({}) with settings: modeIndex={}, autoExposure={}, exposure={}, backlightCompensation={}, brightness={}, gain={}",
                       settings.device.name, settings.device.path,
                       settings.modeIndex, settings.autoExposure, settings.exposure,
                       static_cast<uint8_t>(settings.backlightCompensation), settings.brightness, settings.gain);
@@ -489,12 +489,15 @@ namespace platform
         switch (settings.getMode().format)
         {
         case CameraFormat::MJPEG:
+            logger->trace("Setting VideoCapture FOURCC to MJPG");
             fourcc = cv::VideoWriter::fourcc('M', 'J', 'P', 'G');
             break;
         case CameraFormat::YUYV:
+            logger->trace("Setting VideoCapture FOURCC to YUYV");
             fourcc = cv::VideoWriter::fourcc('Y', 'U', 'Y', 'V');
             break;
         case CameraFormat::GRAY8:
+            logger->trace("Setting VideoCapture FOURCC to GRAY8");
             fourcc = cv::VideoWriter::fourcc('G', 'R', 'E', 'Y');
             break;
         default:
@@ -502,13 +505,22 @@ namespace platform
         }
 
         capture.set(cv::CAP_PROP_FOURCC, fourcc);
+        logger->trace("Setting FRAME_WIDTH to {}", settings.getMode().width);
         capture.set(cv::CAP_PROP_FRAME_WIDTH, settings.getMode().width);
+        logger->trace("Setting FRAME_HEIGHT to {}", settings.getMode().height);
         capture.set(cv::CAP_PROP_FRAME_HEIGHT, settings.getMode().height);
+        logger->trace("Setting FPS to {}", settings.getMode().framerate);
         capture.set(cv::CAP_PROP_FPS, settings.getMode().framerate);
+        logger->trace("Setting AUTO_EXPOSURE to {}", settings.autoExposure ? 3.0 : 1.0);
         capture.set(cv::CAP_PROP_AUTO_EXPOSURE, settings.autoExposure ? 3.0 : 1.0);
         if (!settings.autoExposure)
+        {
+            logger->trace("Setting EXPOSURE to {}", settings.exposure);
             capture.set(cv::CAP_PROP_EXPOSURE, settings.exposure);
+        }
+        logger->trace("Setting BRIGHTNESS to {}", settings.brightness);
         capture.set(cv::CAP_PROP_BRIGHTNESS, settings.brightness);
+        logger->trace("Setting GAIN to {}", settings.gain);
         capture.set(cv::CAP_PROP_GAIN, settings.gain);
         return capture;
     }
@@ -579,7 +591,7 @@ namespace platform
             return false;
         }
 
-        logger->trace("Started create_ap with PID {}", pid);
+        logger->debug("Started create_ap with PID {}", pid);
 
         int status = 0;
         while (::waitpid(pid, &status, 0) < 0)
@@ -610,7 +622,7 @@ namespace platform
             return;
         }
 
-        logger->trace("MAC address of wlan0: {}", macAddress);
+        logger->debug("MAC address of wlan0: {}", macAddress);
 
         ssid = fmt::format(
             "GoatVision-{}",
@@ -629,7 +641,7 @@ namespace platform
 
         logger->info("WiringOP initialized successfully");
 
-        logger->trace("Setting up GPIO pin {} for radio switch", RADIO_SWITCH_GPIO_PIN);
+        logger->debug("Setting up GPIO pin {} for radio switch", RADIO_SWITCH_GPIO_PIN);
         pinMode(RADIO_SWITCH_GPIO_PIN, INPUT);
         pullUpDnControl(RADIO_SWITCH_GPIO_PIN, PUD_UP);
         logger->info("GPIO pin {} set up for radio switch", RADIO_SWITCH_GPIO_PIN);

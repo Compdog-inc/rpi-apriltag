@@ -96,6 +96,15 @@ test("native WebSocket exchanges MessagePack frames end to end",
         assert.equal(otherReceived.length, 0, "telemetry leaked to another camera subscriber");
         other.close();
 
+        const rename = { type: "renameCamera", cameraId: "cam", name: "Front café", requestId: "rename" };
+        socket.send(encode(rename));
+        assert.deepEqual(await received.next(), { type: "ack", requestId: "rename", ok: true, echo: rename });
+        const renamedState = await received.next();
+        assert.equal(renamedState.data.cameras[0].camera.displayName, "Front café");
+        assert.equal(renamedState.data.cameras[1].camera.displayName, undefined);
+        socket.send(encode({ type: "renameCamera", cameraId: "cam", requestId: "bad-rename" }));
+        assert.match((await received.next()).message, /missing a required/);
+
         socket.send('{"type":"getState"}');
         assert.match((await received.next()).message, /binary MessagePack/);
         socket.send(new Uint8Array([0xc1]));

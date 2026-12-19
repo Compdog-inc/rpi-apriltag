@@ -1,17 +1,17 @@
 :root {
     color-scheme: dark;
-    --background: #11151a;
-    --surface: #1a2028;
-    --surface-raised: #202832;
-    --surface-hover: #252e38;
-    --border: #2a333e;
-    --border-soft: #252d37;
-    --text: #edf1f5;
-    --text-secondary: #9da9b7;
-    --text-muted: #6f7d8d;
-    --accent: #f3c846;
-    --accent-soft: rgba(243, 200, 70, 0.13);
-    --blue: #39a7d6;
+    --background: #141414;
+    --surface: #202020;
+    --surface-raised: #292929;
+    --surface-hover: #303030;
+    --border: #3d3d3d;
+    --border-soft: #303030;
+    --text: #f1f1f1;
+    --text-secondary: #b0b0b0;
+    --text-muted: #858585;
+    --accent: #ff6b73;
+    --accent-strong: #b92b3a;
+    --accent-soft: rgba(240, 78, 91, 0.13);
     --green: #59cf9b;
     --red: #f07878;
     --font-geist-sans: Arial, Helvetica, sans-serif;
@@ -64,6 +64,6 @@ a {
 }
 
 ::selection {
-    color: #14171b;
+    color: #fff;
     background: var(--accent);
 }

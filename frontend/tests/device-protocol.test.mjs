@@ -52,3 +52,23 @@ test("live telemetry updates the selected camera without replacing its settings"
     assert.equal(merged.cameras[1], other);
     assert.equal(exports.applyCameraTelemetry(state, { ...message, cameraId: "missing" }), state);
 });
+
+test("settings exports retain display and physical identities while accepting legacy exports", () => {
+    const camera = {
+        device: { id: "logical", name: "Hardware" },
+        physicalId: "physical",
+        displayName: "Front camera",
+        active: true,
+        settings: { modeIndex: 0, autoExposure: true, exposure: -9, brightness: 0, gain: 0, backlightCompensation: 0 },
+        detection: { tagIds: [], decimate: 1, blur: 0, threads: 4, decisionMargin: 30, refineEdges: true },
+    };
+    const document = { version: 1, cameras: [camera] };
+    assert.equal(exports.isSettingsExport(document), true);
+    camera.displayName = 7;
+    assert.equal(exports.isSettingsExport(document), false);
+    camera.displayName = null;
+    assert.equal(exports.isSettingsExport(document), true);
+    delete camera.displayName;
+    delete camera.physicalId;
+    assert.equal(exports.isSettingsExport(document), true);
+});

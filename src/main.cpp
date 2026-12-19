@@ -47,6 +47,7 @@ namespace
         CameraDevice device;
         // The public device ID remains stable for pipelines and stream URLs.
         std::string physicalId;
+        std::string displayName;
         bool configured = false;
         bool active = false;
         Transform3d robotToCamera;
@@ -204,6 +205,7 @@ namespace
                 CameraPreferences saved;
                 saved.device = deviceFromJson(item.at("device"));
                 saved.physicalId = cameraPhysicalIdFromJson(item, saved.device.id);
+                saved.displayName = savedCameraDisplayName(item);
                 saved.configured = true;
                 saved.active = item.value("active", false);
                 const nlohmann::json camera = item.value("settings", nlohmann::json::object());
@@ -291,7 +293,7 @@ namespace
                 };
 
                 nlohmann::json camera = cameraIdentityToJson(
-                    deviceToJson(cameraSettings.device), saved.physicalId);
+                    deviceToJson(cameraSettings.device), saved.physicalId, saved.displayName);
                 camera.update({
                     {"active", saved.active},
                     {"settings",
@@ -535,6 +537,10 @@ int run()
             const CameraSettings current = makeCameraSettings(saved);
             cameraState["active"] = saved.active;
             cameraState["configured"] = saved.configured;
+            cameraState["name"] = saved.device.name;
+            cameraState["physicalId"] = saved.physicalId;
+            if (!saved.displayName.empty())
+                cameraState["displayName"] = saved.displayName;
             cameraState["settings"] = {
                 {"modeIndex", current.modeIndex}, {"autoExposure", saved.autoExposure},
                 {"exposure", saved.exposure}, {"brightness", saved.brightness},
@@ -869,6 +875,8 @@ int run()
                             !item.at("active").is_boolean() ||
                             (item.contains("physicalId") && !item.at("physicalId").is_string()))
                             throw std::invalid_argument("Invalid import camera identity or active status");
+                        if (item.contains("displayName") && !item.at("displayName").is_null())
+                            cameraDisplayNameFromJson(item.at("displayName"));
                         requireFields(item.at("settings"), {"modeIndex", "autoExposure", "exposure",
                                                            "brightness", "gain", "backlightCompensation"});
                         requireFields(item.at("detection"), {"tagIds", "decimate", "blur", "threads",
@@ -885,6 +893,10 @@ int run()
                         const auto &item = document.at("cameras").at(i);
                         next.configured = true;
                         next.active = item.at("active").get<bool>();
+                        if (item.contains("displayName"))
+                            next.displayName = item.at("displayName").is_null()
+                                                   ? std::string{}
+                                                   : cameraDisplayNameFromJson(item.at("displayName"));
                         readCameraSettings(item.at("settings"), next);
                         next.detection.poseEstimation = false;
                         next.detection.snapRobotPoseToFloor = false;
@@ -963,6 +975,21 @@ int run()
                     }
                     stream.unregisterCamera(cameraId);
                     persist();
+                }
+                else if (type == "renameCamera")
+                {
+                    const std::string nextName = cameraDisplayNameFromJson(command.at("name"));
+                    const std::string previousName = saved.displayName;
+                    const bool previouslyConfigured = saved.configured;
+                    saved.displayName = nextName;
+                    saved.configured = true;
+                    if (!savePreferences(configFile, preferences, logger))
+                    {
+                        saved.displayName = previousName;
+                        saved.configured = previouslyConfigured;
+                        throw std::runtime_error("Unable to persist camera settings");
+                    }
+                    webSocket.publish(createState());
                 }
                 else if (type == "setCameraSettings")
                 {

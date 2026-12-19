@@ -42,6 +42,8 @@ export interface SettingsExport {
             id: string;
             name: string;
         };
+        physicalId?: string;
+        displayName?: string | null;
         active: boolean;
         settings: CameraSettings;
         detection: DetectionSettings;
@@ -72,6 +74,8 @@ export interface Target {
 export interface CameraState {
     id: string;
     name: string;
+    physicalId?: string;
+    displayName?: string;
     active: boolean;
     configured?: boolean;
     discovered: boolean;
@@ -146,6 +150,7 @@ export type ClientMessage =
     | { type: "rebootDevice"; requestId: string }
     | { type: "importSettings"; requestId: string; settings: SettingsExport }
     | { type: "activateCamera" | "deactivateCamera"; requestId: string; cameraId: string }
+    | { type: "renameCamera"; requestId: string; cameraId: string; name: string }
     | {
           type: "setCameraSettings";
           requestId: string;
@@ -246,6 +251,8 @@ function isCameraState(value: unknown): value is CameraState {
     return (
         typeof value.id === "string" &&
         typeof value.name === "string" &&
+        (!("physicalId" in value) || typeof value.physicalId === "string") &&
+        (!("displayName" in value) || typeof value.displayName === "string") &&
         typeof value.active === "boolean" &&
         (!("configured" in value) || typeof value.configured === "boolean") &&
         typeof value.discovered === "boolean" &&
@@ -312,6 +319,8 @@ export function isSettingsExport(value: unknown): value is SettingsExport {
                 isRecord(camera.device) &&
                 typeof camera.device.id === "string" &&
                 typeof camera.device.name === "string" &&
+                (!("physicalId" in camera) || typeof camera.physicalId === "string") &&
+                (!("displayName" in camera) || camera.displayName === null || typeof camera.displayName === "string") &&
                 typeof camera.active === "boolean" &&
                 isRecord(camera.settings) &&
                 Number.isInteger(camera.settings.modeIndex) &&
