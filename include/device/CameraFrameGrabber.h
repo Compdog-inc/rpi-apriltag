@@ -29,10 +29,12 @@ private:
     std::mutex mutex;
     std::timed_mutex captureMutex;
     std::condition_variable changed;
+    std::condition_variable handoff;
     std::condition_variable finished;
     bool stopping = false;
     bool done = false;
     bool failed = false;
+    bool waiting = false;
     uint64_t latest = 0;
     uint64_t delivered = 0;
     Clock::time_point timestamp{};

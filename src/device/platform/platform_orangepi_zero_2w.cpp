@@ -367,16 +367,6 @@ namespace platform
             throw std::runtime_error("Unsupported camera format");
         }
 
-        for (int i = 1; i <= 3; i++)
-        {
-            if (capture.set(cv::CAP_PROP_BUFFERSIZE, i))
-            {
-                logger->trace("Successfully set CAP_PROP_BUFFERSIZE to {}", i);
-                break;
-            }
-            logger->warn("Failed to set CAP_PROP_BUFFERSIZE to {}", i);
-        }
-
         capture.set(cv::CAP_PROP_FOURCC, fourcc);
         logger->trace("Setting FRAME_WIDTH to {}", settings.getMode().width);
         capture.set(cv::CAP_PROP_FRAME_WIDTH, settings.getMode().width);
@@ -384,6 +374,23 @@ namespace platform
         capture.set(cv::CAP_PROP_FRAME_HEIGHT, settings.getMode().height);
         logger->trace("Setting FPS to {}", settings.getMode().framerate);
         capture.set(cv::CAP_PROP_FPS, settings.getMode().framerate);
+        bool buffered = false;
+        for (int count : {2, 3, 4})
+        {
+            if (capture.set(cv::CAP_PROP_BUFFERSIZE, count))
+            {
+                logger->info("Camera '{}' V4L2 buffer count: {}", settings.device.path,
+                             capture.get(cv::CAP_PROP_BUFFERSIZE));
+                buffered = true;
+                break;
+            }
+        }
+        if (!buffered)
+            logger->warn("Camera '{}' did not accept a V4L2 buffer count of 2, 3 or 4", settings.device.path);
+        logger->info("Camera '{}' V4L2 configured: {}x{} {:.2f} fps, FOURCC {}",
+                     settings.device.path, capture.get(cv::CAP_PROP_FRAME_WIDTH),
+                     capture.get(cv::CAP_PROP_FRAME_HEIGHT), capture.get(cv::CAP_PROP_FPS),
+                     static_cast<unsigned>(capture.get(cv::CAP_PROP_FOURCC)));
         logger->trace("Setting AUTO_EXPOSURE to {}", settings.autoExposure ? 3.0 : 1.0);
         capture.set(cv::CAP_PROP_AUTO_EXPOSURE, settings.autoExposure ? 3.0 : 1.0);
         if (!settings.autoExposure)

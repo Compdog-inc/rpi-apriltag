@@ -38,6 +38,19 @@ int main()
     }
     {
         CameraFrameGrabber frames;
+        std::atomic_int grabs{0};
+        std::thread worker([&] { frames.run([&] { ++grabs; std::this_thread::sleep_for(5ms); return true; }); });
+        const auto first = frames.getNewFrame(1500ms, [] { return true; });
+        assert(first);
+        for (int i = 0; i < 10; ++i)
+        {
+            std::this_thread::sleep_for(25ms);
+            assert(frames.getNewFrame(1ms, [] { return true; }));
+        }
+        assert(grabs > 10 && frames.stop(worker));
+    }
+    {
+        CameraFrameGrabber frames;
         std::thread worker([&] { frames.run([&] { std::this_thread::sleep_for(1200ms); return true; }); });
         std::this_thread::sleep_for(30ms);
         assert(!frames.getNewFrame(30ms, [] { return true; }));

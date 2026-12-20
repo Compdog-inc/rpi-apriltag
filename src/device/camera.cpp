@@ -77,15 +77,22 @@ void Camera::start()
     {
         state->frames.run([state, logger]
         {
-            try
+            for (int attempt = 0; attempt < 3; ++attempt)
             {
-                return state->cap.grab();
+                try
+                {
+                    if (state->cap.grab())
+                        return true;
+                }
+                catch (const cv::Exception &error)
+                {
+                    logger->warn("Camera grab attempt {} failed: {}", attempt + 1, error.what());
+                }
+                if (attempt < 2)
+                    std::this_thread::sleep_for(std::chrono::milliseconds(20));
             }
-            catch (const cv::Exception &error)
-            {
-                logger->error("Camera grab failed: {}", error.what());
-                return false;
-            }
+            logger->error("Camera grab failed after three attempts");
+            return false;
         });
     });
 }
@@ -123,9 +130,11 @@ bool Camera::retrieve()
     {
     case CameraEncoding::GRAY:
         retrieved = cap.retrieve(grayFrame);
+        retrieved = retrieved && !grayFrame.empty();
         break;
     case CameraEncoding::BGR:
         retrieved = cap.retrieve(bgrFrame);
+        retrieved = retrieved && !bgrFrame.empty();
         break;
     default:
         throw std::runtime_error("Unsupported camera encoding");
