@@ -1,17 +1,25 @@
 #include "radio/RadioManager.h"
 #include "device/platform.h"
+#include "logger.h"
 
-RadioManager::RadioManager()
-    : radioEnabled(false)
+RadioManager::RadioManager(std::shared_ptr<GlobalSettings> settings)
+    : settings(std::move(settings))
 {
     platform::setupAccessPoint();
-    platform::disableRadio();
+    if (this->settings->keepRadioEnabled())
+    {
+        Logger::get("RadioManager")->warn("Radio is always enabled: the GPIO kill switch is ignored. Disable Keep radio enabled before competition.");
+        platform::enableRadio();
+        radioEnabled = true;
+    }
+    else
+        platform::disableRadio();
 
     radioThread = std::jthread([this](std::stop_token stopToken)
                                {
         while (!stopToken.stop_requested())
         {
-            bool switchEnabled = platform::isRadioSwitchEnabled();
+            const bool switchEnabled = this->settings->keepRadioEnabled() || platform::isRadioSwitchEnabled();
             if (switchEnabled && !radioEnabled)
             {
                 platform::enableRadio();

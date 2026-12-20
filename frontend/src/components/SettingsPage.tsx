@@ -5,14 +5,14 @@ import pageLayoutStyles from "./PageLayout.module.css";
 import metricStyles from "./Metric.module.css";
 import styles from "./SettingsPage.module.css";
 import { MetricHistoryGraph } from "./MetricHistoryGraph";
-import { formatSystemMetric, formatUptime, identityTransform } from "./workspace-utils";
+import { formatSystemMetric, formatUptime } from "./workspace-utils";
 import { Metric, WaitingForState } from "./WorkspaceStatus";
 import { Panel } from "./Panel";
-import { isSettingsExport } from "../lib/device-protocol";
+import { SettingRow, Toggle } from "./SettingControls";
 import { useLogTransfer } from "../lib/use-log-transfer";
 import { downloadLogLines } from "../lib/log-download";
 import { LogViewer } from "./LogViewer";
-import type { ClientRequest, DeviceState, ServerMessage, SettingsExport } from "../lib/device-protocol";
+import type { ClientRequest, DeviceState, ServerMessage } from "../lib/device-protocol";
 
 export default function SettingsPage({
     state,
@@ -23,7 +23,7 @@ export default function SettingsPage({
 }: {
     state: DeviceState | null;
     sampleTimestamp: number | null;
-    sendCommand: (message: ClientRequest) => Promise<boolean>;
+    sendCommand: (message: ClientRequest, archive?: (data: Uint8Array) => void) => Promise<boolean>;
     subscribeLogs: (listener: (message: Extract<ServerMessage, { type: "logPage" | "logLive" }>) => void) => () => void;
     connected: boolean;
 }) {
@@ -74,31 +74,20 @@ export default function SettingsPage({
         },
     ];
 
-    const exportSettings = () => {
+    const exportSettings = async () => {
         if (!state) return;
-        const document: SettingsExport = {
-            version: 1,
-            cameras: state.cameras
-                .filter(({ camera }) => camera.active || camera.configured === true)
-                .map(({ camera, vision }) => ({
-                device: { id: camera.id, name: camera.name },
-                physicalId: camera.physicalId,
-                displayName: camera.displayName ?? null,
-                active: camera.active,
-                settings: {
-                    ...camera.settings,
-                    robotToCamera: camera.settings.robotToCamera ?? identityTransform,
-                },
-                detection: vision.settings,
-                })),
-        };
-        const blob = new Blob([JSON.stringify(document, null, 2)], {
-            type: "application/json",
+        let archive: Blob | undefined;
+        const accepted = await sendCommand({ type: "exportSettingsArchive" }, (data) => {
+            archive = new Blob([new Uint8Array(data)], { type: "application/zip" });
         });
-        const url = URL.createObjectURL(blob);
+        if (!accepted || !archive) {
+            setActionError("Unable to export settings.");
+            return;
+        }
+        const url = URL.createObjectURL(archive);
         const anchor = window.document.createElement("a");
         anchor.href = url;
-        anchor.download = "goatvision-settings.json";
+        anchor.download = "goatvision-settings.zip";
         anchor.click();
         window.setTimeout(() => URL.revokeObjectURL(url), 0);
         setActionError(null);
@@ -111,11 +100,8 @@ export default function SettingsPage({
         setActionError(null);
         setActionMessage(null);
         try {
-            const parsed: unknown = JSON.parse(await file.text());
-            if (!isSettingsExport(parsed)) {
-                throw new Error("This file is not a valid Goat Vision settings export.");
-            }
-            const accepted = await sendCommand({ type: "importSettings", settings: parsed });
+            if (file.size > 1024 * 1024) throw new Error("Settings archive is too large.");
+            const accepted = await sendCommand({ type: "importSettingsArchive", archive: new Uint8Array(await file.arrayBuffer()) });
             if (!accepted) {
                 throw new Error("The device did not confirm the settings import.");
             }
@@ -200,8 +186,12 @@ export default function SettingsPage({
                         />
                     </div>
                     <div className={styles.maintenanceCard}>
+                        <SettingRow label="Keep radio enabled" description="Overrides the GPIO kill switch. Disable before competition.">
+                            <Toggle label="Keep radio enabled" checked={state.global?.keepRadioEnabled ?? true} disabled={!connected}
+                                onChange={(value) => { void sendCommand({ type: "setGlobalSettings", settings: { keepRadioEnabled: value } }); }} />
+                        </SettingRow>
                         <input ref={importInput} className={styles.hiddenFileInput} type="file"
-                            accept="application/json,.json" aria-label="Select settings file to import"
+                            accept="application/zip,.zip" aria-label="Select settings ZIP to import"
                             onChange={(event) => { void importSettings(event.currentTarget.files?.[0]); }} />
                         <div className={styles.maintenanceActions}>
                             <button className={styles.maintenanceButton} type="button" disabled={!state}
@@ -223,7 +213,7 @@ export default function SettingsPage({
                             <button className={styles.maintenanceButton} type="button" disabled={!state || actionBusy}
                                 onClick={() => importInput.current?.click()}>Import Settings</button>
                             <button className={styles.maintenanceButton} type="button" disabled={!state || actionBusy}
-                                onClick={exportSettings}>Export Settings</button>
+                                onClick={() => void exportSettings()}>Export Settings</button>
                             <button className={styles.maintenanceButton} type="button" disabled={!state || actionBusy}
                                 onClick={() => void runDeviceAction("restartSoftware")}>Restart Software</button>
                             <button className={`${styles.maintenanceButton} ${styles.maintenanceDanger}`} type="button"

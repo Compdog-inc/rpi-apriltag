@@ -18,6 +18,7 @@ const connectionError = "Connection interrupted. Reconnecting…";
 
 interface PendingRequest {
     resolve: (ok: boolean) => void;
+    archive?: (data: Uint8Array) => void;
     timeout: ReturnType<typeof setTimeout>;
 }
 
@@ -150,6 +151,17 @@ export function useDeviceSocket() {
                     return;
                 }
 
+                if (message.type === "settingsArchive") {
+                    const pending = pendingRef.current.get(message.requestId);
+                    if (pending) {
+                        clearTimeout(pending.timeout);
+                        pendingRef.current.delete(message.requestId);
+                        pending.archive?.(message.archive);
+                        pending.resolve(true);
+                    }
+                    return;
+                }
+
                 if (
                     (message.type === "ack" || message.type === "error") &&
                     typeof message.requestId === "string"
@@ -194,7 +206,7 @@ export function useDeviceSocket() {
     }, [connect]);
 
     const sendCommand = useCallback(
-        (message: ClientRequest): Promise<boolean> => {
+        (message: ClientRequest, archive?: (data: Uint8Array) => void): Promise<boolean> => {
             const requestId = makeRequestId();
             const sent = sendMessage({ ...message, requestId } as ClientMessage);
             if (!sent) {
@@ -213,7 +225,7 @@ export function useDeviceSocket() {
                     setError("The device did not confirm the change. Check its current value.");
                     resolve(false);
                 }, 8000);
-                pendingRef.current.set(requestId, { resolve, timeout });
+                pendingRef.current.set(requestId, { resolve, timeout, archive });
             });
         },
         [sendMessage],

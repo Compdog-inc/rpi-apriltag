@@ -1,0 +1,10 @@
+.alert { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 16px 34px 0; padding: 10px 13px; color: #ffd8d8; border: 1px solid #734048; border-radius: 8px; background: #382125; font-size: 12px; }
+.alert > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.alert button, .dialog button { padding: 6px 10px; color: #ffe1e3; border: 1px solid #89505a; border-radius: 6px; background: #4a282e; cursor: pointer; white-space: nowrap; }
+.alert button:hover, .dialog button:hover { background: #65343d; }
+.dialog { width: min(440px, calc(100% - 28px)); padding: 20px; color: var(--text); border: 1px solid var(--border); border-radius: 10px; background: #202020; }
+.dialog::backdrop { background: rgba(0,0,0,.7); }
+.dialog h2 { margin: 0 0 12px; font-size: 16px; }
+.dialog p { color: #c7c7c7; font-size: 12px; line-height: 1.6; }
+@media (max-width: 790px) { .alert { margin: 14px 18px 0; } }
+@media (max-width: 540px) { .alert { margin: 11px 11px 0; flex-direction: column; align-items: flex-start; } }

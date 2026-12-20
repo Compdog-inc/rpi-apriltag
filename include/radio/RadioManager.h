@@ -1,14 +1,18 @@
 #pragma once
 
 #include <thread>
+#include <atomic>
+#include <memory>
+#include "control/GlobalSettings.h"
 
 class RadioManager
 {
 public:
-    RadioManager();
+    explicit RadioManager(std::shared_ptr<GlobalSettings> settings);
     bool isRadioEnabled() const { return radioEnabled; }
 
 private:
-    bool radioEnabled;
+    std::atomic_bool radioEnabled{false};
+    std::shared_ptr<GlobalSettings> settings;
     std::jthread radioThread;
 };

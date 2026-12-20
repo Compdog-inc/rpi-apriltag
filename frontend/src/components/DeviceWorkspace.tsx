@@ -9,6 +9,7 @@ import Dashboard from "./Dashboard";
 import SettingsPage from "./SettingsPage";
 import MatchingPage from "./MatchingPage";
 import DocumentationPage from "./DocumentationPage";
+import { RadioWarning } from "./RadioWarning";
 import { navigation, WorkspaceSidebar } from "./WorkspaceSidebar";
 import { streamUrl } from "./workspace-utils";
 import { useDeviceSocket } from "../lib/use-device-socket";
@@ -249,6 +250,8 @@ export default function DeviceWorkspace({ children }: { children: ReactNode }) {
             />
 
             <main className={workspaceLayoutStyles.main}>
+                {state?.global?.keepRadioEnabled && <RadioWarning onDisable={() =>
+                    sendCommand({ type: "setGlobalSettings", settings: { keepRadioEnabled: false } })} />}
                 {error && (
                     <div className={workspaceLayoutStyles.errorBanner} role="status">
                         <span>{error}</span>

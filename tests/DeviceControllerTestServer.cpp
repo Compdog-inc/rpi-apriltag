@@ -53,8 +53,8 @@ int main(int argc, char **argv)
     DeviceWebSocket webSocket(argv[3], std::atoi(argv[1]));
     RealtimeTelemetryPublisher telemetry(webSocket);
     CameraPreferencesMap preferences;
-    camera_preferences::load(argv[2], preferences, spdlog::default_logger());
-    DeviceController controller(std::move(preferences), argv[2], spdlog::default_logger(), stream,
+    camera_preferences::load(argv[2], preferences);
+    DeviceController controller(std::move(preferences), argv[2], stream,
                                 webSocket, telemetry, std::chrono::steady_clock::now());
     controller.start();
     controller.discoverCameras();

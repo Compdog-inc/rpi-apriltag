@@ -150,6 +150,7 @@ export interface FieldTagState {
 
 export interface DeviceState {
     protocolVersion: number;
+    global?: { keepRadioEnabled: boolean };
     robot?: {
         port: string;
         connected: boolean;
@@ -195,6 +196,9 @@ export type ClientMessage =
     | { type: "restartSoftware"; requestId: string }
     | { type: "rebootDevice"; requestId: string }
     | { type: "factoryReset"; requestId: string }
+    | { type: "setGlobalSettings"; requestId: string; settings: { keepRadioEnabled: boolean } }
+    | { type: "exportSettingsArchive"; requestId: string }
+    | { type: "importSettingsArchive"; requestId: string; archive: Uint8Array }
     | { type: "getLogs"; requestId: string; cursor?: number; end?: number; generation?: string }
     | { type: "subscribeLogs"; requestId: string; generation?: string; cursor?: number }
     | { type: "unsubscribeLogs"; requestId: string }
@@ -234,6 +238,7 @@ export type ServerMessage =
           };
       }
     | { type: "ack"; requestId: string; ok: true }
+    | { type: "settingsArchive"; requestId: string; archive: Uint8Array }
     | { type: "logPage"; requestId: string; generation: string; reset: boolean; lines: string[];
           cursor: number; end: number; hasMore: boolean; totalPages: number }
     | { type: "logLive"; generation: string; reset: boolean; lines: string[]; cursor: number }
@@ -449,6 +454,7 @@ export function isDeviceState(value: unknown): value is DeviceState {
         isVisionState(value.vision) &&
         isRecord(value.metrics) &&
         value.protocolVersion === 1 &&
+        (!("global" in value) || (isRecord(value.global) && typeof value.global.keepRadioEnabled === "boolean")) &&
         (!("robot" in value) ||
             (isRecord(value.robot) &&
                 typeof value.robot.port === "string" &&
@@ -549,6 +555,7 @@ export function isServerMessage(value: unknown): value is ServerMessage {
         typeof value.reset === "boolean" && Array.isArray(value.lines) &&
         value.lines.every((line) => typeof line === "string") && isFiniteNumber(value.cursor);
     if (value.type === "ack") return typeof value.requestId === "string" && value.ok === true;
+    if (value.type === "settingsArchive") return typeof value.requestId === "string" && value.archive instanceof Uint8Array;
     if (value.type === "error") {
         return typeof value.message === "string" &&
             (!("requestId" in value) || typeof value.requestId === "string");

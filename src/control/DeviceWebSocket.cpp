@@ -173,7 +173,7 @@ void DeviceWebSocket::run(std::stop_token stopToken)
 
     app.ws<SocketData>("/ws", {
                                   .compression = uWS::CompressOptions::DISABLED,
-                                  .maxPayloadLength = 256 * 1024,
+                                  .maxPayloadLength = 1024 * 1024,
                                   .idleTimeout = 60,
                                   .open = [this, &clients](Socket *socket)
                                   {
@@ -273,6 +273,8 @@ void DeviceWebSocket::run(std::stop_token stopToken)
                                           const bool changesActivation =
                                               type == "activateCamera" || type == "deactivateCamera";
                                           const bool importsSettings = type == "importSettings";
+                                          const bool archive = type == "exportSettingsArchive" || type == "importSettingsArchive";
+                                          const bool global = type == "setGlobalSettings";
                                           const bool renamesCamera = type == "renameCamera";
                                           const bool maintenanceAction =
                                               type == "restartSoftware" || type == "rebootDevice" || type == "factoryReset";
@@ -281,7 +283,8 @@ void DeviceWebSocket::run(std::stop_token stopToken)
                                               message.contains("requestId") && message["requestId"].is_string()
                                                   ? message["requestId"].get<std::string>() : std::string{};
                                           if (!changesSettings && !changesActivation &&
-                                              !importsSettings && !maintenanceAction && !renamesCamera && !changesRobotSerialPort)
+                                              !importsSettings && !maintenanceAction && !renamesCamera && !changesRobotSerialPort &&
+                                              !archive && !global)
                                           {
                                               sendMessage(socket, {
                                                   {"type", "error"},
@@ -291,10 +294,12 @@ void DeviceWebSocket::run(std::stop_token stopToken)
                                           }
 
                                           if (!message.contains("requestId") || !message["requestId"].is_string() ||
-                                              ((!importsSettings && !maintenanceAction && !changesRobotSerialPort) &&
+                                              ((!importsSettings && !maintenanceAction && !changesRobotSerialPort && !archive && !global) &&
                                                (!message.contains("cameraId") || !message["cameraId"].is_string())) ||
-                                              ((changesSettings || importsSettings) &&
+                                              ((changesSettings || importsSettings || global) &&
                                                (!message.contains("settings") || !message["settings"].is_object())) ||
+                                              (type == "importSettingsArchive" &&
+                                               (!message.contains("archive") || !message["archive"].is_binary())) ||
                                               (renamesCamera &&
                                                (!message.contains("name") || !message["name"].is_string())))
                                           {

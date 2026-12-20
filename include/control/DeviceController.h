@@ -11,6 +11,7 @@
 #include "control/CameraMatching.h"
 #include "control/DeviceState.h"
 #include "control/RobotLink.h"
+#include "control/GlobalSettings.h"
 #include "pipeline/RobotPoseTracker.h"
 
 class DeviceWebSocket;
@@ -24,7 +25,8 @@ public:
     DeviceController(CameraPreferencesMap preferences, std::filesystem::path configFile,
                      MJPEGWriter &stream, DeviceWebSocket &webSocket,
                      RealtimeTelemetryPublisher &telemetry,
-                     std::chrono::steady_clock::time_point processStarted);
+                     std::chrono::steady_clock::time_point processStarted,
+                     std::shared_ptr<GlobalSettings> globalSettings = nullptr);
 
     void start();
     void stop();
@@ -36,6 +38,8 @@ private:
     void ensurePipeline(const std::string &id);
     void persist() const;
     void resetSettings();
+    std::vector<uint8_t> exportArchive() const;
+    void importArchive(const std::vector<uint8_t> &archive);
     void importSettings(const nlohmann::json &document);
     void applyImportedPreferences(const std::string &id, const CameraPreferences &next);
     void processCameraCommand(const std::string &type, const nlohmann::json &command);
@@ -54,6 +58,7 @@ private:
     std::chrono::steady_clock::time_point processStarted;
     RobotPoseTracker poseTracker;
     RobotLink robotLink;
+    std::shared_ptr<GlobalSettings> globalSettings;
     std::unordered_set<std::string> connectedDevices;
     std::vector<std::string> serialDevices;
     PipelineMap pipelines;

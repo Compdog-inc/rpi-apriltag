@@ -42,6 +42,7 @@ namespace camera_preferences
                                       const Transform3d &current = Transform3d());
     nlohmann::json poseToJson(const Pose3d &pose);
     void load(const std::filesystem::path &path, CameraPreferencesMap &preferences);
+    void readDocument(const nlohmann::json &document, CameraPreferencesMap &preferences);
     bool save(const std::filesystem::path &path, const CameraPreferencesMap &preferences);
     CameraSettings makeCameraSettings(const CameraPreferences &saved);
     void readCameraSettings(const nlohmann::json &settings, CameraPreferences &next);

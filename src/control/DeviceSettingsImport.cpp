@@ -9,6 +9,8 @@
 #include <algorithm>
 #include <initializer_list>
 #include <stdexcept>
+#include <fstream>
+#include "control/SettingsArchive.h"
 
 namespace
 {
@@ -119,6 +121,7 @@ void DeviceController::applyImportedPreferences(const std::string &id, const Cam
         pipelines.erase(pipeline);
         stream.unregisterCamera(id);
     }
+
     else if (saved.active && pipeline == pipelines.end())
         ensurePipeline(id);
     else if (saved.active)
@@ -135,4 +138,58 @@ void DeviceController::applyImportedPreferences(const std::string &id, const Cam
         if (detectionChanged || calibrationChanged)
             camera.setDetectionSettings(saved.detection, saved.tagIds);
     }
+}
+
+std::vector<uint8_t> DeviceController::exportArchive() const
+{
+    nlohmann::json files = nlohmann::json::object();
+    files["cameras.json"] = {{"version", 1}, {"cameras", nlohmann::json::array()}};
+    files["robot.json"] = {{"port", ""}};
+    for (const auto &name : {"cameras.json", "robot.json"})
+    {
+        const auto path = configFile.parent_path() / name;
+        if (std::filesystem::exists(path))
+        {
+            std::ifstream file(path);
+            files[name] = nlohmann::json::parse(file);
+        }
+    }
+    files["global.json"] = globalSettings->json();
+    return settings_archive::pack(files);
+}
+
+void DeviceController::importArchive(const std::vector<uint8_t> &archive)
+{
+    const auto files = settings_archive::unpack(archive);
+    CameraPreferencesMap incoming;
+    if (files.contains("cameras.json"))
+    {
+        camera_preferences::readDocument(files.at("cameras.json"), incoming);
+        for (const auto &[id, value] : incoming)
+        {
+            if (preferences.contains(id))
+            {
+                auto next = value;
+                const auto &current = preferences.at(id);
+                if (current.device.id == value.device.id && !current.device.supportedModes.empty())
+                    next.device = current.device;
+                applyImportedPreferences(id, next);
+            }
+            else
+            {
+                preferences[id] = value;
+                ensurePipeline(id);
+            }
+        }
+        persist();
+    }
+    if (files.contains("robot.json"))
+    {
+        const auto &robot = files.at("robot.json");
+        if (!robot.contains("port") || !robot.at("port").is_string())
+            throw std::invalid_argument("robot.json must contain a port");
+        robotLink.setPort(robot.at("port").get<std::string>(), poseTracker);
+    }
+    if (files.contains("global.json"))
+        globalSettings->import(files.at("global.json"));
 }

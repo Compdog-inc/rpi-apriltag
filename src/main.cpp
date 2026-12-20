@@ -32,7 +32,9 @@ using namespace std::chrono_literals;
 int run()
 {
     Logger::init();
-    RadioManager radioManager;
+    auto globalSettings = std::make_shared<GlobalSettings>(
+        camera_preferences::settingsPath().parent_path() / "global.json");
+    RadioManager radioManager(globalSettings);
     auto logger = Logger::get("Main");
 
     const std::filesystem::path webRoot = executable_directory().parent_path() / "web";
@@ -57,7 +59,7 @@ int run()
     DeviceWebSocket webSocket(webRoot, websocketPort);
     RealtimeTelemetryPublisher realtimeTelemetry(webSocket);
     DeviceController controller(std::move(preferences), configFile, stream,
-                                webSocket, realtimeTelemetry, processStarted);
+                                webSocket, realtimeTelemetry, processStarted, globalSettings);
     controller.start();
     webSocket.publish(controller.snapshot());
 

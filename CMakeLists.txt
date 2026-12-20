@@ -73,6 +73,13 @@ target_link_libraries(pose_transform_test PRIVATE Eigen3::Eigen)
 add_executable(settings_validation_test EXCLUDE_FROM_ALL tests/SettingsValidationTest.cpp)
 target_include_directories(settings_validation_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_link_libraries(settings_validation_test PRIVATE nlohmann_json::nlohmann_json)
+add_executable(settings_archive_test EXCLUDE_FROM_ALL tests/SettingsArchiveTest.cpp src/control/SettingsArchive.cpp)
+target_include_directories(settings_archive_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_link_libraries(settings_archive_test PRIVATE goatvision_miniz nlohmann_json::nlohmann_json)
+target_compile_options(settings_archive_test PRIVATE
+    $<$<CXX_COMPILER_ID:MSVC>:/UNDEBUG>
+    $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-UNDEBUG>
+)
 add_executable(log_service_test EXCLUDE_FROM_ALL tests/LogServiceTest.cpp src/control/LogService.cpp)
 target_include_directories(log_service_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_link_libraries(log_service_test PRIVATE nlohmann_json::nlohmann_json)
@@ -162,7 +169,7 @@ add_executable(device_controller_test_server EXCLUDE_FROM_ALL
 target_include_directories(device_controller_test_server PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_compile_definitions(device_controller_test_server PRIVATE GOATVISION_VERSION="test")
 target_link_libraries(device_controller_test_server PRIVATE apriltag fmt::fmt spdlog::spdlog
-    uWebSockets nlohmann_json::nlohmann_json Eigen3::Eigen ${OPENCV_MODULES_BUILD})
+    uWebSockets nlohmann_json::nlohmann_json Eigen3::Eigen goatvision_miniz ${OPENCV_MODULES_BUILD})
 if(WIN32)
     target_link_libraries(device_controller_test_server PRIVATE ws2_32)
 endif()
@@ -181,6 +188,7 @@ string(STRIP "${GOATVISION_VERSION}" GOATVISION_VERSION)
 target_compile_definitions(goatvision PRIVATE GOATVISION_VERSION="${GOATVISION_VERSION}")
 
 target_link_libraries(goatvision PRIVATE
+    goatvision_miniz
     apriltag
     fmt::fmt
     spdlog::spdlog

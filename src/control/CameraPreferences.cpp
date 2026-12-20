@@ -156,6 +156,17 @@ namespace camera_preferences
         {
             std::ifstream input(path);
             const nlohmann::json document = nlohmann::json::parse(input);
+            readDocument(document, preferences);
+        }
+        catch (const std::exception &error)
+        {
+            logger->error("Unable to load camera settings from '{}': {}", path.string(), error.what());
+            preferences.clear();
+        }
+    }
+
+    void readDocument(const nlohmann::json &document, CameraPreferencesMap &preferences)
+    {
             if (!document.is_object() || !document.contains("cameras") || !document["cameras"].is_array())
                 throw std::runtime_error("Saved settings do not contain a camera list");
 
@@ -215,12 +226,6 @@ namespace camera_preferences
                 }
                 preferences[saved.device.id] = std::move(saved);
             }
-        }
-        catch (const std::exception &error)
-        {
-            logger->error("Unable to load camera settings from '{}': {}", path.string(), error.what());
-            preferences.clear();
-        }
     }
 
     bool save(const std::filesystem::path &path,

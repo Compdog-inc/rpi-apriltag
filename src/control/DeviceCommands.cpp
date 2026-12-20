@@ -40,6 +40,22 @@ std::string DeviceController::processCommands(const std::atomic_bool &webServerR
             }
             if (type == "importSettings")
                 importSettings(command.at("settings"));
+            else if (type == "setGlobalSettings")
+            {
+                globalSettings->import(command.at("settings"));
+                webSocket.publish(snapshot());
+            }
+            else if (type == "exportSettingsArchive")
+            {
+                webSocket.respond({{"type", "settingsArchive"}, {"requestId", requestId},
+                                   {"archive", nlohmann::json::binary(exportArchive())}});
+                continue;
+            }
+            else if (type == "importSettingsArchive")
+            {
+                importArchive(command.at("archive").get_binary());
+                webSocket.publish(snapshot());
+            }
             else if (type == "factoryReset")
             {
                 resetSettings();

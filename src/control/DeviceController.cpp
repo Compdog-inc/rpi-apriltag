@@ -14,11 +14,14 @@ DeviceController::DeviceController(
     CameraPreferencesMap preferences, std::filesystem::path configFile,
     MJPEGWriter &stream, DeviceWebSocket &webSocket,
     RealtimeTelemetryPublisher &telemetry,
-    std::chrono::steady_clock::time_point processStarted)
+    std::chrono::steady_clock::time_point processStarted,
+    std::shared_ptr<GlobalSettings> globalSettings)
     : preferences(std::move(preferences)), configFile(std::move(configFile)),
       logger(Logger::get("DeviceController")), stream(stream), webSocket(webSocket),
       realtimeTelemetry(telemetry), processStarted(processStarted),
       robotLink(this->configFile.parent_path() / "robot.json"),
+      globalSettings(globalSettings ? std::move(globalSettings) :
+          std::make_shared<GlobalSettings>(this->configFile.parent_path() / "global.json")),
       fieldLayout(ApriltagFieldLayout::create2027OverrideFieldLayout()),
       fieldTags(nlohmann::json::array())
 {
@@ -73,6 +76,7 @@ nlohmann::json DeviceController::snapshot() const
                                  fieldTags, processStarted);
     state["robot"] = robotLink.snapshot();
     state["robot"]["serialPorts"] = serialDevices;
+    state["global"] = this->globalSettings->json();
     return state;
 }
 
@@ -98,6 +102,7 @@ void DeviceController::resetSettings()
     connectedDevices.clear();
     lastDiscoveredIdentities.clear();
     robotLink.reset(poseTracker);
+    globalSettings->reset();
     poseTracker.reset();
     std::error_code error;
     std::filesystem::remove(configFile, error);
