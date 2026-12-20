@@ -73,6 +73,13 @@ target_link_libraries(pose_transform_test PRIVATE Eigen3::Eigen)
 add_executable(settings_validation_test EXCLUDE_FROM_ALL tests/SettingsValidationTest.cpp)
 target_include_directories(settings_validation_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_link_libraries(settings_validation_test PRIVATE nlohmann_json::nlohmann_json)
+add_executable(global_settings_test EXCLUDE_FROM_ALL tests/GlobalSettingsTest.cpp src/control/GlobalSettings.cpp)
+target_include_directories(global_settings_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_link_libraries(global_settings_test PRIVATE nlohmann_json::nlohmann_json spdlog::spdlog)
+target_compile_options(global_settings_test PRIVATE
+    $<$<CXX_COMPILER_ID:MSVC>:/UNDEBUG>
+    $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-UNDEBUG>
+)
 add_executable(settings_archive_test EXCLUDE_FROM_ALL tests/SettingsArchiveTest.cpp src/control/SettingsArchive.cpp)
 target_include_directories(settings_archive_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_link_libraries(settings_archive_test PRIVATE goatvision_miniz nlohmann_json::nlohmann_json)

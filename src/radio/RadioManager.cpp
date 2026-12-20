@@ -17,9 +17,18 @@ RadioManager::RadioManager(std::shared_ptr<GlobalSettings> settings)
 
     radioThread = std::jthread([this](std::stop_token stopToken)
                                {
+        auto graceUntil = std::chrono::steady_clock::time_point{};
+        bool previousOverride = this->settings->keepRadioEnabled();
         while (!stopToken.stop_requested())
         {
-            const bool switchEnabled = this->settings->keepRadioEnabled() || platform::isRadioSwitchEnabled();
+            const bool override = this->settings->keepRadioEnabled();
+            if (previousOverride && !override)
+                graceUntil = std::chrono::steady_clock::now() + std::chrono::seconds(1);
+            if (override)
+                graceUntil = {};
+            previousOverride = override;
+            const bool switchEnabled = override || std::chrono::steady_clock::now() < graceUntil ||
+                                       platform::isRadioSwitchEnabled();
             if (switchEnabled && !radioEnabled)
             {
                 platform::enableRadio();

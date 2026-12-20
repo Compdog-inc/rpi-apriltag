@@ -2,6 +2,7 @@
 
 #include <atomic>
 #include <filesystem>
+#include <mutex>
 #include <nlohmann/json.hpp>
 
 class GlobalSettings
@@ -17,5 +18,6 @@ public:
 private:
     void save(bool value);
     std::filesystem::path path;
+    std::mutex settingsMutex;
     std::atomic_bool keepRadio{true};
 };

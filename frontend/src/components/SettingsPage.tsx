@@ -20,12 +20,16 @@ export default function SettingsPage({
     sendCommand,
     subscribeLogs,
     connected,
+    setKeepRadio,
+    keepRadioEnabled,
 }: {
     state: DeviceState | null;
     sampleTimestamp: number | null;
     sendCommand: (message: ClientRequest, archive?: (data: Uint8Array) => void) => Promise<boolean>;
     subscribeLogs: (listener: (message: Extract<ServerMessage, { type: "logPage" | "logLive" }>) => void) => () => void;
     connected: boolean;
+    setKeepRadio: (value: boolean) => Promise<boolean>;
+    keepRadioEnabled: boolean | undefined;
 }) {
     const importInput = useRef<HTMLInputElement>(null);
     const [actionMessage, setActionMessage] = useState<string | null>(null);
@@ -187,8 +191,8 @@ export default function SettingsPage({
                     </div>
                     <div className={styles.maintenanceCard}>
                         <SettingRow label="Keep radio enabled" description="Overrides the GPIO kill switch. Disable before competition.">
-                            <Toggle label="Keep radio enabled" checked={state.global?.keepRadioEnabled ?? true} disabled={!connected}
-                                onChange={(value) => { void sendCommand({ type: "setGlobalSettings", settings: { keepRadioEnabled: value } }); }} />
+                            <Toggle label="Keep radio enabled" checked={keepRadioEnabled ?? true} disabled={!connected}
+                                onChange={(value) => { void setKeepRadio(value); }} />
                         </SettingRow>
                         <input ref={importInput} className={styles.hiddenFileInput} type="file"
                             accept="application/zip,.zip" aria-label="Select settings ZIP to import"

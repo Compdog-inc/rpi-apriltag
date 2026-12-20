@@ -43,6 +43,8 @@ interface WorkspaceValue {
     clearError: () => void;
     sendCommand: ReturnType<typeof useDeviceSocket>["sendCommand"];
     subscribeLogs: ReturnType<typeof useDeviceSocket>["subscribeLogs"];
+    setKeepRadio: (value: boolean) => Promise<boolean>;
+    keepRadioEnabled: boolean | undefined;
 }
 
 const WorkspaceContext = createContext<WorkspaceValue | null>(null);
@@ -75,6 +77,7 @@ export default function DeviceWorkspace({ children }: { children: ReactNode }) {
     const [cameraDraft, setCameraDraft] = useState<Partial<CameraSettings>>({});
     const [detectionDraft, setDetectionDraft] = useState<Partial<DetectionSettings>>({});
     const [now, setNow] = useState(0);
+    const [radioDraft, setRadioDraft] = useState<boolean | null>(null);
     const cameraTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const detectionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const cameraClearTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -84,6 +87,21 @@ export default function DeviceWorkspace({ children }: { children: ReactNode }) {
     const { status, state, lastMessageAt, error, sendCommand, reconnectNow, clearError, subscribeLogs } = useDeviceSocket();
 
     const connected = status === "connected";
+    const radioSetting = radioDraft ?? state?.global?.keepRadioEnabled;
+    useEffect(() => {
+        if (radioDraft !== null && state?.global?.keepRadioEnabled === radioDraft) {
+            const timer = setTimeout(() => setRadioDraft(null), 0);
+            return () => clearTimeout(timer);
+        }
+    }, [radioDraft, state?.global?.keepRadioEnabled]);
+    const setKeepRadio = (value: boolean) => {
+        setRadioDraft(value);
+        return sendCommand({ type: "setGlobalSettings", settings: { keepRadioEnabled: value } })
+            .then((accepted) => {
+                if (!accepted) setRadioDraft(null);
+                return accepted;
+            });
+    };
     const requestedCameraId = activeTab === "dashboard"
         ? new URLSearchParams(search).get("camera") || selectedCameraId
         : selectedCameraId;
@@ -234,6 +252,8 @@ export default function DeviceWorkspace({ children }: { children: ReactNode }) {
         clearError,
         sendCommand,
         subscribeLogs,
+        setKeepRadio,
+        keepRadioEnabled: radioSetting,
     };
 
     return (
@@ -250,8 +270,7 @@ export default function DeviceWorkspace({ children }: { children: ReactNode }) {
             />
 
             <main className={workspaceLayoutStyles.main}>
-                {state?.global?.keepRadioEnabled && <RadioWarning onDisable={() =>
-                    sendCommand({ type: "setGlobalSettings", settings: { keepRadioEnabled: false } })} />}
+                {radioSetting && <RadioWarning onDisable={() => setKeepRadio(false)} />}
                 {error && (
                     <div className={workspaceLayoutStyles.errorBanner} role="status">
                         <span>{error}</span>
@@ -312,6 +331,8 @@ export function SettingsRoute() {
             sendCommand={workspace.sendCommand}
             subscribeLogs={workspace.subscribeLogs}
             connected={workspace.connected}
+            setKeepRadio={workspace.setKeepRadio}
+            keepRadioEnabled={workspace.keepRadioEnabled}
         />
     );
 }

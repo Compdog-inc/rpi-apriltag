@@ -2,6 +2,7 @@
 #include "logger.h"
 
 #include <fstream>
+#include <mutex>
 #include <stdexcept>
 
 #ifdef _WIN32
@@ -13,11 +14,11 @@
 
 GlobalSettings::GlobalSettings(std::filesystem::path path) : path(std::move(path))
 {
-    if (!std::filesystem::exists(path))
+    if (!std::filesystem::exists(this->path))
         return;
     try
     {
-        std::ifstream file(path);
+        std::ifstream file(this->path);
         const auto value = nlohmann::json::parse(file);
         if (!value.is_object() || (value.contains("keepRadioEnabled") && !value.at("keepRadioEnabled").is_boolean()))
             throw std::invalid_argument("Invalid global settings");
@@ -46,12 +47,14 @@ void GlobalSettings::import(const nlohmann::json &value)
 
 void GlobalSettings::setKeepRadioEnabled(bool value)
 {
+    std::lock_guard lock(settingsMutex);
     save(value);
     keepRadio = value;
 }
 
 void GlobalSettings::reset()
 {
+    std::lock_guard lock(settingsMutex);
     std::error_code error;
     std::filesystem::remove(path, error);
     if (error)
@@ -65,8 +68,14 @@ void GlobalSettings::save(bool value)
     const auto temporary = std::filesystem::path(path.string() + ".tmp");
     {
         std::ofstream file(temporary, std::ios::trunc);
-        if (!file || !(file << nlohmann::json{{"keepRadioEnabled", value}}.dump(2)) || !file.flush())
+        if (!file || !(file << nlohmann::json{{"keepRadioEnabled", value}}.dump(2)))
             throw std::runtime_error("Unable to save global settings");
+        file.flush();
+        if (!file)
+            throw std::runtime_error("Unable to flush global settings");
+        file.close();
+        if (file.fail())
+            throw std::runtime_error("Unable to close global settings");
     }
 #ifdef _WIN32
     if (!MoveFileExW(temporary.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING))
