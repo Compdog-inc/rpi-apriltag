@@ -147,3 +147,17 @@ test("paged and live logs are validated without leaking into camera telemetry", 
     assert.equal(exports.isServerMessage({ type: "logLive", generation: "file", reset: false, lines: ["new"], cursor: 14 }), true);
     assert.equal(exports.isServerMessage({ type: "logLive", generation: "file", reset: false, lines: [], cursor: "14" }), false);
 });
+
+test("live log cursors reject replayed updates without suppressing new identical lines", () => {
+    const source = fs.readFileSync(new URL("../src/lib/log-live.ts", import.meta.url), "utf8");
+    const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
+    const module = { exports: {} };
+    vm.runInNewContext(code, { exports: module.exports });
+    const cursor = new module.exports.LiveLogCursor();
+    cursor.reset("file", 20);
+    assert.equal(cursor.accept("file", 30), true);
+    assert.equal(cursor.accept("file", 30), false);
+    assert.equal(cursor.accept("file", 25), false);
+    assert.equal(cursor.accept("file", 40), true);
+    assert.equal(cursor.accept("new-file", 10), true);
+});

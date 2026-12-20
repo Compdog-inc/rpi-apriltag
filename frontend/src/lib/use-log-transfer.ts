@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ClientRequest, ServerMessage } from "./device-protocol";
+import { LiveLogCursor } from "./log-live";
 
 type LogMessage = Extract<ServerMessage, { type: "logPage" | "logLive" }>;
 type LogPage = Extract<LogMessage, { type: "logPage" }>;
@@ -35,6 +36,7 @@ export function useLogTransfer(sendCommand: (message: ClientRequest) => Promise<
         let latest: LogPage | null = null;
         let fetching = false;
         let restartRequested = false;
+        const liveCursor = new LiveLogCursor();
         let detach = () => {};
         const current = {
             stop: () => {
@@ -48,13 +50,17 @@ export function useLogTransfer(sendCommand: (message: ClientRequest) => Promise<
             if (!active) return;
             if (message.type === "logPage") latest = message;
             else if (message.reset) {
+                liveCursor.reset(message.generation);
                 setHistory([]);
                 setLive([]);
                 setProgress({ pages: 0, total: 0 });
                 setComplete(false);
                 if (fetching) restartRequested = true;
                 else void fetch();
-            } else if (message.lines.length) setLive((previous) => [...previous, ...message.lines]);
+            } else if (message.lines.length) {
+                if (!liveCursor.accept(message.generation, message.cursor)) return;
+                setLive((previous) => [...previous, ...message.lines]);
+            }
         });
 
         const fetch = async () => {
@@ -85,6 +91,7 @@ export function useLogTransfer(sendCommand: (message: ClientRequest) => Promise<
                         end = page.end;
                         generation = page.generation;
                         if (view) {
+                            liveCursor.reset(generation, end);
                             subscribed = await sendCommand({ type: "subscribeLogs", generation, cursor: end });
                             if (!subscribed) throw new Error("Unable to subscribe to live logs.");
                             if (restartRequested) continue;

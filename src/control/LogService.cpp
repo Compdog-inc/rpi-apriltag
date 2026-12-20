@@ -38,6 +38,29 @@ namespace
         }
         return count + (trailing ? 1 : 0);
     }
+
+    uint64_t completeEnd(std::ifstream &file, uint64_t end)
+    {
+        if (!file || end == 0)
+            return end;
+        std::array<char, chunkSize> buffer;
+        auto cursor = end;
+        while (cursor)
+        {
+            const auto start = cursor > buffer.size() ? cursor - buffer.size() : 0;
+            const auto amount = static_cast<std::streamsize>(cursor - start);
+            file.clear();
+            file.seekg(static_cast<std::streamoff>(start));
+            file.read(buffer.data(), amount);
+            if (file.gcount() != amount)
+                throw std::runtime_error("Unable to read log file");
+            for (auto index = amount; index > 0; --index)
+                if (buffer[index - 1] == '\n')
+                    return start + index;
+            cursor = start;
+        }
+        return 0;
+    }
 }
 
 LogService::LogService(std::filesystem::path path) : path(std::move(path)) {}
@@ -77,7 +100,10 @@ nlohmann::json LogService::page(const nlohmann::json &request) const
 {
     const auto id = generation();
     const auto length = size();
-    const auto end = request.contains("end") ? request.at("end").get<uint64_t>() : length;
+    std::ifstream file(path, std::ios::binary);
+    if (!file && length != 0)
+        throw std::runtime_error("Unable to open log file");
+    const auto end = request.contains("end") ? request.at("end").get<uint64_t>() : completeEnd(file, length);
     const auto requested = request.contains("cursor") ? request.at("cursor").get<uint64_t>() : end;
     if (request.contains("generation") && request.at("generation") != id)
         return {{"type", "logPage"}, {"requestId", request.at("requestId")}, {"generation", id},
@@ -90,9 +116,6 @@ nlohmann::json LogService::page(const nlohmann::json &request) const
         cachedGeneration = id;
         totals.clear();
     }
-    std::ifstream file(path, std::ios::binary);
-    if (!file && length != 0)
-        throw std::runtime_error("Unable to open log file");
     uint64_t total = 0;
     if (file)
     {
@@ -177,13 +200,13 @@ nlohmann::json LogService::live(const std::string &previous, uint64_t cursor) co
         uint64_t position = cursor;
         while (lines.size() < pageSize && position < length && std::getline(file, line))
         {
-            const auto count = static_cast<uint64_t>(file.gcount());
-            if (file.eof() || position + count > length)
+            const auto next = file.tellg();
+            if (file.eof() || next == std::streampos(-1) || static_cast<uint64_t>(next) > length)
                 break;
             if (!line.empty() && line.back() == '\r')
                 line.pop_back();
             lines.push_back(std::move(line));
-            position += count;
+            position = static_cast<uint64_t>(next);
         }
         cursor = position;
     }

@@ -38,6 +38,28 @@ int main()
     }
     live = logs.live(latest["generation"], cursor);
     assert(live["lines"].size() == 2 && live["lines"][0] == "partial line" && live["lines"][1] == "next");
+    const auto advanced = live["cursor"].get<uint64_t>();
+    assert(advanced > cursor);
+    for (int i = 0; i < 3; ++i)
+    {
+        const auto repeated = logs.live(latest["generation"], advanced);
+        assert(repeated["lines"].empty() && repeated["cursor"] == advanced && repeated["reset"] == false);
+    }
+    {
+        std::ofstream output(path, std::ios::binary | std::ios::app);
+        output << "unfinished";
+    }
+    const auto beforeComplete = logs.page({{"requestId", "4"}});
+    assert(beforeComplete["end"] == advanced);
+    assert(beforeComplete["lines"].front() == "line 107" && beforeComplete["lines"].back() == "next");
+    assert(logs.live(latest["generation"], advanced)["lines"].empty());
+    {
+        std::ofstream output(path, std::ios::binary | std::ios::app);
+        output << " complete\n";
+    }
+    const auto completed = logs.live(latest["generation"], advanced);
+    assert(completed["lines"].size() == 1 && completed["lines"][0] == "unfinished complete");
+    assert(logs.live(latest["generation"], completed["cursor"].get<uint64_t>())["lines"].empty());
     assert(logs.live("wrong", cursor)["reset"] == true);
     std::filesystem::remove(path);
 }
