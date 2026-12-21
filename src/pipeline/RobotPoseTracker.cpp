@@ -73,18 +73,17 @@ TrackedRobotPose RobotPoseTracker::update(
                                   units::angle::radian_t(robotPose->angularVelocity * dt));
     }
     auto seed = filter.poseAt(timestamp);
-    if (!seed && recentRobotPose)
+    const bool recentVision = lastVisionTime &&
+        (timestamp >= *lastVisionTime ? timestamp - *lastVisionTime : *lastVisionTime - timestamp) <=
+            std::chrono::milliseconds(750);
+    if (!recentVision)
+        seed.reset();
+    if (recentRobotPose)
         seed = Pose3d(*recentRobotPose);
-    if (!seed && filter.lastMeasurementTime())
-    {
-        result.filtered = filteredAt(*filter.lastMeasurementTime());
-        return result;
-    }
     auto match = matcher.match(cameraId, camera, update, tagPoses,
                                estimator.getFieldLayout(), seed);
     if (!match.seed)
     {
-        result.filtered = filteredAt(timestamp);
         return result;
     }
     const auto values = pose_math::components(*match.seed);
@@ -99,26 +98,28 @@ TrackedRobotPose RobotPoseTracker::update(
         if (!lastNoiseWarning || timestamp - *lastNoiseWarning >= std::chrono::seconds(5))
         {
             if (const auto logger = Logger::get("RobotPoseTracker"))
-                logger->warn("Cannot estimate pose uncertainty from tag corner geometry; measurement rejected");
+                logger->warn("Invalid tag corner geometry; measurement rejected");
             lastNoiseWarning = timestamp;
         }
     }
-    if (result.raw && noise && filter.update(timestamp, result.raw->pose, *noise))
+    if (!result.raw || !noise || !filter.update(timestamp, result.raw->pose, *noise))
     {
-        if (!lastVisionTime || timestamp >= *lastVisionTime)
-        {
-            lastEstimate = result.raw;
-            lastCameraId = cameraId;
-            lastVisionTime = timestamp;
-            if (const auto filtered = filter.poseAt(timestamp))
-            {
-                auto measurement = *result.raw;
-                measurement.pose = *filtered;
-                pendingMeasurement = RobotPoseMeasurement{timestamp, std::move(measurement), cameraId};
-            }
-        }
-        matcher.commit(std::move(match));
+        result.raw.reset();
+        return result;
     }
+    if (!lastVisionTime || timestamp >= *lastVisionTime)
+    {
+        lastEstimate = result.raw;
+        lastCameraId = cameraId;
+        lastVisionTime = timestamp;
+        if (const auto filtered = filter.poseAt(timestamp))
+        {
+            auto measurement = *result.raw;
+            measurement.pose = *filtered;
+            pendingMeasurement = RobotPoseMeasurement{timestamp, std::move(measurement), cameraId};
+        }
+    }
+    matcher.commit(std::move(match));
     result.filtered = filteredAt(lastVisionTime && *lastVisionTime > timestamp ? *lastVisionTime : timestamp);
     return result;
 }

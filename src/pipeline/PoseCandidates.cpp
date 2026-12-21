@@ -38,7 +38,7 @@ namespace pose_matching
                     candidates.push_back({fieldTag.discriminator, alternate, robot, error});
             };
             add(tag.poseBest, tag.errorBest, false);
-            if (hasTemporalSeed && tag.getAmbiguity() >= 0.8)
+            if (hasTemporalSeed && std::isfinite(tag.errorAlt) && tag.errorAlt >= 0.0)
                 add(tag.poseAlt, tag.errorAlt, true);
         }
         return candidates;

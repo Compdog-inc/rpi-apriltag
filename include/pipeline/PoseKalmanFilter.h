@@ -39,7 +39,7 @@ private:
     bool insert(Sample sample);
     bool applyExternal(const Sample &sample);
     bool updateOrdered(TimePoint timestamp, const Pose3d &measurement,
-                       const StandardDeviations &standardDeviations);
+                       const StandardDeviations &standardDeviations, bool externalHeadingMatches = false);
     StandardDeviations temporalNoise(TimePoint timestamp, const Pose3d &measurement,
                                      const StandardDeviations &standardDeviations) const;
     void rebuildPoseHistory();

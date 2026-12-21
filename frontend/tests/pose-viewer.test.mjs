@@ -25,6 +25,14 @@ vm.runInNewContext(code, {
     },
 });
 
+test("3D canvas cannot feed its intrinsic height back into the dashboard grid", () => {
+    const viewer = fs.readFileSync(new URL("../src/components/pose/PoseViewer3D.module.css", import.meta.url), "utf8");
+    const layout = fs.readFileSync(new URL("../src/components/dashboard/DashboardLayout.module.css", import.meta.url), "utf8");
+    assert.match(viewer, /\.canvas\s*\{\s*position:\s*absolute;\s*inset:\s*0;/);
+    assert.match(viewer, /\.canvasWrap\s*\{[^}]*flex:\s*1 1 0;[^}]*overflow:\s*hidden;/);
+    assert.match(layout, /\.poseViewerPanel\s*\{[^}]*min-height:\s*0;/);
+});
+
 test("camera model uses the requested body and forward lens dimensions", () => {
     const camera = exports.testMakeCameraModel();
     const body = camera.children.find((part) => part.geometry.type === "BoxGeometry");

@@ -3,6 +3,7 @@
     flex-direction: column;
     flex: 1;
     min-width: 0;
+    min-height: 0;
     overflow: hidden;
     border: 1px solid var(--border);
     border-radius: 8px;
@@ -42,10 +43,15 @@
 
 .canvasWrap {
     position: relative;
-    flex: 1;
+    flex: 1 1 0;
     min-height: 260px;
-    height: clamp(260px, 42vw, 520px);
+    overflow: hidden;
     background: #101010;
+}
+
+.canvas {
+    position: absolute;
+    inset: 0;
 }
 
 .canvas,

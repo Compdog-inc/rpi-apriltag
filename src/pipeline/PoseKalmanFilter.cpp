@@ -51,10 +51,19 @@ bool PoseKalmanFilter::insert(Sample sample)
         [&](const Sample &existing, const auto &value) { return key(existing) < value; });
     if (position != samples.end() && key(*position) == key(sample))
         return false;
-    const auto apply = [&](const Sample &entry)
+    bool externalHeadingMatches = false;
+    if (sample.mode == ExternalMode::InternalOnly && position != samples.end() &&
+        position->timestamp == timestamp && position->mode != ExternalMode::InternalOnly)
+    {
+        // A same-timestamp robot heading can differ from preceding vision without being an outlier.
+        const double external = pose_math::components(position->measurement)[5];
+        const double vision = pose_math::components(sample.measurement)[5];
+        externalHeadingMatches = std::abs(std::remainder(vision - external, 2.0 * std::numbers::pi)) < 0.1;
+    }
+    const auto apply = [&](const Sample &entry, bool headingMatches = false)
     {
         return entry.mode == ExternalMode::InternalOnly
-                   ? updateOrdered(entry.timestamp, entry.measurement, entry.standardDeviations)
+                   ? updateOrdered(entry.timestamp, entry.measurement, entry.standardDeviations, headingMatches)
                    : applyExternal(entry);
     };
     if (position != samples.end())
@@ -74,7 +83,7 @@ bool PoseKalmanFilter::insert(Sample sample)
             axes = samples[index - 1].state;
             lastUpdate = samples[index - 1].timestamp;
         }
-        if (!apply(sample))
+        if (!apply(sample, externalHeadingMatches))
         {
             axes = savedAxes;
             lastUpdate = savedTime;
@@ -121,7 +130,7 @@ bool PoseKalmanFilter::insert(Sample sample)
     }
     else
     {
-        if (!apply(sample))
+        if (!apply(sample, externalHeadingMatches))
             return false;
         sample.state = axes;
         samples.push_back(sample);
@@ -175,7 +184,7 @@ bool PoseKalmanFilter::applyExternal(const Sample &sample)
 }
 
 bool PoseKalmanFilter::updateOrdered(TimePoint timestamp, const Pose3d &measurement,
-                                     const StandardDeviations &standardDeviations)
+                                     const StandardDeviations &standardDeviations, bool externalHeadingMatches)
 {
     const auto values = pose_math::components(measurement);
     for (size_t i = 0; i < axes.size(); ++i)
@@ -207,16 +216,19 @@ bool PoseKalmanFilter::updateOrdered(TimePoint timestamp, const Pose3d &measurem
         auto &axis = predicted[i];
         axis.predict(elapsed, evidenceNoise[i], i >= 3);
         const double variance = noise[i] * noise[i];
-        innovationDistance += axis.innovationDistance(values[i], variance, i >= 3);
+        if (i != 5 || !externalHeadingMatches)
+            innovationDistance += axis.innovationDistance(values[i], variance, i >= 3);
     }
 
-    if (innovationDistance > 30.0)
+    const double gap = std::chrono::duration<double>(timestamp - *lastUpdate).count();
+    const double gate = gap > 0.5 ? 600.0 : gap > 0.15 ? 500.0 : 400.0;
+    if (innovationDistance > gate)
         return false;
 
     for (size_t i = 0; i < axes.size(); ++i)
     {
         const double variance = noise[i] * noise[i];
-        predicted[i].correct(values[i], variance, evidenceNoise[i] * evidenceNoise[i], i >= 3);
+        predicted[i].correct(values[i], variance, evidenceNoise[i] * evidenceNoise[i], i >= 3, true);
     }
     axes = std::move(predicted);
     lastUpdate = timestamp;

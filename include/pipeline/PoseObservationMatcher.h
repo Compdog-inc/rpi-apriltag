@@ -17,6 +17,7 @@ class PoseObservationMatcher
         double x;
         double y;
         Pose3d pose;
+        Transform3d tagPose;
         std::chrono::steady_clock::time_point timestamp;
     };
 
