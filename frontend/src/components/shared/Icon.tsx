@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-export type IconName = "grid" | "camera" | "settings" | "target" | "book" | "link" | "refresh" | "chevron" | "expand" | "collapse" | "search" | "clock" | "download" | "trash" | "close";
+export type IconName = "grid" | "camera" | "settings" | "target" | "book" | "link" | "refresh" | "chevron" | "expand" | "collapse" | "search" | "clock" | "download" | "trash" | "close" | "copy" | "check";
 
 export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
     const shape: Record<IconName, ReactNode> = {
@@ -19,6 +19,8 @@ export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
         download: <><path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4" /></>,
         trash: <><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7" /></>,
         close: <path d="m6 6 12 12M18 6 6 18" />,
+        copy: <><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3" /></>,
+        check: <path d="m5 12 4 4L19 6" />,
     };
 
     return (

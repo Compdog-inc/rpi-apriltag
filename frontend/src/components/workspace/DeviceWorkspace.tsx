@@ -8,7 +8,6 @@ import workspaceConnectionStyles from "./WorkspaceConnection.module.css";
 import Dashboard from "../dashboard/Dashboard";
 import SettingsPage from "../settings/SettingsPage";
 import MatchingPage from "../matching/MatchingPage";
-import DocumentationPage from "../documentation/DocumentationPage";
 import { RadioWarning } from "../settings/RadioWarning";
 import { navigation, WorkspaceSidebar } from "./WorkspaceSidebar";
 import { streamUrl } from "./workspace-utils";
@@ -70,7 +69,7 @@ function getServerLocationSearch() {
 
 export default function DeviceWorkspace({ children }: { children: ReactNode }) {
     const pathname = usePathname();
-    const activeTab = navigation.find((item) => item.href === pathname)?.id ?? "dashboard";
+    const activeTab = navigation.find((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))?.id ?? "dashboard";
     const search = useSyncExternalStore(subscribeToLocation, getLocationSearch, getServerLocationSearch);
     const [compact, setCompact] = useState(false);
     const [selectedCameraId, setSelectedCameraId] = useState<string | null>(null);
@@ -286,7 +285,6 @@ export default function DeviceWorkspace({ children }: { children: ReactNode }) {
         </WorkspaceContext.Provider>
     );
 }
-
 export function DashboardRoute() {
     const workspace = useWorkspace();
     const stream = workspace.selectedCamera?.active && workspace.selectedCamera.id
@@ -351,8 +349,4 @@ export function MatchingRoute() {
             }}
         />
     );
-}
-
-export function DocumentationRoute() {
-    return <DocumentationPage />;
 }

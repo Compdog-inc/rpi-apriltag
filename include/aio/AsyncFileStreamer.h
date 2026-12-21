@@ -60,6 +60,8 @@ public:
         std::string_view url = req->getUrl();
 
         auto it = asyncFileReaders.find(url);
+        if (it == asyncFileReaders.end() && url.size() > 1 && url.back() == '/')
+            it = asyncFileReaders.find(url.substr(0, url.size() - 1));
         if (it == asyncFileReaders.end())
         {
             logger->error("Did not find file: {}", url);
@@ -90,6 +92,8 @@ public:
         std::string_view url = req->getUrl();
 
         auto it = asyncFileReaders.find(url);
+        if (it == asyncFileReaders.end() && url.size() > 1 && url.back() == '/')
+            it = asyncFileReaders.find(url.substr(0, url.size() - 1));
 
         if (it == asyncFileReaders.end())
         {

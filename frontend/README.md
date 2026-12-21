@@ -9,9 +9,13 @@ cmake --install build
 
 The export includes `public/field.jpg` as `web/field.jpg`. Its 1024 × 1024 image represents the 3.566414 m square field between pixels (18, 18) and (1006, 1006); the image margins extend beyond the field. CMake installation requires the export to exist. The Orange Pi image build creates the export on the host, so the host needs pnpm and the frontend dependencies installed.
 
+To build a flashable Orange Pi Zero 2W image, first provide a base `.img` in `build/orangepi-build/images/`, then run `sudo scripts/imgtool.sh build` to create the cache (around an hour and a half initially) and `sudo scripts/imgtool.sh package` to produce the image. Run `sudo scripts/imgtool.sh build -f` when frontend sources change. The tool requires root/sudo and Debian/Ubuntu with `apt`. Base images are available from the [Orange Pi Zero 2W official support page](http://www.orangepi.org/html/hardWare/computerAndMicrocontrollers/service-and-support/Orange-Pi-Zero-2W.html) and the [official Orange Pi Google Drive image folder](https://drive.google.com/drive/folders/1wW6y2XFpMrFkv1IKqw5lZ2Ly-DssASDd). See the image-tool documentation for cache and packaging options.
+
 The native process serves those files on port `5800`, hosts the MessagePack WebSocket at `/ws` on the same port, and provides the MJPEG stream on port `5801`. In development, run `pnpm --dir frontend dev`; the page connects to the WebSocket on port `5800`.
 
 The App Router exposes the dashboard, camera inventory, settings, matching, and documentation as separate routes. A shared workspace layout owns the persistent WebSocket connection and navigation.
+
+Documentation is authored as Markdown under `frontend/docs`, grouped by frontmatter. Next.js statically generates `/documentation` and nested documentation routes; `react-markdown` renders the content and `remark-gfm` enables tables and standard GitHub-flavored Markdown.
 
 Settings includes paged log history and a live log subscription over the same WebSocket; it does not use HTTP for logs or downloads. `getLogs` returns 100 lines per page, latest first, with byte cursors and an anchored end offset. `subscribeLogs` starts at the supplied cursor and `unsubscribeLogs` ends live updates. The viewer filters and searches locally; downloads assemble the complete current log file from the same pages. Factory reset removes camera and robot serial settings but retains logs.
 
