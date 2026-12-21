@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Icon, type IconName } from "./Icon";
+import { Icon, type IconName } from "../shared/Icon";
 import styles from "./WorkspaceSidebar.module.css";
 import connectionStyles from "./WorkspaceConnection.module.css";
 

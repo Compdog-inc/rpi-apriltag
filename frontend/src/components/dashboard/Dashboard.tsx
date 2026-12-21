@@ -3,19 +3,19 @@
 /* eslint-disable @next/next/no-img-element -- Live MJPEG streams must bypass Next's image optimizer. */
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import panelStyles from "./Panel.module.css";
+import panelStyles from "../shared/Panel.module.css";
 import dashboardLayoutStyles from "./DashboardLayout.module.css";
-import cameraHeaderStyles from "./CameraHeader.module.css";
-import cameraPreviewStyles from "./CameraPreview.module.css";
-import PoseViewer3D from "./PoseViewer3D";
-import { cameraDisplayName, identityTransform } from "./workspace-utils";
-import { Icon } from "./Icon";
-import { Panel } from "./Panel";
-import { CameraSettingsPanel } from "./CameraSettingsPanel";
-import { DetectionSettingsPanel } from "./DetectionSettingsPanel";
+import cameraHeaderStyles from "../camera/CameraHeader.module.css";
+import cameraPreviewStyles from "../camera/CameraPreview.module.css";
+import PoseViewer3D from "../pose/PoseViewer3D";
+import { cameraDisplayName, identityTransform } from "../workspace/workspace-utils";
+import { Icon } from "../shared/Icon";
+import { Panel } from "../shared/Panel";
+import { CameraSettingsPanel } from "../camera/CameraSettingsPanel";
+import { DetectionSettingsPanel } from "../camera/DetectionSettingsPanel";
 import { DetectedTargetsPanel } from "./DetectedTargetsPanel";
-import RenameCameraDialog from "./RenameCameraDialog";
-import type { CameraCalibration, CameraSettings, CameraState, DetectionSettings, DeviceState } from "../lib/device-protocol";
+import RenameCameraDialog from "../camera/RenameCameraDialog";
+import type { CameraCalibration, CameraSettings, CameraState, DetectionSettings, DeviceState } from "../../lib/device-protocol";
 
 export default function Dashboard({
     state,

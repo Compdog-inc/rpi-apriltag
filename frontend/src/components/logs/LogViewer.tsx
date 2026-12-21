@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import styles from "./LogViewer.module.css";
-import { Icon } from "./Icon";
+import { Icon } from "../shared/Icon";
 import { LogFilters, logLevel, type LogLevel } from "./LogFilters";
 
 export function LogProgress({ pages, total }: { pages: number; total: number }) {

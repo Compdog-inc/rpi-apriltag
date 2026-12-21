@@ -1,8 +1,8 @@
 "use client";
 
 import styles from "./LogViewer.module.css";
-import { Icon } from "./Icon";
-import { Toggle } from "./SettingControls";
+import { Icon } from "../shared/Icon";
+import { Toggle } from "../shared/SettingControls";
 
 export const logLevels = ["error", "warning", "info", "debug"] as const;
 export type LogLevel = typeof logLevels[number];

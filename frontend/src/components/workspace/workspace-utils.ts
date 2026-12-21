@@ -1,4 +1,4 @@
-import type { CameraState, Pose3D } from "../lib/device-protocol";
+import type { CameraState, Pose3D } from "../../lib/device-protocol";
 
 export function cameraDisplayName(camera: CameraState): string {
     return camera.displayName || camera.name;

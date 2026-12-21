@@ -24,7 +24,7 @@ test("atlas preserves tag pixels while adding a white two-pixel margin", () => {
             return canvas;
         },
     };
-    const file = fileURLToPath(new URL("../src/components/circle21h7.ts", import.meta.url));
+    const file = fileURLToPath(new URL("../src/components/pose/circle21h7.ts", import.meta.url));
     const code = ts.transpileModule(fs.readFileSync(file, "utf8"), {
         compilerOptions: { module: ts.ModuleKind.CommonJS },
     }).outputText;

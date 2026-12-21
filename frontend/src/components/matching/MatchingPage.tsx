@@ -2,11 +2,11 @@
 
 /* eslint-disable @next/next/no-img-element -- Live MJPEG streams must bypass Next's image optimizer. */
 import { useEffect, useState } from "react";
-import type { CameraPipelineState, CameraState, DeviceState } from "../lib/device-protocol";
-import { cameraDisplayName, streamUrl } from "./workspace-utils";
-import { Icon } from "./Icon";
-import { Metric } from "./WorkspaceStatus";
-import { Panel } from "./Panel";
+import type { CameraPipelineState, CameraState, DeviceState } from "../../lib/device-protocol";
+import { cameraDisplayName, streamUrl } from "../workspace/workspace-utils";
+import { Icon } from "../shared/Icon";
+import { Metric } from "../shared/WorkspaceStatus";
+import { Panel } from "../shared/Panel";
 import styles from "./MatchingPage.module.css";
 
 export interface MatchingPageProps {

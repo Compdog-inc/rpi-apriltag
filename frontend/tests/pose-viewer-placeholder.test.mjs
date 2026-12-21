@@ -4,7 +4,7 @@ import test from "node:test";
 import vm from "node:vm";
 import ts from "typescript";
 
-const source = fs.readFileSync(new URL("../src/components/PoseViewer3D.tsx", import.meta.url), "utf8");
+const source = fs.readFileSync(new URL("../src/components/pose/PoseViewer3D.tsx", import.meta.url), "utf8");
 const code = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
 }).outputText;

@@ -1,6 +1,6 @@
-import pageLayoutStyles from "./PageLayout.module.css";
+import pageLayoutStyles from "../shared/PageLayout.module.css";
 import styles from "./DocumentationPage.module.css";
-import { Panel } from "./Panel";
+import { Panel } from "../shared/Panel";
 
 export default function DocumentationPage() {
     return (

@@ -1,15 +1,15 @@
 "use client";
 
-import dashboardSettingsStyles from "./DashboardSettings.module.css";
-import { RangeSetting, SettingRow, Toggle } from "./SettingControls";
-import { Panel } from "./Panel";
-import { WaitingForState } from "./WorkspaceStatus";
-import { isSingleTagPoseAlgorithm } from "../lib/device-protocol";
+import dashboardSettingsStyles from "../dashboard/DashboardSettings.module.css";
+import { RangeSetting, SettingRow, Toggle } from "../shared/SettingControls";
+import { Panel } from "../shared/Panel";
+import { WaitingForState } from "../shared/WorkspaceStatus";
+import { isSingleTagPoseAlgorithm } from "../../lib/device-protocol";
 import { useState } from "react";
 import { CalibrationDialog } from "./CalibrationDialog";
 import cameraActions from "./CameraActions.module.css";
-import type { CameraCalibration } from "../lib/device-protocol";
-import type { DetectionSettings, DeviceState } from "../lib/device-protocol";
+import type { CameraCalibration } from "../../lib/device-protocol";
+import type { DetectionSettings, DeviceState } from "../../lib/device-protocol";
 
 export function DetectionSettingsPanel({ state, detectionSettings, enabled, onDetectionChange, onCalibrationSave }: {
     state: DeviceState | null;

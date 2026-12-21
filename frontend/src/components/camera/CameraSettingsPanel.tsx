@@ -1,12 +1,12 @@
 "use client";
 
-import settingControlsStyles from "./SettingControls.module.css";
-import dashboardSettingsStyles from "./DashboardSettings.module.css";
-import { NumericInput, RangeSetting, SettingRow, Toggle } from "./SettingControls";
-import { Panel } from "./Panel";
-import { WaitingForState } from "./WorkspaceStatus";
+import settingControlsStyles from "../shared/SettingControls.module.css";
+import dashboardSettingsStyles from "../dashboard/DashboardSettings.module.css";
+import { NumericInput, RangeSetting, SettingRow, Toggle } from "../shared/SettingControls";
+import { Panel } from "../shared/Panel";
+import { WaitingForState } from "../shared/WorkspaceStatus";
 import { StreamSettingsPanel } from "./StreamSettingsPanel";
-import type { CameraSettings, DeviceState, Pose3D } from "../lib/device-protocol";
+import type { CameraSettings, DeviceState, Pose3D } from "../../lib/device-protocol";
 
 export function CameraSettingsPanel({ state, cameraSettings, cameraEnabled, onCameraChange, robotToCamera }: {
     state: DeviceState | null;

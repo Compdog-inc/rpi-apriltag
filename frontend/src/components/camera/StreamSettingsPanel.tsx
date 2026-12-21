@@ -1,7 +1,7 @@
 "use client";
 
-import { SettingRow } from "./SettingControls";
-import type { CameraSettings, StreamSettings } from "../lib/device-protocol";
+import { SettingRow } from "../shared/SettingControls";
+import type { CameraSettings, StreamSettings } from "../../lib/device-protocol";
 
 export function StreamSettingsPanel({ settings, disabled, onChange }: {
     settings: CameraSettings;

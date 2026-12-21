@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import renameCameraDialogStyles from "./RenameCameraDialog.module.css";
 import cameraActionsStyles from "./CameraActions.module.css";
-import { cameraDisplayName } from "./workspace-utils";
-import type { CameraState } from "../lib/device-protocol";
+import { cameraDisplayName } from "../workspace/workspace-utils";
+import type { CameraState } from "../../lib/device-protocol";
 
 export default function RenameCameraDialog({
     camera,

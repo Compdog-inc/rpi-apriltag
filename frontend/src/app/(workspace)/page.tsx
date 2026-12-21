@@ -1,4 +1,4 @@
-import { DashboardRoute } from "../../components/DeviceWorkspace";
+import { DashboardRoute } from "../../components/workspace/DeviceWorkspace";
 export const metadata = { title: "Goatvision - Dashboard" };
 
 export default function HomePage() {

@@ -1,18 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import pageLayoutStyles from "./PageLayout.module.css";
-import metricStyles from "./Metric.module.css";
+import pageLayoutStyles from "../shared/PageLayout.module.css";
+import metricStyles from "../shared/Metric.module.css";
 import styles from "./SettingsPage.module.css";
 import { MetricHistoryGraph } from "./MetricHistoryGraph";
-import { formatSystemMetric, formatUptime } from "./workspace-utils";
-import { Metric, WaitingForState } from "./WorkspaceStatus";
-import { Panel } from "./Panel";
-import { SettingRow, Toggle } from "./SettingControls";
-import { useLogTransfer } from "../lib/use-log-transfer";
-import { downloadLogLines } from "../lib/log-download";
-import { LogViewer } from "./LogViewer";
-import type { ClientRequest, DeviceState, ServerMessage } from "../lib/device-protocol";
+import { formatSystemMetric, formatUptime } from "../workspace/workspace-utils";
+import { Metric, WaitingForState } from "../shared/WorkspaceStatus";
+import { Panel } from "../shared/Panel";
+import { SettingRow, Toggle } from "../shared/SettingControls";
+import { useLogTransfer } from "../../lib/use-log-transfer";
+import { downloadLogLines } from "../../lib/log-download";
+import { LogViewer } from "../logs/LogViewer";
+import type { ClientRequest, DeviceState, ServerMessage } from "../../lib/device-protocol";
 
 export default function SettingsPage({
     state,

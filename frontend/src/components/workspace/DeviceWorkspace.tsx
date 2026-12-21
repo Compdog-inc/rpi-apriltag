@@ -5,21 +5,21 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyn
 import workspaceLayoutStyles from "./WorkspaceLayout.module.css";
 import workspaceSidebarStyles from "./WorkspaceSidebar.module.css";
 import workspaceConnectionStyles from "./WorkspaceConnection.module.css";
-import Dashboard from "./Dashboard";
-import SettingsPage from "./SettingsPage";
-import MatchingPage from "./MatchingPage";
-import DocumentationPage from "./DocumentationPage";
-import { RadioWarning } from "./RadioWarning";
+import Dashboard from "../dashboard/Dashboard";
+import SettingsPage from "../settings/SettingsPage";
+import MatchingPage from "../matching/MatchingPage";
+import DocumentationPage from "../documentation/DocumentationPage";
+import { RadioWarning } from "../settings/RadioWarning";
 import { navigation, WorkspaceSidebar } from "./WorkspaceSidebar";
 import { streamUrl } from "./workspace-utils";
-import { useDeviceSocket } from "../lib/use-device-socket";
+import { useDeviceSocket } from "../../lib/use-device-socket";
 import type {
     CameraSettings,
     CameraPipelineState,
     CameraState,
     DetectionSettings,
     DeviceState,
-} from "../lib/device-protocol";
+} from "../../lib/device-protocol";
 
 interface WorkspaceValue {
     state: DeviceState | null;

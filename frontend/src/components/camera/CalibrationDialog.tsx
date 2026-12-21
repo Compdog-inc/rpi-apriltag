@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import styles from "./RenameCameraDialog.module.css";
 import actions from "./CameraActions.module.css";
 import calibrationStyles from "./CalibrationDialog.module.css";
-import type { CameraCalibration } from "../lib/device-protocol";
+import type { CameraCalibration } from "../../lib/device-protocol";
 
 export function CalibrationDialog({ calibration, onSave, onClose }: {
     calibration: CameraCalibration | null | undefined;

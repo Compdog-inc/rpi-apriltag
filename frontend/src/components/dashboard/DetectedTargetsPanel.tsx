@@ -1,12 +1,12 @@
 "use client";
 
-import panelStyles from "./Panel.module.css";
+import panelStyles from "../shared/Panel.module.css";
 import detectedTargetsStyles from "./DetectedTargets.module.css";
-import { Icon } from "./Icon";
-import { Metric } from "./WorkspaceStatus";
-import { Panel } from "./Panel";
-import { formatSystemMetric, formatTargetPose } from "./workspace-utils";
-import type { DetectionSettings, DeviceState } from "../lib/device-protocol";
+import { Icon } from "../shared/Icon";
+import { Metric } from "../shared/WorkspaceStatus";
+import { Panel } from "../shared/Panel";
+import { formatSystemMetric, formatTargetPose } from "../workspace/workspace-utils";
+import type { DetectionSettings, DeviceState } from "../../lib/device-protocol";
 
 export function DetectedTargetsPanel({ state, detectionSettings }: {
     state: DeviceState | null;
