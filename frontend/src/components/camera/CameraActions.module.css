@@ -24,7 +24,6 @@
 }
 
 @media (max-width: 700px) {
-
     .cameraAction {
         margin-left: auto;
     }
@@ -45,4 +44,11 @@
 
 .cameraDetailsAction:hover {
     background: #3a3a3a;
+}
+
+.cameraDetailsAction:disabled {
+    color: #7c8791;
+    border-color: #38414a;
+    background: #222a32;
+    cursor: not-allowed;
 }
