@@ -67,6 +67,7 @@ namespace camera_preferences
             {"name", device.name},
             {"path", device.path},
             {"modes", std::move(modes)},
+            {"controlRanges", cameraControlRangesToJson(device.controlRanges)},
         };
     }
 
@@ -82,9 +83,12 @@ namespace camera_preferences
             .backlightCompensationControl = "",
             .brightnessControl = "",
             .gainControl = "",
+            .controlRanges = {},
         };
         for (const nlohmann::json &mode : value.at("modes"))
             device.supportedModes.push_back(modeFromJson(mode));
+        if (value.contains("controlRanges"))
+            device.controlRanges = cameraControlRangesFromJson(value.at("controlRanges"));
         return device;
     }
 
@@ -181,9 +185,9 @@ namespace camera_preferences
                 const nlohmann::json camera = item.value("settings", nlohmann::json::object());
                 saved.modeIndex = camera.value("modeIndex", uint8_t{0});
                 saved.autoExposure = camera.value("autoExposure", true);
-                saved.exposure = camera.value("exposure", int16_t{-9});
-                saved.brightness = camera.value("brightness", int16_t{0});
-                saved.gain = camera.value("gain", int16_t{0});
+                saved.exposure = camera.value("exposure", int32_t{-9});
+                saved.brightness = camera.value("brightness", int32_t{0});
+                saved.gain = camera.value("gain", int32_t{0});
                 saved.backlightCompensation = static_cast<BacklightCompensation>(
                     camera.value("backlightCompensation", uint8_t{0}));
                 if (camera.contains("robotToCamera"))
@@ -348,11 +352,17 @@ namespace camera_preferences
                                 : static_cast<int>(next.device.supportedModes.size() - 1);
         next.modeIndex = static_cast<uint8_t>(readInteger(settings, "modeIndex", next.modeIndex, 0, std::min(maxMode, 255)));
         next.autoExposure = readBoolean(settings, "autoExposure", next.autoExposure);
-        next.exposure = static_cast<int16_t>(readInteger(settings, "exposure", next.exposure, -13, 0));
-        next.brightness = static_cast<int16_t>(readInteger(settings, "brightness", next.brightness, -100, 100));
-        next.gain = static_cast<int16_t>(readInteger(settings, "gain", next.gain, 0, 100));
+        const auto &ranges = next.device.controlRanges;
+        next.exposure = readInteger(settings, "exposure", next.exposure,
+            ranges.exposure ? ranges.exposure->minimum : -32768, ranges.exposure ? ranges.exposure->maximum : 32767);
+        next.brightness = readInteger(settings, "brightness", next.brightness,
+            ranges.brightness ? ranges.brightness->minimum : -32768, ranges.brightness ? ranges.brightness->maximum : 32767);
+        next.gain = readInteger(settings, "gain", next.gain,
+            ranges.gain ? ranges.gain->minimum : -32768, ranges.gain ? ranges.gain->maximum : 32767);
         next.backlightCompensation = static_cast<BacklightCompensation>(
-            readInteger(settings, "backlightCompensation", static_cast<int>(next.backlightCompensation), 0, 2));
+            readInteger(settings, "backlightCompensation", static_cast<int>(next.backlightCompensation),
+                ranges.backlightCompensation ? ranges.backlightCompensation->minimum : 0,
+                ranges.backlightCompensation ? ranges.backlightCompensation->maximum : 2));
         if (settings.contains("robotToCamera"))
             next.robotToCamera = robotToCameraFromJson(settings.at("robotToCamera"), next.robotToCamera);
         if (settings.contains("calibration"))

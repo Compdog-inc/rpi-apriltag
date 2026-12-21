@@ -60,6 +60,25 @@ namespace
         return result;
     }
 
+    std::optional<CameraControlRange> controlRange(int descriptor, uint32_t id)
+    {
+        v4l2_queryctrl control{};
+        control.id = id;
+        if (xioctl(descriptor, VIDIOC_QUERYCTRL, &control) < 0 ||
+            (control.flags & (V4L2_CTRL_FLAG_DISABLED | V4L2_CTRL_FLAG_READ_ONLY)) ||
+            control.minimum > control.maximum)
+            return std::nullopt;
+        return CameraControlRange{control.minimum, control.maximum, std::max(1, static_cast<int>(control.step))};
+    }
+
+    CameraControlRanges cameraControlRanges(int descriptor)
+    {
+        return {controlRange(descriptor, V4L2_CID_EXPOSURE_ABSOLUTE),
+                controlRange(descriptor, V4L2_CID_BRIGHTNESS),
+                controlRange(descriptor, V4L2_CID_GAIN),
+                controlRange(descriptor, V4L2_CID_BACKLIGHT_COMPENSATION)};
+    }
+
     std::string stableCameraId(const std::string &identity)
     {
         uint64_t hash = 14695981039346656037ull;
@@ -313,6 +332,7 @@ namespace platform
 
             std::vector<CameraMode> modes = enumerateModes(
                 descriptor, singlePlane ? V4L2_BUF_TYPE_VIDEO_CAPTURE : V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE);
+            const auto ranges = cameraControlRanges(descriptor);
             close(descriptor);
 
             devices.push_back({
@@ -325,6 +345,7 @@ namespace platform
                 .backlightCompensationControl = "",
                 .brightnessControl = "",
                 .gainControl = "",
+                .controlRanges = ranges,
             });
         }
         return devices;
@@ -391,13 +412,7 @@ namespace platform
                      settings.device.path, capture.get(cv::CAP_PROP_FRAME_WIDTH),
                      capture.get(cv::CAP_PROP_FRAME_HEIGHT), capture.get(cv::CAP_PROP_FPS),
                      static_cast<unsigned>(capture.get(cv::CAP_PROP_FOURCC)));
-        logger->trace("Setting AUTO_EXPOSURE to {}", settings.autoExposure ? 3.0 : 1.0);
-        capture.set(cv::CAP_PROP_AUTO_EXPOSURE, settings.autoExposure ? 3.0 : 1.0);
-        if (!settings.autoExposure)
-        {
-            logger->trace("Setting EXPOSURE to {}", settings.exposure);
-            capture.set(cv::CAP_PROP_EXPOSURE, settings.exposure);
-        }
+        applyAutoExposure(capture, settings.autoExposure, settings.exposure);
         logger->trace("Setting BRIGHTNESS to {}", settings.brightness);
         capture.set(cv::CAP_PROP_BRIGHTNESS, settings.brightness);
         logger->trace("Setting GAIN to {}", settings.gain);
@@ -417,15 +432,25 @@ namespace platform
         };
 
         if (current.autoExposure != updated.autoExposure)
-            set(cv::CAP_PROP_AUTO_EXPOSURE, updated.autoExposure ? 3.0 : 1.0);
+            applied = applyAutoExposure(capture, updated.autoExposure, updated.exposure) && applied;
         if (!updated.autoExposure &&
-            (current.autoExposure || current.exposure != updated.exposure))
+            (!current.autoExposure && current.exposure != updated.exposure))
             set(cv::CAP_PROP_EXPOSURE, updated.exposure);
         if (current.brightness != updated.brightness)
             set(cv::CAP_PROP_BRIGHTNESS, updated.brightness);
         if (current.gain != updated.gain)
             set(cv::CAP_PROP_GAIN, updated.gain);
         return applied;
+    }
+
+    bool applyAutoExposure(cv::VideoCapture &capture, bool enabled, int32_t exposure)
+    {
+        bool ok = capture.set(cv::CAP_PROP_AUTO_EXPOSURE, enabled ? 3.0 : 1.0);
+        if (enabled && !ok)
+            ok = capture.set(cv::CAP_PROP_AUTO_EXPOSURE, 0.0);
+        if (!enabled && ok)
+            ok = capture.set(cv::CAP_PROP_EXPOSURE, exposure);
+        return ok;
     }
 
     bool isRadioSwitchEnabled()

@@ -13,9 +13,11 @@ std::vector<StreamSize> streamResolutions(int width, int height)
     for (int divisor = 1; divisor <= 65536; divisor *= 2)
     {
         const int w = width / divisor, h = height / divisor;
-        if (w < 320 || h < 240)
+        if (w <= 0 || h <= 0)
             break;
         result.push_back({w, h, divisor});
+        if (w <= 320 || h <= 240)
+            break;
     }
     if (result.empty())
         result.push_back({width, height, 1});

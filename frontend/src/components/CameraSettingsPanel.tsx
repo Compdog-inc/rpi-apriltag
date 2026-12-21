@@ -20,6 +20,12 @@ export function CameraSettingsPanel({ state, cameraSettings, cameraEnabled, onCa
         pitch: robotToCamera.pitch * 180 / Math.PI,
         yaw: robotToCamera.yaw * 180 / Math.PI,
     };
+    const ranges = cameraSettings?.controlRanges;
+    const backlight = ranges?.backlightCompensation;
+    const backlightOptions = backlight
+        ? Array.from({ length: Math.min(256, Math.floor((backlight.maximum - backlight.minimum) / backlight.step) + 1) },
+            (_, index) => backlight.minimum + index * backlight.step)
+        : [0, 1, 2];
     return (
         <Panel title="Camera input">
             {cameraSettings ? (
@@ -35,24 +41,27 @@ export function CameraSettingsPanel({ state, cameraSettings, cameraEnabled, onCa
                     <RangeSetting
                         label="Exposure"
                         value={cameraSettings.exposure}
-                        min={-13}
-                        max={0}
+                        min={ranges?.exposure?.minimum ?? -13}
+                        max={ranges?.exposure?.maximum ?? 0}
+                        step={ranges?.exposure?.step ?? 1}
                         disabled={!cameraEnabled || cameraSettings.autoExposure}
                         onChange={(value) => onCameraChange({ exposure: value })}
                     />
                     <RangeSetting
                         label="Brightness"
                         value={cameraSettings.brightness}
-                        min={-100}
-                        max={100}
+                        min={ranges?.brightness?.minimum ?? -100}
+                        max={ranges?.brightness?.maximum ?? 100}
+                        step={ranges?.brightness?.step ?? 1}
                         disabled={!cameraEnabled}
                         onChange={(value) => onCameraChange({ brightness: value })}
                     />
                     <RangeSetting
                         label="Camera gain"
                         value={cameraSettings.gain}
-                        min={0}
-                        max={100}
+                        min={ranges?.gain?.minimum ?? 0}
+                        max={ranges?.gain?.maximum ?? 100}
+                        step={ranges?.gain?.step ?? 1}
                         disabled={!cameraEnabled}
                         onChange={(value) => onCameraChange({ gain: value })}
                     />
@@ -63,9 +72,9 @@ export function CameraSettingsPanel({ state, cameraSettings, cameraEnabled, onCa
                             disabled={!cameraEnabled}
                             onChange={(event) => onCameraChange({ backlightCompensation: Number(event.currentTarget.value) })}
                         >
-                            <option value={0}>Off</option>
-                            <option value={1}>Low</option>
-                            <option value={2}>High</option>
+                            {backlightOptions.map((value) => <option key={value} value={value}>
+                                {value === 0 ? "Off" : value === 1 ? "Low" : value === 2 ? "High" : value}
+                            </option>)}
                         </select>
                     </SettingRow>
                     <SettingRow label="Capture mode">

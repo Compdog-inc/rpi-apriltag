@@ -17,6 +17,9 @@ export interface CameraSettings {
     stream?: StreamSettings;
     streamResolutions?: { width: number; height: number; divisor: number }[];
     streamFrameRates?: number[];
+    controlRanges?: Partial<Record<"exposure" | "brightness" | "gain" | "backlightCompensation", {
+        minimum: number; maximum: number; step: number;
+    }>>;
 }
 
 export interface CameraCalibration {
@@ -49,6 +52,14 @@ function isStreamSettings(value: unknown): value is StreamSettings {
         Number(value.orientation) >= 0 && Number(value.orientation) <= 3 &&
         Number.isInteger(value.resolutionDivisor) && Number(value.resolutionDivisor) >= 1 &&
         Number.isInteger(value.fps) && Number(value.fps) >= 0;
+}
+
+function isControlRanges(value: unknown): boolean {
+    if (!isRecord(value)) return false;
+    return Object.entries(value).every(([name, range]) =>
+        ["exposure", "brightness", "gain", "backlightCompensation"].includes(name) &&
+        isRecord(range) && isFiniteNumber(range.minimum) && isFiniteNumber(range.maximum) &&
+        range.minimum <= range.maximum && isFiniteNumber(range.step) && range.step > 0);
 }
 
 export interface DetectionSettings {
@@ -337,6 +348,7 @@ function isCameraState(value: unknown): value is CameraState {
         isFiniteNumber(settings.brightness) &&
         isFiniteNumber(settings.gain) &&
         isFiniteNumber(settings.backlightCompensation) &&
+        (!("controlRanges" in settings) || isControlRanges(settings.controlRanges)) &&
         (!("calibration" in settings) || settings.calibration === null || isCameraCalibration(settings.calibration)) &&
         (!("stream" in settings) || isStreamSettings(settings.stream)) &&
         (!("streamResolutions" in settings) || (Array.isArray(settings.streamResolutions) &&
@@ -398,6 +410,7 @@ export function isSettingsExport(value: unknown): value is SettingsExport {
                 isFiniteNumber(camera.settings.brightness) &&
                 isFiniteNumber(camera.settings.gain) &&
                 isFiniteNumber(camera.settings.backlightCompensation) &&
+                (!("controlRanges" in camera.settings) || isControlRanges(camera.settings.controlRanges)) &&
                 (!("calibration" in camera.settings) || camera.settings.calibration === null ||
                     isCameraCalibration(camera.settings.calibration)) &&
                 (!("stream" in camera.settings) || isStreamSettings(camera.settings.stream)) &&

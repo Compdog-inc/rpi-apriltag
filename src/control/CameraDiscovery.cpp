@@ -149,9 +149,13 @@ bool DeviceController::updateDiscoveredCamera(const CameraDevice &device, const 
     const std::string previousDevice = camera_preferences::deviceToJson(saved.device).dump();
     CameraDevice updatedDevice = device;
     updatedDevice.id = id;
+    updatedDevice.controlRanges = saved.device.controlRanges;
+    updatedDevice.controlRanges.merge(device.controlRanges);
+    bool changed = saved.physicalId != device.id;
+    if (updatedDevice.controlRanges != saved.device.controlRanges)
+        changed = true;
     if (updatedDevice.supportedModes.empty() && !saved.device.supportedModes.empty())
         updatedDevice.supportedModes = saved.device.supportedModes;
-    bool changed = saved.physicalId != device.id;
     if (!updatedDevice.supportedModes.empty() && saved.modeIndex >= updatedDevice.supportedModes.size())
     {
         saved.modeIndex = 0;
@@ -159,6 +163,22 @@ bool DeviceController::updateDiscoveredCamera(const CameraDevice &device, const 
     }
     saved.physicalId = device.id;
     saved.device = updatedDevice;
+    const auto &ranges = saved.device.controlRanges;
+    const int exposure = cameraControlValue(saved.exposure, ranges.exposure, -32768, 32767);
+    const int brightness = cameraControlValue(saved.brightness, ranges.brightness, -32768, 32767);
+    const int gain = cameraControlValue(saved.gain, ranges.gain, -32768, 32767);
+    const int backlight = cameraControlValue(static_cast<int>(saved.backlightCompensation),
+        ranges.backlightCompensation, 0, 2);
+    const bool controlsChanged = saved.exposure != exposure || saved.brightness != brightness || saved.gain != gain ||
+        static_cast<int>(saved.backlightCompensation) != backlight;
+    if (controlsChanged)
+    {
+        saved.exposure = exposure;
+        saved.brightness = brightness;
+        saved.gain = gain;
+        saved.backlightCompensation = static_cast<BacklightCompensation>(backlight);
+        changed = true;
+    }
     if (!updatedDevice.supportedModes.empty() &&
         saved.modeIndex >= updatedDevice.supportedModes.size())
     {
@@ -188,6 +208,8 @@ bool DeviceController::updateDiscoveredCamera(const CameraDevice &device, const 
     {
         auto &camera = dynamic_cast<CameraPipeline &>(*pipeline->second);
         camera.updateDevice(updatedDevice);
+        if (controlsChanged)
+            camera.setCameraSettings(camera_preferences::makeCameraSettings(saved));
         camera.setStreamSettings(saved.stream);
     }
     return changed;

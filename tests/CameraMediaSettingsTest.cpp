@@ -14,8 +14,14 @@ int main()
     assert(!cameraCalibrationFromJson(nullptr));
     try { cameraCalibrationFromJson({{"fx", 0}}); assert(false); }
     catch (const std::exception &) {}
-    assert(streamResolutions(1280, 720).size() == 2);
+    const auto wide = streamResolutions(1280, 720);
+    assert(wide.size() == 3 && wide.back().width == 320 && wide.back().height == 180);
     assert(streamResolutions(640, 480).size() == 2);
+    assert(streamResolutions(320, 240).size() == 1);
+    assert(streamResolutions(320, 180).size() == 1);
+    assert(streamResolutions(160, 120).size() == 1);
+    const auto odd = streamResolutions(800, 600);
+    assert(odd.size() == 3 && odd.back().width == 200 && odd.back().height == 150);
     assert(streamFrameRates(24) == std::vector<int>({15, 24}));
     assert(streamFrameRates(60) == std::vector<int>({15, 30, 60}));
     assert(boundedStreamSettings({0, 4, 60}, 640, 480, 24) == StreamSettings({0, 1, 0}));

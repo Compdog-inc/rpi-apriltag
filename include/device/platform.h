@@ -31,6 +31,7 @@ namespace platform
     bool applyCameraSettings(cv::VideoCapture &capture,
                              const CameraSettings &current,
                              const CameraSettings &updated);
+    bool applyAutoExposure(cv::VideoCapture &capture, bool enabled, int32_t exposure);
 
     bool isRadioSwitchEnabled();
     void setupAccessPoint();

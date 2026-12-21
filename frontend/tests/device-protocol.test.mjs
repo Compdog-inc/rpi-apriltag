@@ -131,11 +131,15 @@ test("camera calibration and stream settings validate without breaking legacy st
     const camera = {
         device: { id: "camera", name: "Camera" }, active: true,
         settings: { modeIndex: 0, autoExposure: true, exposure: 0, brightness: 0, gain: 0, backlightCompensation: 0,
-            calibration, stream: { orientation: 3, resolutionDivisor: 2, fps: 15 } },
+            calibration, stream: { orientation: 3, resolutionDivisor: 2, fps: 15 },
+            controlRanges: { exposure: { minimum: -8, maximum: 2, step: 1 } } },
         detection: { tagIds: [], decimate: 1, blur: 0, threads: 4, decisionMargin: 30, refineEdges: true },
     };
     assert.equal(exports.isSettingsExport({ version: 1, cameras: [camera] }), true);
     camera.settings.stream.orientation = 4;
+    assert.equal(exports.isSettingsExport({ version: 1, cameras: [camera] }), false);
+    camera.settings.stream.orientation = 3;
+    camera.settings.controlRanges.exposure.step = 0;
     assert.equal(exports.isSettingsExport({ version: 1, cameras: [camera] }), false);
 });
 

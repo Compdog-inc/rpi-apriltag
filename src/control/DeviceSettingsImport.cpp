@@ -172,7 +172,10 @@ void DeviceController::importArchive(const std::vector<uint8_t> &archive)
                 auto next = value;
                 const auto &current = preferences.at(id);
                 if (current.device.id == value.device.id && !current.device.supportedModes.empty())
+                {
                     next.device = current.device;
+                    next.device.controlRanges.merge(value.device.controlRanges);
+                }
                 applyImportedPreferences(id, next);
             }
             else

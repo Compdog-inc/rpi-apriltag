@@ -73,6 +73,8 @@ void Camera::start()
         return;
     auto state = capture;
     state->frames.reset();
+    initialSettingsApplied = false;
+    initialSettingsWarned = false;
     state->worker = std::thread([state, logger = logger]
     {
         state->frames.run([state, logger]
@@ -111,7 +113,18 @@ std::optional<CameraFrame> Camera::getNewFrame(std::chrono::milliseconds timeout
         retrieved = false;
         try
         {
-            return retrieve();
+            if (!retrieve())
+                return false;
+            if (!initialSettingsApplied)
+            {
+                initialSettingsApplied = platform::applyAutoExposure(capture->cap, settings.autoExposure, settings.exposure);
+                if (!initialSettingsApplied && !initialSettingsWarned)
+                {
+                    logger->warn("Could not reapply auto exposure after the first frame for camera '{}'", settings.device.name);
+                    initialSettingsWarned = true;
+                }
+            }
+            return true;
         }
         catch (const cv::Exception &error)
         {

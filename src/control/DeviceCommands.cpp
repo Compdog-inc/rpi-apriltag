@@ -152,11 +152,17 @@ void DeviceController::setCameraSettings(CameraPreferences &saved, CameraPipelin
     next.modeIndex = static_cast<uint8_t>(readInteger(
         settings, "modeIndex", next.modeIndex, 0, modes.empty() ? 255 : static_cast<int>(modes.size()) - 1));
     next.autoExposure = readBoolean(settings, "autoExposure", next.autoExposure);
-    next.exposure = static_cast<int16_t>(readInteger(settings, "exposure", next.exposure, -13, 0));
-    next.brightness = static_cast<int16_t>(readInteger(settings, "brightness", next.brightness, -100, 100));
-    next.gain = static_cast<int16_t>(readInteger(settings, "gain", next.gain, 0, 100));
+    const auto &ranges = saved.device.controlRanges;
+    next.exposure = readInteger(settings, "exposure", next.exposure,
+        ranges.exposure ? ranges.exposure->minimum : -32768, ranges.exposure ? ranges.exposure->maximum : 32767);
+    next.brightness = readInteger(settings, "brightness", next.brightness,
+        ranges.brightness ? ranges.brightness->minimum : -32768, ranges.brightness ? ranges.brightness->maximum : 32767);
+    next.gain = readInteger(settings, "gain", next.gain,
+        ranges.gain ? ranges.gain->minimum : -32768, ranges.gain ? ranges.gain->maximum : 32767);
     next.backlightCompensation = static_cast<BacklightCompensation>(readInteger(
-        settings, "backlightCompensation", static_cast<uint8_t>(next.backlightCompensation), 0, 2));
+        settings, "backlightCompensation", static_cast<uint8_t>(next.backlightCompensation),
+        ranges.backlightCompensation ? ranges.backlightCompensation->minimum : 0,
+        ranges.backlightCompensation ? ranges.backlightCompensation->maximum : 2));
     auto calibration = saved.calibration;
     if (settings.contains("calibration"))
     {

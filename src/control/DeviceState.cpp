@@ -104,6 +104,7 @@ namespace
             {"robotToCamera", robotToCameraToJson(saved.robotToCamera)},
             {"calibration", cameraCalibrationToJson(saved.calibration)},
             {"stream", streamSettingsToJson(saved.stream)},
+            {"controlRanges", cameraControlRangesToJson(saved.device.controlRanges)},
         };
         if (!saved.device.supportedModes.empty() && current.modeIndex < saved.device.supportedModes.size())
         {

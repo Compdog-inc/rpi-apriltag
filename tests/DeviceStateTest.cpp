@@ -59,6 +59,8 @@ int main()
     inactive.tagIds = {8, 2};
     inactive.detection.poseEstimation = true;
     inactive.calibration = CameraCalibration{500, 501, 320, 240, {0.1, 0, 0, 0, 0, 0, 0, 0}, 640, 480};
+    inactive.device.controlRanges.exposure = CameraControlRange{-8, 2, 1};
+    inactive.device.controlRanges.brightness = CameraControlRange{0, 255, 5};
     inactive.stream = {2, 2, 15};
     inactive.detection.singleTagPoseAlgorithm = "averagePose";
     inactive.robotToCamera = Transform3d(
@@ -81,6 +83,8 @@ int main()
     assert(loaded.at("a").detection.singleTagPoseAlgorithm == "averagePose");
     assert(loaded.at("a").robotToCamera == inactive.robotToCamera);
     assert(loaded.at("a").calibration->fx == 500 && loaded.at("a").stream.fps == 15);
+    assert(loaded.at("a").device.controlRanges.exposure->minimum == -8);
+    assert(loaded.at("a").device.controlRanges.brightness->step == 5);
     assert(loaded.at("a").detection.poseEstimation);
 
     const auto layout = ApriltagFieldLayout::create2027OverrideFieldLayout();
@@ -103,6 +107,7 @@ int main()
     assert(state["cameras"][1]["camera"]["displayName"] == "Rear");
     assert(state["cameras"][1]["camera"]["settings"]["calibration"]["fx"] == 500);
     assert(state["cameras"][1]["camera"]["settings"]["stream"]["orientation"] == 2);
+    assert(state["cameras"][1]["camera"]["settings"]["controlRanges"]["exposure"]["minimum"] == -8);
     assert(state["cameras"][1]["camera"]["settings"]["streamFrameRates"] == nlohmann::json::array({15, 30}));
     assert(state["vision"]["settings"]["tagIds"] == nlohmann::json::array({2, 8}));
     assert(state["metrics"]["fps"] == 20.0 && state["metrics"]["latencyMs"] == 5.0);

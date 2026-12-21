@@ -39,6 +39,7 @@ namespace platform
     }
     cv::VideoCapture createVideoCapture(const CameraSettings &) { return {}; }
     bool applyCameraSettings(cv::VideoCapture &, const CameraSettings &, const CameraSettings &) { return false; }
+    bool applyAutoExposure(cv::VideoCapture &, bool, int32_t) { return true; }
 }
 
 int main(int argc, char **argv)

@@ -23,9 +23,9 @@ struct CameraPreferences
     StreamSettings stream;
     uint8_t modeIndex = 0;
     bool autoExposure = true;
-    int16_t exposure = -9;
-    int16_t brightness = 0;
-    int16_t gain = 0;
+    int32_t exposure = -9;
+    int32_t brightness = 0;
+    int32_t gain = 0;
     BacklightCompensation backlightCompensation = BacklightCompensation::OFF;
     ApriltagDetectorSettings detection;
     std::unordered_set<uint8_t> tagIds;

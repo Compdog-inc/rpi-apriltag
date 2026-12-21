@@ -6,6 +6,7 @@
 #include <opencv2/opencv.hpp>
 #include "logger.h"
 #include "device/CameraFrameGrabber.h"
+#include "device/CameraControlRanges.h"
 
 enum class CameraFormat : uint8_t
 {
@@ -49,6 +50,7 @@ struct CameraDevice
     std::string backlightCompensationControl;
     std::string brightnessControl;
     std::string gainControl;
+    CameraControlRanges controlRanges;
 };
 
 struct CameraSettings
@@ -57,10 +59,10 @@ struct CameraSettings
 
     uint8_t modeIndex;
     bool autoExposure;
-    int16_t exposure;
+    int32_t exposure;
     BacklightCompensation backlightCompensation;
-    int16_t brightness;
-    int16_t gain;
+    int32_t brightness;
+    int32_t gain;
 
     const CameraMode &getMode() const
     {
@@ -115,6 +117,8 @@ private:
     uint16_t height;
 
     bool retrieved = false;
+    bool initialSettingsApplied = false;
+    bool initialSettingsWarned = false;
 
     std::shared_ptr<spdlog::logger> logger = Logger::get("Camera");
 };

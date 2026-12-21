@@ -5,6 +5,7 @@
 #include <ws2tcpip.h>
 #include <windows.h>
 #include <dshow.h>
+#include <strmif.h>
 #include <dvdmedia.h>
 #include <iphlpapi.h>
 #include <netioapi.h>
@@ -66,6 +67,56 @@ namespace
         if (mediaType->pUnk != nullptr)
             mediaType->pUnk->Release();
         CoTaskMemFree(mediaType);
+    }
+
+    CameraControlRanges cameraControlRanges(IMoniker *moniker)
+    {
+        CameraControlRanges result;
+        IBaseFilter *filter = nullptr;
+        if (FAILED(moniker->BindToObject(nullptr, nullptr, IID_IBaseFilter, reinterpret_cast<void **>(&filter))))
+            return result;
+        const auto query = [&](IUnknown *source)
+        {
+            IAMCameraControl *camera = nullptr;
+            if (SUCCEEDED(source->QueryInterface(IID_IAMCameraControl, reinterpret_cast<void **>(&camera))))
+            {
+                long min = 0, max = 0, step = 0, value = 0, flags = 0;
+                if (SUCCEEDED(camera->GetRange(CameraControl_Exposure, &min, &max, &step, &value, &flags)) && min <= max)
+                    result.exposure = CameraControlRange{static_cast<int>(min), static_cast<int>(max), std::max(1, static_cast<int>(step))};
+                camera->Release();
+            }
+            IAMVideoProcAmp *amp = nullptr;
+            if (SUCCEEDED(source->QueryInterface(IID_IAMVideoProcAmp, reinterpret_cast<void **>(&amp))))
+            {
+                const auto range = [&](long property, std::optional<CameraControlRange> &target)
+                {
+                    long min = 0, max = 0, step = 0, value = 0, flags = 0;
+                    if (SUCCEEDED(amp->GetRange(property, &min, &max, &step, &value, &flags)) && min <= max)
+                        target = CameraControlRange{static_cast<int>(min), static_cast<int>(max), std::max(1, static_cast<int>(step))};
+                };
+                range(VideoProcAmp_Brightness, result.brightness);
+                range(VideoProcAmp_Gain, result.gain);
+                range(VideoProcAmp_BacklightCompensation, result.backlightCompensation);
+                amp->Release();
+            }
+        };
+        query(filter);
+        if (!result.exposure || !result.brightness || !result.gain || !result.backlightCompensation)
+        {
+            IEnumPins *pins = nullptr;
+            if (SUCCEEDED(filter->EnumPins(&pins)))
+            {
+                IPin *pin = nullptr;
+                while (pins->Next(1, &pin, nullptr) == S_OK)
+                {
+                    query(pin);
+                    pin->Release();
+                }
+                pins->Release();
+            }
+        }
+        filter->Release();
+        return result;
     }
 
     std::vector<CameraMode> enumerateModes(IMoniker *moniker)
@@ -266,6 +317,7 @@ namespace platform
                 devicePath = name + ":" + std::to_string(index);
 
             std::vector<CameraMode> modes = enumerateModes(moniker);
+            const auto ranges = cameraControlRanges(moniker);
             if (modes.empty())
             {
                 modes.push_back({
@@ -286,6 +338,7 @@ namespace platform
                 .backlightCompensationControl = "",
                 .brightnessControl = "",
                 .gainControl = "",
+                .controlRanges = ranges,
             });
             moniker->Release();
             ++index;
@@ -329,13 +382,7 @@ namespace platform
         logger->trace("Setting FPS to {}", settings.getMode().framerate);
         cap.set(cv::CAP_PROP_FPS, settings.getMode().framerate);
 
-        logger->trace("Setting AUTO_EXPOSURE to {}", settings.autoExposure ? 0.75 : 0.25);
-        cap.set(cv::CAP_PROP_AUTO_EXPOSURE, settings.autoExposure ? 0.75 : 0.25);
-        if (!settings.autoExposure)
-        {
-            logger->trace("Setting EXPOSURE to {}", settings.exposure);
-            cap.set(cv::CAP_PROP_EXPOSURE, settings.exposure);
-        }
+        applyAutoExposure(cap, settings.autoExposure, settings.exposure);
         logger->trace("Setting BACKLIGHT to {}", static_cast<double>(settings.backlightCompensation));
         cap.set(cv::CAP_PROP_BACKLIGHT, static_cast<double>(settings.backlightCompensation));
         logger->trace("Setting BRIGHTNESS to {}", settings.brightness);
@@ -358,9 +405,9 @@ namespace platform
         };
 
         if (current.autoExposure != updated.autoExposure)
-            set(cv::CAP_PROP_AUTO_EXPOSURE, updated.autoExposure ? 0.75 : 0.25);
+            applied = applyAutoExposure(capture, updated.autoExposure, updated.exposure) && applied;
         if (!updated.autoExposure &&
-            (current.autoExposure || current.exposure != updated.exposure))
+            (!current.autoExposure && current.exposure != updated.exposure))
             set(cv::CAP_PROP_EXPOSURE, updated.exposure);
         if (current.backlightCompensation != updated.backlightCompensation)
             set(cv::CAP_PROP_BACKLIGHT, static_cast<double>(updated.backlightCompensation));
@@ -369,6 +416,14 @@ namespace platform
         if (current.gain != updated.gain)
             set(cv::CAP_PROP_GAIN, updated.gain);
         return applied;
+    }
+
+    bool applyAutoExposure(cv::VideoCapture &capture, bool enabled, int32_t exposure)
+    {
+        bool ok = capture.set(cv::CAP_PROP_AUTO_EXPOSURE, enabled ? 0.75 : 0.25);
+        if (!enabled && ok)
+            ok = capture.set(cv::CAP_PROP_EXPOSURE, exposure);
+        return ok;
     }
 
     bool isRadioSwitchEnabled()
