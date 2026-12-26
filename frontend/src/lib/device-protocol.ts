@@ -115,7 +115,7 @@ export interface Target {
     yaw: number;
     pitch: number;
     area: number;
-    confidence: number;
+    ambiguity?: number | null;
     pose3d?: Pose3D | null;
 }
 
@@ -438,7 +438,7 @@ function isVisionState(value: unknown): value is VisionState {
                 isFiniteNumber(target.yaw) &&
                 isFiniteNumber(target.pitch) &&
                 isFiniteNumber(target.area) &&
-                isFiniteNumber(target.confidence) &&
+                (!("ambiguity" in target) || target.ambiguity === null || isFiniteNumber(target.ambiguity)) &&
                 (!("pose3d" in target) || target.pose3d === null || isPose3D(target.pose3d)),
         ) &&
         (!("robotPose" in value) || value.robotPose === null || isPose3D(value.robotPose)) &&
@@ -546,7 +546,7 @@ export function isCameraTelemetry(
                 isFiniteNumber(target.yaw) &&
                 isFiniteNumber(target.pitch) &&
                 isFiniteNumber(target.area) &&
-                isFiniteNumber(target.confidence) &&
+                (!("ambiguity" in target) || target.ambiguity === null || isFiniteNumber(target.ambiguity)) &&
                 (!("pose3d" in target) || target.pose3d === null || isPose3D(target.pose3d)),
         ) &&
         (value.vision.robotPose === null || isPose3D(value.vision.robotPose)) &&

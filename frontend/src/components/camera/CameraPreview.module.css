@@ -91,7 +91,7 @@
     display: flex;
     justify-content: space-between;
     color: rgba(236, 242, 247, 0.85);
-    font-family: var(--font-geist-mono), Consolas, monospace;
+    font-family: var(--font-geist-mono);
     font-size: 10px;
     pointer-events: none;
     text-shadow: 0 1px 5px #000;
@@ -189,7 +189,6 @@
 }
 
 @media (max-width: 790px) {
-
     .cameraCardPreview {
         min-height: 210px;
     }
@@ -200,7 +199,6 @@
 }
 
 @media (max-width: 540px) {
-
     .preview {
         min-height: 215px;
         height: clamp(215px, 65vw, 300px);

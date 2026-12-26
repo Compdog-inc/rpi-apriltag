@@ -5,6 +5,7 @@
     align-items: center;
     gap: 12px;
     border-bottom: 1px solid rgba(61, 61, 61, 0.55);
+    padding-bottom: 3px;
 }
 
 .settingRow:last-child {
@@ -46,7 +47,7 @@
     min-width: 39px;
     padding: 5px 6px;
     color: #d2dbe3;
-    font-family: var(--font-geist-mono), Consolas, monospace;
+    font-family: var(--font-geist-mono);
     font-size: 10px;
     text-align: center;
     border: 1px solid var(--border);
@@ -97,7 +98,9 @@
     border-radius: 20px;
     background: #29323b;
     cursor: pointer;
-    transition: background 130ms ease, border-color 130ms ease;
+    transition:
+        background 130ms ease,
+        border-color 130ms ease;
 }
 
 .toggle span {
@@ -105,7 +108,9 @@
     height: 13px;
     border-radius: 50%;
     background: #8a97a4;
-    transition: transform 130ms ease, background 130ms ease;
+    transition:
+        transform 130ms ease,
+        background 130ms ease;
 }
 
 .toggleOn {
@@ -124,7 +129,6 @@
 }
 
 @media (max-width: 540px) {
-
     .settingRow {
         grid-template-columns: minmax(88px, 0.72fr) minmax(0, 1.28fr);
         gap: 8px;

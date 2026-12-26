@@ -43,7 +43,7 @@
 .protocolCard code {
     padding: 7px 9px;
     color: var(--accent);
-    font-family: var(--font-geist-mono), Consolas, monospace;
+    font-family: var(--font-geist-mono);
     font-size: 9px;
     border: 1px solid #373f42;
     border-radius: 6px;
@@ -79,7 +79,6 @@
 }
 
 @media (max-width: 790px) {
-
     .settingsPageGrid,
     .matchingGrid,
     .docsGrid {
@@ -92,7 +91,6 @@
 }
 
 @media (max-width: 540px) {
-
     .networkInfo {
         flex-wrap: wrap;
     }

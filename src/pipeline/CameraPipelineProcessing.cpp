@@ -17,8 +17,12 @@ namespace
     {
         const auto values = pose_math::components(Pose3d(translation, rotation));
         return {
-            {"x", values[0]}, {"y", values[1]}, {"z", values[2]},
-            {"roll", values[3]}, {"pitch", values[4]}, {"yaw", values[5]},
+            {"x", values[0]},
+            {"y", values[1]},
+            {"z", values[2]},
+            {"roll", values[3]},
+            {"pitch", values[4]},
+            {"yaw", values[5]},
         };
     }
 
@@ -66,7 +70,6 @@ nlohmann::json CameraPipeline::makeTargets(
             {"yaw", target.yaw.to<double>() * 180.0 / std::numbers::pi},
             {"pitch", target.pitch.to<double>() * 180.0 / std::numbers::pi},
             {"area", target.area},
-            {"confidence", target.confidence},
         };
         const auto pose = std::find_if(
             tagPoses.begin(), tagPoses.end(),
@@ -78,6 +81,7 @@ nlohmann::json CameraPipeline::makeTargets(
         {
             targetState["pose3d"] = transformToJson(pose->poseBest);
             targetState["discriminator"] = pose->discriminator;
+            targetState["ambiguity"] = pose->getAmbiguity();
         }
         targets.push_back(std::move(targetState));
     }
@@ -119,4 +123,3 @@ void CameraPipeline::processFrame(
     StreamDecorator::draw3DTagOutlines(
         update, calibratedCamera, tagPoses, fieldLayout.getLocalTagCorners());
 }
-

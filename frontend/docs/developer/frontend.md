@@ -15,9 +15,9 @@ Documentation uses a catch-all static route and a Markdown registry. Files are r
 
 ## Protocol and connection
 
-- `use-device-socket.ts` owns reconnect backoff, pending requests and binary MessagePack handling.
+- `useDeviceSocket.ts` owns reconnect backoff, pending requests and binary MessagePack handling.
 - `device-protocol.ts` defines request/response types, runtime validation and telemetry merging.
-- `use-log-transfer.ts` fetches newest history first and then older pages; `log-live.ts` rejects duplicate cursors.
+- `useLogTransfer.ts` fetches newest history first and then older pages; `log-live.ts` rejects duplicate cursors.
 
 ## Components
 
@@ -31,7 +31,7 @@ Update protocol types and validation, implement native handling if needed, wire 
 
 `DeviceWorkspace` keeps camera and detection drafts separately from confirmed state. This allows responsive controls without pretending an unacknowledged change succeeded. When changing this behavior, preserve camera selection, reconnect handling and pending request cleanup.
 
-`use-device-socket` rejects invalid messages and resolves pending requests by `requestId`. Archive responses carry binary data; log pages carry cursor and generation information. Do not convert these to HTTP endpoints: the browser control contract is WebSocket-only.
+`useDeviceSocket` rejects invalid messages and resolves pending requests by `requestId`. Archive responses carry binary data; log pages carry cursor and generation information. Do not convert these to HTTP endpoints: the browser control contract is WebSocket-only.
 
 ## Rendering and styling
 

@@ -1,7 +1,16 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+    createContext,
+    useContext,
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+    useSyncExternalStore,
+    type ReactNode,
+} from "react";
 import workspaceLayoutStyles from "./WorkspaceLayout.module.css";
 import workspaceSidebarStyles from "./WorkspaceSidebar.module.css";
 import workspaceConnectionStyles from "./WorkspaceConnection.module.css";
@@ -11,7 +20,7 @@ import MatchingPage from "../matching/MatchingPage";
 import { RadioWarning } from "../settings/RadioWarning";
 import { navigation, WorkspaceSidebar } from "./WorkspaceSidebar";
 import { streamUrl } from "./workspace-utils";
-import { useDeviceSocket } from "../../lib/use-device-socket";
+import { useDeviceSocket } from "../../lib/useDeviceSocket";
 import type {
     CameraSettings,
     CameraPipelineState,
@@ -69,44 +78,75 @@ function getServerLocationSearch() {
 
 export default function DeviceWorkspace({ children }: { children: ReactNode }) {
     const pathname = usePathname();
-    const activeTab = navigation.find((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))?.id ?? "dashboard";
-    const search = useSyncExternalStore(subscribeToLocation, getLocationSearch, getServerLocationSearch);
+    const activeTab =
+        navigation.find(
+            (item) =>
+                pathname === item.href || pathname.startsWith(`${item.href}/`),
+        )?.id ?? "dashboard";
+    const search = useSyncExternalStore(
+        subscribeToLocation,
+        getLocationSearch,
+        getServerLocationSearch,
+    );
     const [compact, setCompact] = useState(false);
-    const [selectedCameraId, setSelectedCameraId] = useState<string | null>(null);
+    const [selectedCameraId, setSelectedCameraId] = useState<string | null>(
+        null,
+    );
     const [cameraDraft, setCameraDraft] = useState<Partial<CameraSettings>>({});
-    const [detectionDraft, setDetectionDraft] = useState<Partial<DetectionSettings>>({});
+    const [detectionDraft, setDetectionDraft] = useState<
+        Partial<DetectionSettings>
+    >({});
     const [now, setNow] = useState(0);
     const [radioDraft, setRadioDraft] = useState<boolean | null>(null);
     const cameraTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const detectionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const cameraClearTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const detectionClearTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const detectionClearTimer = useRef<ReturnType<typeof setTimeout> | null>(
+        null,
+    );
     const cameraPatch = useRef<Partial<CameraSettings>>({});
     const detectionPatch = useRef<Partial<DetectionSettings>>({});
-    const { status, state, lastMessageAt, error, sendCommand, reconnectNow, clearError, subscribeLogs } = useDeviceSocket();
+    const {
+        status,
+        state,
+        lastMessageAt,
+        error,
+        sendCommand,
+        reconnectNow,
+        clearError,
+        subscribeLogs,
+    } = useDeviceSocket();
 
     const connected = status === "connected";
     const radioSetting = radioDraft ?? state?.global?.keepRadioEnabled;
     useEffect(() => {
-        if (radioDraft !== null && state?.global?.keepRadioEnabled === radioDraft) {
+        if (
+            radioDraft !== null &&
+            state?.global?.keepRadioEnabled === radioDraft
+        ) {
             const timer = setTimeout(() => setRadioDraft(null), 0);
             return () => clearTimeout(timer);
         }
     }, [radioDraft, state?.global?.keepRadioEnabled]);
     const setKeepRadio = (value: boolean) => {
         setRadioDraft(value);
-        return sendCommand({ type: "setGlobalSettings", settings: { keepRadioEnabled: value } })
-            .then((accepted) => {
-                if (!accepted) setRadioDraft(null);
-                return accepted;
-            });
+        return sendCommand({
+            type: "setGlobalSettings",
+            settings: { keepRadioEnabled: value },
+        }).then((accepted) => {
+            if (!accepted) setRadioDraft(null);
+            return accepted;
+        });
     };
-    const requestedCameraId = activeTab === "dashboard"
-        ? new URLSearchParams(search).get("camera") || selectedCameraId
-        : selectedCameraId;
+    const requestedCameraId =
+        activeTab === "dashboard"
+            ? new URLSearchParams(search).get("camera") || selectedCameraId
+            : selectedCameraId;
     const selectedPipeline = useMemo(
         () =>
-            state?.cameras.find(({ camera }) => camera.id === requestedCameraId) ??
+            state?.cameras.find(
+                ({ camera }) => camera.id === requestedCameraId,
+            ) ??
             state?.cameras.find(({ camera }) => camera.active) ??
             state?.cameras[0] ??
             null,
@@ -121,17 +161,26 @@ export default function DeviceWorkspace({ children }: { children: ReactNode }) {
                       ...state,
                       camera: selectedPipeline.camera,
                       vision: selectedPipeline.vision,
-                      metrics: { ...state.metrics, ...selectedPipeline.metrics },
+                      metrics: {
+                          ...state.metrics,
+                          ...selectedPipeline.metrics,
+                      },
                   }
                 : state,
         [state, selectedPipeline],
     );
     const cameraSettings = useMemo(
-        () => (selectedCamera ? { ...selectedCamera.settings, ...cameraDraft } : null),
+        () =>
+            selectedCamera
+                ? { ...selectedCamera.settings, ...cameraDraft }
+                : null,
         [selectedCamera, cameraDraft],
     );
     const detectionSettings = useMemo(
-        () => (selectedPipeline ? { ...selectedPipeline.vision.settings, ...detectionDraft } : null),
+        () =>
+            selectedPipeline
+                ? { ...selectedPipeline.vision.settings, ...detectionDraft }
+                : null,
         [selectedPipeline, detectionDraft],
     );
 
@@ -139,8 +188,10 @@ export default function DeviceWorkspace({ children }: { children: ReactNode }) {
         () => () => {
             if (cameraTimer.current) clearTimeout(cameraTimer.current);
             if (detectionTimer.current) clearTimeout(detectionTimer.current);
-            if (cameraClearTimer.current) clearTimeout(cameraClearTimer.current);
-            if (detectionClearTimer.current) clearTimeout(detectionClearTimer.current);
+            if (cameraClearTimer.current)
+                clearTimeout(cameraClearTimer.current);
+            if (detectionClearTimer.current)
+                clearTimeout(detectionClearTimer.current);
         },
         [],
     );
@@ -154,10 +205,16 @@ export default function DeviceWorkspace({ children }: { children: ReactNode }) {
         if (!connected) return;
         const cameraId =
             activeTab === "dashboard" && selectedCamera?.active
-                ? resolvedSelectedCameraId ?? ""
+                ? (resolvedSelectedCameraId ?? "")
                 : "";
         void sendCommand({ type: "subscribeCamera", cameraId });
-    }, [activeTab, connected, resolvedSelectedCameraId, selectedCamera?.active, sendCommand]);
+    }, [
+        activeTab,
+        connected,
+        resolvedSelectedCameraId,
+        selectedCamera?.active,
+        sendCommand,
+    ]);
 
     const changeCameraSettings = (patch: Partial<CameraSettings>) => {
         if (!resolvedSelectedCameraId) return;
@@ -174,7 +231,10 @@ export default function DeviceWorkspace({ children }: { children: ReactNode }) {
             });
             cameraPatch.current = {};
             if (accepted) {
-                cameraClearTimer.current = setTimeout(() => setCameraDraft({}), 700);
+                cameraClearTimer.current = setTimeout(
+                    () => setCameraDraft({}),
+                    700,
+                );
             } else {
                 setCameraDraft({});
             }
@@ -187,7 +247,8 @@ export default function DeviceWorkspace({ children }: { children: ReactNode }) {
         detectionPatch.current = { ...detectionPatch.current, ...patch };
         setDetectionDraft((current) => ({ ...current, ...patch }));
         if (detectionTimer.current) clearTimeout(detectionTimer.current);
-        if (detectionClearTimer.current) clearTimeout(detectionClearTimer.current);
+        if (detectionClearTimer.current)
+            clearTimeout(detectionClearTimer.current);
         detectionTimer.current = setTimeout(async () => {
             const accepted = await sendCommand({
                 type: "setDetectionSettings",
@@ -196,7 +257,10 @@ export default function DeviceWorkspace({ children }: { children: ReactNode }) {
             });
             detectionPatch.current = {};
             if (accepted) {
-                detectionClearTimer.current = setTimeout(() => setDetectionDraft({}), 700);
+                detectionClearTimer.current = setTimeout(
+                    () => setDetectionDraft({}),
+                    700,
+                );
             } else {
                 setDetectionDraft({});
             }
@@ -211,7 +275,8 @@ export default function DeviceWorkspace({ children }: { children: ReactNode }) {
         if (cameraTimer.current) clearTimeout(cameraTimer.current);
         if (detectionTimer.current) clearTimeout(detectionTimer.current);
         if (cameraClearTimer.current) clearTimeout(cameraClearTimer.current);
-        if (detectionClearTimer.current) clearTimeout(detectionClearTimer.current);
+        if (detectionClearTimer.current)
+            clearTimeout(detectionClearTimer.current);
         cameraPatch.current = {};
         detectionPatch.current = {};
         setCameraDraft({});
@@ -226,8 +291,12 @@ export default function DeviceWorkspace({ children }: { children: ReactNode }) {
 
     const stale = lastMessageAt !== null && now - lastMessageAt > 2500;
     const connectionStatus = connected
-        ? stale ? "No recent updates" : "Connected"
-        : status === "connecting" ? "Connecting" : "Reconnecting";
+        ? stale
+            ? "No recent updates from backend"
+            : "Connected to backend"
+        : status === "connecting"
+          ? "Trying to connect to backend..."
+          : "Trying to reconnect to backend...";
 
     const contextValue: WorkspaceValue = {
         state,
@@ -257,42 +326,64 @@ export default function DeviceWorkspace({ children }: { children: ReactNode }) {
 
     return (
         <WorkspaceContext.Provider value={contextValue}>
-        <div className={`${workspaceLayoutStyles.appShell} ${compact ? `${workspaceLayoutStyles.compact} ${workspaceSidebarStyles.compact} ${workspaceConnectionStyles.compact}` : ""}`}>
-            <WorkspaceSidebar
-                activeTab={activeTab}
-                compact={compact}
-                onToggleCompact={() => setCompact(!compact)}
-                connectionStatus={connectionStatus}
-                online={connected && !stale}
-                robotOnline={connected && !stale && (state?.robot?.connected ?? false)}
-                onReconnect={reconnectNow}
-            />
+            <div
+                className={`${workspaceLayoutStyles.appShell} ${compact ? `${workspaceLayoutStyles.compact} ${workspaceSidebarStyles.compact} ${workspaceConnectionStyles.compact}` : ""}`}
+            >
+                <WorkspaceSidebar
+                    activeTab={activeTab}
+                    compact={compact}
+                    onToggleCompact={() => setCompact(!compact)}
+                    connectionStatus={connectionStatus}
+                    online={connected && !stale}
+                    robotOnline={
+                        connected &&
+                        !stale &&
+                        (state?.robot?.connected ?? false)
+                    }
+                    onReconnect={reconnectNow}
+                />
 
-            <main className={workspaceLayoutStyles.main}>
-                {radioSetting && <RadioWarning onDisable={() => setKeepRadio(false)} />}
-                {error && (
-                    <div className={workspaceLayoutStyles.errorBanner} role="status">
-                        <span>{error}</span>
-                        <button type="button" aria-label="Dismiss message" onClick={clearError}>Dismiss</button>
+                <main className={workspaceLayoutStyles.main}>
+                    {radioSetting && (
+                        <RadioWarning onDisable={() => setKeepRadio(false)} />
+                    )}
+                    {error && (
+                        <div
+                            className={workspaceLayoutStyles.errorBanner}
+                            role="status"
+                        >
+                            <span>{error}</span>
+                            <button
+                                type="button"
+                                aria-label="Dismiss message"
+                                onClick={clearError}
+                            >
+                                Dismiss
+                            </button>
+                        </div>
+                    )}
+
+                    <div className={workspaceLayoutStyles.pageContent}>
+                        {children}
                     </div>
-                )}
-
-                <div className={workspaceLayoutStyles.pageContent}>
-                    {children}
-                </div>
-            </main>
-        </div>
+                </main>
+            </div>
         </WorkspaceContext.Provider>
     );
 }
 export function DashboardRoute() {
     const workspace = useWorkspace();
-    const stream = workspace.selectedCamera?.active && workspace.selectedCamera.id
-        ? streamUrl(workspace.selectedCamera.id)
-        : null;
-    const selectableCameras = workspace.state?.cameras
-        .map(({ camera }) => camera)
-        .filter((camera) => camera.active || camera.id === workspace.selectedCameraId) ?? [];
+    const stream =
+        workspace.selectedCamera?.active && workspace.selectedCamera.id
+            ? streamUrl(workspace.selectedCamera.id)
+            : null;
+    const selectableCameras =
+        workspace.state?.cameras
+            .map(({ camera }) => camera)
+            .filter(
+                (camera) =>
+                    camera.active || camera.id === workspace.selectedCameraId,
+            ) ?? [];
     return (
         <Dashboard
             state={workspace.viewState}
@@ -301,7 +392,11 @@ export function DashboardRoute() {
             onSelectCamera={workspace.selectCamera}
             onRenameCamera={(cameraId, name) => {
                 workspace.clearError();
-                return workspace.sendCommand({ type: "renameCamera", cameraId, name });
+                return workspace.sendCommand({
+                    type: "renameCamera",
+                    cameraId,
+                    name,
+                });
             }}
             renameError={workspace.error}
             cameraSettings={workspace.cameraSettings}
@@ -313,9 +408,15 @@ export function DashboardRoute() {
             onStreamLoad={() => {}}
             onCameraChange={workspace.changeCameraSettings}
             onDetectionChange={workspace.changeDetectionSettings}
-            onCalibrationSave={(calibration) => workspace.selectedCameraId
-                ? workspace.sendCommand({ type: "setCameraSettings", cameraId: workspace.selectedCameraId, settings: { calibration } })
-                : Promise.resolve(false)}
+            onCalibrationSave={(calibration) =>
+                workspace.selectedCameraId
+                    ? workspace.sendCommand({
+                          type: "setCameraSettings",
+                          cameraId: workspace.selectedCameraId,
+                          settings: { calibration },
+                      })
+                    : Promise.resolve(false)
+            }
         />
     );
 }
@@ -345,7 +446,9 @@ export function MatchingRoute() {
             onDeactivate={workspace.deactivateCamera}
             onSelect={(cameraId) => {
                 workspace.selectCamera(cameraId);
-                router.push(`/dashboard?camera=${encodeURIComponent(cameraId)}`);
+                router.push(
+                    `/dashboard?camera=${encodeURIComponent(cameraId)}`,
+                );
             }}
         />
     );

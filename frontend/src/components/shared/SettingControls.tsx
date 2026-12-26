@@ -18,7 +18,9 @@ export function SettingRow({
                 <span>{label}</span>
                 {description && <small>{description}</small>}
             </div>
-            <div className={settingControlsStyles.settingControl}>{children}</div>
+            <div className={settingControlsStyles.settingControl}>
+                {children}
+            </div>
         </div>
     );
 }
@@ -78,9 +80,13 @@ export function RangeSetting({
                 step={step}
                 value={value}
                 disabled={disabled}
-                onChange={(event) => onChange(Number(event.currentTarget.value))}
+                onChange={(event) =>
+                    onChange(Number(event.currentTarget.value))
+                }
             />
-            <output className={settingControlsStyles.rangeValue}>{format(value)}</output>
+            <output className={settingControlsStyles.rangeValue}>
+                {format(value)}
+            </output>
         </SettingRow>
     );
 }
@@ -102,7 +108,8 @@ export function NumericInput({
 
     useEffect(() => {
         const input = inputRef.current;
-        if (input && document.activeElement !== input) input.value = String(value);
+        if (input && document.activeElement !== input)
+            input.value = String(value);
     }, [value]);
 
     return (

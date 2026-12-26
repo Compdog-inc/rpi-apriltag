@@ -13,7 +13,7 @@
 .pageContent {
     width: min(100%, 1760px);
     margin: 0 auto;
-    padding: 30px 34px 20px;
+    padding: 15px;
 }
 
 .errorBanner {
@@ -46,7 +46,6 @@
 }
 
 @media (max-width: 1050px) {
-
     .main {
         width: calc(100% - 72px);
         margin-left: 72px;
@@ -54,9 +53,8 @@
 }
 
 @media (max-width: 790px) {
-
     .pageContent {
-        padding: 24px 18px 17px;
+        padding: 10px;
     }
 
     .errorBanner {
@@ -65,15 +63,14 @@
 }
 
 @media (max-width: 540px) {
-
     .main,
     .compact .main {
-        width: calc(100% - 56px);
+        width: 100%;
         margin-left: 0;
     }
 
     .pageContent {
-        padding: 20px 11px 14px;
+        padding: 10px 8px;
     }
 
     .errorBanner {

@@ -92,7 +92,7 @@ export function CameraSettingsPanel({ state, cameraSettings, cameraEnabled, onCa
                         </select>
                     </SettingRow>
                     <StreamSettingsPanel settings={cameraSettings} disabled={!cameraEnabled} onChange={onCameraChange} />
-                    <div className={dashboardSettingsStyles.transformSettings}>
+                    <div>
                         <div className={dashboardSettingsStyles.transformHeading}>
                             <strong>Robot to camera</strong>
                         </div>

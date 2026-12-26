@@ -79,7 +79,7 @@
 
 .tagId {
     color: var(--accent);
-    font-family: var(--font-geist-mono), Consolas, monospace;
+    font-family: var(--font-geist-mono);
     font-weight: 700;
 }
 

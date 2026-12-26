@@ -10,7 +10,10 @@
 
 .dashboardBottom {
     display: grid;
-    grid-template-columns: minmax(255px, 1fr) minmax(255px, 1fr) minmax(330px, 1.2fr);
+    grid-template-columns: minmax(255px, 1fr) minmax(255px, 1fr) minmax(
+            330px,
+            1.2fr
+        );
     align-items: stretch;
     gap: 12px;
     margin-top: 12px;
@@ -18,7 +21,7 @@
 
 .panel {
     min-width: 0;
-    padding: 16px;
+    padding: 8px;
     border: 1px solid var(--border-soft);
     border-radius: 11px;
     background: var(--surface);
@@ -30,7 +33,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    margin-bottom: 13px;
+    margin: 0 3px 7px;
 }
 
 .panelHeader h2 {
@@ -44,10 +47,6 @@
 .panelHeader .eyebrow {
     margin-bottom: 5px;
     font-size: 8px;
-}
-
-.previewPanel {
-    padding: 16px 16px 13px;
 }
 
 .previewPanel .panelHeader {
@@ -118,10 +117,12 @@
 }
 
 @keyframes spin {
-    to { transform: rotate(360deg); }
+    to {
+        transform: rotate(360deg);
+    }
 }
 
-@media (max-width: 1350px) {
+@media (max-width: 1430px) {
     .dashboardBottom {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -137,7 +138,6 @@
 }
 
 @media (max-width: 790px) {
-
     .dashboardBottom {
         grid-template-columns: 1fr;
     }
@@ -156,13 +156,12 @@
 }
 
 @media (max-width: 540px) {
-
     .panelHeader {
         flex-wrap: wrap;
     }
 
     .panel {
-        padding: 13px;
+        padding: 6px;
     }
 
     .dashboardBottom {

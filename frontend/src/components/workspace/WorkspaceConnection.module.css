@@ -201,13 +201,12 @@
 }
 
 @media (max-width: 1050px) {
-
     .sidebarBottom {
         width: 100%;
     }
 
     .sidebarAction span:last-child,
-.sidebarVersion {
+    .sidebarVersion {
         display: none;
     }
 
@@ -248,13 +247,23 @@
     .sidebarReconnect {
         margin: 0;
     }
+
+    .hideOnMobile {
+        display: none;
+    }
 }
 
 @media (max-width: 540px) {
-
     .connectionPill {
         gap: 5px;
         padding: 0 7px;
         font-size: 9px;
+    }
+
+    .sidebarBottom {
+        grid-auto-flow: column;
+        width: unset;
+        margin-top: 0;
+        margin-left: 10px;
     }
 }

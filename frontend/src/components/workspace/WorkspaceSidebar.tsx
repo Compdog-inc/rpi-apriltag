@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Icon, type IconName } from "../shared/Icon";
 import styles from "./WorkspaceSidebar.module.css";
 import connectionStyles from "./WorkspaceConnection.module.css";
+import { useScrollDirection } from "../../lib/useScrollDirection";
 
 type Tab = "dashboard" | "settings" | "matching" | "documentation";
 
@@ -30,9 +31,11 @@ export function WorkspaceSidebar({
     online: boolean;
     robotOnline: boolean;
     onReconnect: () => void;
-}) {
+    }) {
+    const hidden = useScrollDirection();
+    
     return (
-        <aside className={styles.sidebar}>
+        <aside className={`${styles.sidebar} ${hidden ? styles.sidebarHidden : ""}`}>
             <Link className={styles.brand} href="/dashboard" aria-label="Goat Vision dashboard" title="Goat Vision">
                 <span className={styles.brandMark}><Icon name="target" size={23} /></span>
                 <span className={styles.brandName}>GOAT<span>VISION</span></span>
@@ -56,7 +59,7 @@ export function WorkspaceSidebar({
 
             <div className={connectionStyles.sidebarBottom}>
                 <button
-                    className={connectionStyles.sidebarAction}
+                    className={`${connectionStyles.sidebarAction} ${connectionStyles.hideOnMobile}`}
                     type="button"
                     onClick={onToggleCompact}
                     aria-label={compact ? "Expand sidebar" : "Compact sidebar"}

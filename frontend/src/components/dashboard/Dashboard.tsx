@@ -98,7 +98,7 @@ export default function Dashboard({
                                     </span>
                                     <select
                                         className={cameraHeaderStyles.cameraSelector}
-                                        aria-label="Select camera pipeline"
+                                        aria-label="Select camera"
                                         value={selectedCameraId ?? ""}
                                         onChange={(event) => onSelectCamera(event.currentTarget.value)}
                                     >
@@ -149,8 +149,8 @@ export default function Dashboard({
                                 {streamFailed && <span>The stream will reconnect when it is available.</span>}
                             </div>
                         )}
-                        <span className={`${cameraPreviewStyles.liveLabel} ${cameraPreviewStyles.previewStatus} ${state?.camera.active && state.camera.connected ? "" : cameraPreviewStyles.liveLabelOffline}`}>
-                            <i /> {!state?.camera.active ? "INACTIVE" : state.camera.connected ? "LIVE" : "DISCONNECTED"}
+                        <span className={`${cameraPreviewStyles.liveLabel} ${cameraPreviewStyles.previewStatus} ${state?.camera.active && state.camera.connected && connected ? "" : cameraPreviewStyles.liveLabelOffline}`}>
+                            <i /> {!connected ? "OFFLINE" : !state?.camera.active ? "INACTIVE" : state.camera.connected ? "LIVE" : "DISCONNECTED"}
                         </span>
                         <div className={cameraPreviewStyles.previewOverlay}>
                             <span>{state ? `${state.camera.width} × ${state.camera.height}` : "—"}</span>

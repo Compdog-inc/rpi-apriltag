@@ -59,7 +59,7 @@ test("connection alert remains visible through retries until the socket opens", 
         }
     }
 
-    const source = fs.readFileSync(new URL("../src/lib/use-device-socket.ts", import.meta.url), "utf8");
+    const source = fs.readFileSync(new URL("../src/lib/useDeviceSocket.ts", import.meta.url), "utf8");
     const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
     const exports = {};
     vm.runInNewContext(code, {
