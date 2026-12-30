@@ -9,7 +9,7 @@ order: 5
 
 ## AprilTag estimation
 
-`ApriltagFieldLayout` stores field tags and corners. `ApriltagPoseEstimate` stores best/alternate transforms, reprojection errors and ambiguity. `ApriltagPoseEstimator::estimateTagPoses` solves tag transforms; `estimatePnp` uses multiple tags. Single-tag methods include lowest ambiguity, closest to floor/pose, average and distance + heading.
+`ApriltagFieldLayout` stores field tags and corners. `ApriltagPoseEstimate` stores best/alternate transforms, reprojection errors and ambiguity. `ApriltagPoseEstimator::estimateTagPoses` solves tag transforms; `estimatePnp` uses multiple tags. Single-tag methods include lowest ambiguity, closest to floor/pose, average and Distance-heading trig.
 
 `tryAssignTagDiscriminators` is a legacy helper; the shared tracker uses `PoseObservationMatcher` for temporal matching.
 

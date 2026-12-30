@@ -55,14 +55,6 @@ interface WorkspaceValue {
     keepRadioEnabled: boolean | undefined;
 }
 
-const WorkspaceContext = createContext<WorkspaceValue | null>(null);
-
-function useWorkspace(): WorkspaceValue {
-    const workspace = useContext(WorkspaceContext);
-    if (!workspace) throw new Error("Workspace context is unavailable");
-    return workspace;
-}
-
 function subscribeToLocation(callback: () => void) {
     window.addEventListener("popstate", callback);
     return () => window.removeEventListener("popstate", callback);
@@ -77,18 +69,11 @@ function getServerLocationSearch() {
 }
 
 export default function DeviceWorkspace({ children }: { children: ReactNode }) {
-    const pathname = usePathname();
-    const activeTab =
-        navigation.find(
-            (item) =>
-                pathname === item.href || pathname.startsWith(`${item.href}/`),
-        )?.id ?? "dashboard";
     const search = useSyncExternalStore(
         subscribeToLocation,
         getLocationSearch,
         getServerLocationSearch,
     );
-    const [compact, setCompact] = useState(false);
     const [selectedCameraId, setSelectedCameraId] = useState<string | null>(
         null,
     );
@@ -288,88 +273,6 @@ export default function DeviceWorkspace({ children }: { children: ReactNode }) {
             window.history.replaceState(window.history.state, "", url);
         }
     };
-
-    const stale = lastMessageAt !== null && now - lastMessageAt > 2500;
-    const connectionStatus = connected
-        ? stale
-            ? "No recent updates from backend"
-            : "Connected to backend"
-        : status === "connecting"
-          ? "Trying to connect to backend..."
-          : "Trying to reconnect to backend...";
-
-    const contextValue: WorkspaceValue = {
-        state,
-        status,
-        connected,
-        lastMessageAt,
-        error,
-        now,
-        selectedCameraId: resolvedSelectedCameraId,
-        selectedPipeline,
-        selectedCamera,
-        viewState,
-        cameraSettings,
-        detectionSettings,
-        changeCameraSettings,
-        changeDetectionSettings,
-        activateCamera,
-        deactivateCamera,
-        selectCamera,
-        reconnectNow,
-        clearError,
-        sendCommand,
-        subscribeLogs,
-        setKeepRadio,
-        keepRadioEnabled: radioSetting,
-    };
-
-    return (
-        <WorkspaceContext.Provider value={contextValue}>
-            <div
-                className={`${workspaceLayoutStyles.appShell} ${compact ? `${workspaceLayoutStyles.compact} ${workspaceSidebarStyles.compact} ${workspaceConnectionStyles.compact}` : ""}`}
-            >
-                <WorkspaceSidebar
-                    activeTab={activeTab}
-                    compact={compact}
-                    onToggleCompact={() => setCompact(!compact)}
-                    connectionStatus={connectionStatus}
-                    online={connected && !stale}
-                    robotOnline={
-                        connected &&
-                        !stale &&
-                        (state?.robot?.connected ?? false)
-                    }
-                    onReconnect={reconnectNow}
-                />
-
-                <main className={workspaceLayoutStyles.main}>
-                    {radioSetting && (
-                        <RadioWarning onDisable={() => setKeepRadio(false)} />
-                    )}
-                    {error && (
-                        <div
-                            className={workspaceLayoutStyles.errorBanner}
-                            role="status"
-                        >
-                            <span>{error}</span>
-                            <button
-                                type="button"
-                                aria-label="Dismiss message"
-                                onClick={clearError}
-                            >
-                                Dismiss
-                            </button>
-                        </div>
-                    )}
-
-                    <div className={workspaceLayoutStyles.pageContent}>
-                        {children}
-                    </div>
-                </main>
-            </div>
-        </WorkspaceContext.Provider>
-    );
 }
 export function DashboardRoute() {
     const workspace = useWorkspace();

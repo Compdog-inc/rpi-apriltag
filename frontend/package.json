@@ -17,7 +17,10 @@
     "react-markdown": "^10.1.0",
     "rehype-highlight": "^7.0.2",
     "remark-gfm": "^4.0.1",
-    "three": "^0.187.0"
+    "three": "^0.187.0",
+    "zod": "^4.6.7",
+    "zustand": "^5.1.1",
+    "immer": "^11.2.26"
   },
   "devDependencies": {
     "@types/node": "^20",

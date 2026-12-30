@@ -5,79 +5,145 @@ import detectedTargetsStyles from "./DetectedTargets.module.css";
 import { Icon } from "../shared/Icon";
 import { Metric } from "../shared/WorkspaceStatus";
 import { Panel } from "../shared/Panel";
-import { formatSystemMetric, formatTargetPose } from "../workspace/workspace-utils";
-import type { DetectionSettings, DeviceState } from "../../lib/device-protocol";
+import {
+    formatSystemMetric,
+    formatTargetPose,
+} from "../workspace/workspace-utils";
+import { useWorkspaceStore } from "@/core/providers/WorkspaceStoreProvider";
+import { useShallow } from "zustand/react/shallow";
 
-export function DetectedTargetsPanel({ state, detectionSettings }: {
-    state: DeviceState | null;
-    detectionSettings: DetectionSettings | null;
-}) {
+export function DetectedTargetsPanel() {
+    const state = useWorkspaceStore(
+        useShallow((state) => ({
+            selectedCamera: state.selectedCamera,
+            robotPose: state.robotPose,
+        })),
+    );
+
     return (
         <Panel
             title="Detected targets"
-            action={<span className={detectedTargetsStyles.targetCount}>{state?.vision.targets.length ?? 0} TARGETS</span>}
+            action={
+                <span className={detectedTargetsStyles.targetCount}>
+                    {state.selectedCamera?.active
+                        ? (state.selectedCamera.targets.length ?? 0)
+                        : 0}{" "}
+                    TARGETS
+                </span>
+            }
             className={panelStyles.targetsPanel}
         >
-            {state?.vision.targets.length ? (
+            {state.selectedCamera?.active &&
+            state.selectedCamera.targets.length ? (
                 <div className={detectedTargetsStyles.tableWrap}>
                     <table className={detectedTargetsStyles.targetTable}>
                         <thead>
-                        <tr>
-                            <th>Tag ID</th><th>Yaw</th><th>Pitch</th><th>Area</th>
-                            {detectionSettings?.poseEstimation && <><th>Ambiguity</th><th>3D pose</th></>}
-                        </tr>
+                            <tr>
+                                <th>Tag ID</th>
+                                <th>Yaw</th>
+                                <th>Pitch</th>
+                                <th>Area</th>
+                                {state.selectedCamera.detectionSettings
+                                    .enablePoseEstimation && (
+                                    <>
+                                        <th>Ambiguity</th>
+                                        <th>3D pose</th>
+                                    </>
+                                )}
+                            </tr>
                         </thead>
                         <tbody>
-                            {state.vision.targets.map((target, index) => (
-                                <tr key={`${target.id}-${index}`}>
-                                    <td>
-                                        <span className={detectedTargetsStyles.tagId}>
-                                            {detectionSettings?.poseEstimation
-                                                ? `${target.id}:${target.discriminator ?? 0}`
-                                                : `${target.id}`}
-                                        </span>
-                                    </td>
-                                    <td>{target.yaw.toFixed(1)}°</td>
-                                    <td>{target.pitch.toFixed(1)}°</td>
-                                    <td>{(target.area * 100).toFixed(2)}%</td>
-                                    {detectionSettings?.poseEstimation && (<>
-                                        <td>{target.ambiguity?.toFixed(2)}</td>
-                                        <td className={detectedTargetsStyles.poseReadout}>{formatTargetPose(target.pose3d)}</td>
-                                    </>)}
-                                </tr>
-                            ))}
+                            {state.selectedCamera.targets.map(
+                                (target, index) => (
+                                    <tr key={`${target.id}-${index}`}>
+                                        <td>
+                                            <span
+                                                className={
+                                                    detectedTargetsStyles.tagId
+                                                }
+                                            >
+                                                {state.selectedCamera?.active &&
+                                                state.selectedCamera
+                                                    .detectionSettings
+                                                    .enablePoseEstimation &&
+                                                target.tag3d
+                                                    ? `${target.id}:${target.tag3d.discriminator ?? 0}`
+                                                    : `${target.id}`}
+                                            </span>
+                                        </td>
+                                        <td>{target.yaw.toFixed(1)}°</td>
+                                        <td>{target.pitch.toFixed(1)}°</td>
+                                        <td>
+                                            {(target.area * 100).toFixed(2)}%
+                                        </td>
+                                        {state.selectedCamera?.active &&
+                                            state.selectedCamera
+                                                .detectionSettings
+                                                .enablePoseEstimation &&
+                                            target.tag3d && (
+                                                <>
+                                                    <td>
+                                                        {target.ambiguity?.toFixed(
+                                                            2,
+                                                        )}
+                                                    </td>
+                                                    <td
+                                                        className={
+                                                            detectedTargetsStyles.poseReadout
+                                                        }
+                                                    >
+                                                        {formatTargetPose(
+                                                            target.tag3d.pose,
+                                                        )}
+                                                    </td>
+                                                </>
+                                            )}
+                                    </tr>
+                                ),
+                            )}
                         </tbody>
                     </table>
                 </div>
             ) : (
                 <div className={panelStyles.emptyTargets}>
-                    <span className={detectedTargetsStyles.emptyTargetIcon}><Icon name="target" size={21} /></span>
-                    <strong>{state ? "No targets detected" : "Waiting for device data"}</strong>
+                    <span className={detectedTargetsStyles.emptyTargetIcon}>
+                        <Icon name="target" size={21} />
+                    </span>
+                    <strong>
+                        {state
+                            ? "No targets detected"
+                            : "Waiting for device data"}
+                    </strong>
                 </div>
             )}
-            {state && detectionSettings?.poseEstimation && (
-                <div className={detectedTargetsStyles.robotPoseSection}>
-                    <div className={detectedTargetsStyles.robotPoseHeading}>
-                        <strong>Robot pose</strong>
-                    </div>
-                    {state.vision.robotPose ? (
-                        <div className={detectedTargetsStyles.robotPoseValues}>
-                            <Metric
-                                label="Position"
-                                value={`X ${state.vision.robotPose.x.toFixed(3)} m, Y ${state.vision.robotPose.y.toFixed(3)} m, Z ${state.vision.robotPose.z.toFixed(3)} m`}
-                            />
-                            <Metric
-                                label="Rotation"
-                                value={`Roll ${formatSystemMetric(state.vision.robotPose.roll * 180 / Math.PI, "°")}, Pitch ${formatSystemMetric(state.vision.robotPose.pitch * 180 / Math.PI, "°")}, Yaw ${formatSystemMetric(state.vision.robotPose.yaw * 180 / Math.PI, "°")}`}
-                            />
+            {state.selectedCamera?.active &&
+                state.selectedCamera.detectionSettings.enablePoseEstimation && (
+                    <div className={detectedTargetsStyles.robotPoseSection}>
+                        <div className={detectedTargetsStyles.robotPoseHeading}>
+                            <strong>Robot pose</strong>
                         </div>
-                    ) : (
-                        <p className={detectedTargetsStyles.robotPoseEmpty}>
-                            Waiting for targets
-                        </p>
-                    )}
-                </div>
-            )}
+                        {state.robotPose ? (
+                            <div
+                                className={
+                                    detectedTargetsStyles.robotPoseValues
+                                }
+                            >
+                                <Metric
+                                    label="Position"
+                                    value={`X ${state.robotPose.pose.x.toFixed(3)} m, Y ${state.robotPose.pose.y.toFixed(3)} m, Z ${state.robotPose.pose.z.toFixed(3)} m`}
+                                />
+                                <Metric
+                                    label="Rotation"
+                                    value={`Roll ${formatSystemMetric((state.robotPose.pose.roll * 180) / Math.PI, "°")}, Pitch ${formatSystemMetric((state.robotPose.pose.pitch * 180) / Math.PI, "°")}, Yaw ${formatSystemMetric((state.robotPose.pose.yaw * 180) / Math.PI, "°")}`}
+                                />
+                            </div>
+                        ) : (
+                            <p className={detectedTargetsStyles.robotPoseEmpty}>
+                                Waiting for targets
+                            </p>
+                        )}
+                    </div>
+                )}
         </Panel>
     );
 }

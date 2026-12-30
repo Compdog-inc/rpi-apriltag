@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { makeCircle21h7Atlas } from "./circle21h7";
@@ -13,38 +13,26 @@ import {
 } from "./PoseViewer3DScene";
 import styles from "./PoseViewer3D.module.css";
 import placeholderStyles from "./PoseViewer3DPlaceholder.module.css";
+import { useShallow } from "zustand/react/shallow";
+import { useWorkspaceStore } from "@/core/providers/WorkspaceStoreProvider";
 
-export type PoseTransform = {
-    x: number;
-    y: number;
-    z: number;
-    roll: number;
-    pitch: number;
-    yaw: number;
-};
+export default function PoseViewer3D() {
+    const state = useWorkspaceStore(
+        useShallow((state) => ({
+            selectedCamera: state.selectedCamera,
+            fieldLayout: state.fieldLayout,
+            robotPose: state.robotPose,
+            isConnected: state.isConnected,
+            updateDetectionSettings: state.updateDetectionSettings,
+            findCalibration: state.findCalibration,
+        })),
+    );
 
-export type PoseViewer3DProps = {
-    enabled: boolean;
-    targets: {
-        id: number;
-        discriminator?: number;
-        pose3d?: PoseTransform | null;
-    }[];
-    robotPose:
-        | (PoseTransform & {
-              usedTags?: { id: number; discriminator: number }[];
-          })
-        | null;
-    rawRobotPose?: PoseTransform | null;
-    robotToCamera: PoseTransform;
-    sightLineCamera?: PoseTransform | null;
-    fieldTags: { id: number; discriminator: number; pose: PoseTransform }[];
-    tagSizeMeters: number;
-    onEnable?: () => void;
-    enableDisabled?: boolean;
-};
+    const enabled =
+        (state.selectedCamera?.active &&
+            state.selectedCamera?.detectionSettings.enablePoseEstimation) ??
+        false;
 
-export default function PoseViewer3D(props: PoseViewer3DProps) {
     const [view, setView] = useState<View>(views[0]);
     const mountRef = useRef<HTMLDivElement>(null);
     const errorRef = useRef<HTMLDivElement>(null);
@@ -52,7 +40,8 @@ export default function PoseViewer3D(props: PoseViewer3DProps) {
     const selectId = useId();
 
     useEffect(() => {
-        if (!props.enabled || !mountRef.current) return;
+        if (!enabled || !mountRef.current) return;
+
         const mount = mountRef.current;
         const errorElement = errorRef.current;
         let renderer: InstanceType<typeof THREE.WebGLRenderer> | undefined;
@@ -152,14 +141,28 @@ export default function PoseViewer3D(props: PoseViewer3DProps) {
             renderer?.domElement.remove();
             if (errorElement) errorElement.textContent = "";
         };
-    }, [props.enabled]);
+    }, [enabled]);
 
     useEffect(() => {
-        if (props.enabled && sceneRef.current)
-            updateScene(sceneRef.current, props, view);
-    }, [props, view]);
+        if (enabled && state.selectedCamera?.active && sceneRef.current)
+            updateScene(
+                sceneRef.current,
+                view,
+                state.selectedCamera.targets,
+                state.fieldLayout,
+                state.selectedCamera.robotToCamera,
+                state.robotPose,
+                state.selectedCamera.rawRobotPose,
+            );
+    }, [enabled, state, view]);
 
-    if (!props.enabled) {
+    const onEnable = useCallback(() => {
+        if (!state.selectedCamera) return;
+
+        state.updateDetectionSettings(state.selectedCamera?.id, {});
+    }, [state]);
+
+    if (!enabled) {
         return (
             <div className={placeholderStyles.placeholder}>
                 <div className={placeholderStyles.content}>
@@ -168,8 +171,12 @@ export default function PoseViewer3D(props: PoseViewer3DProps) {
                     </span>
                     <button
                         type="button"
-                        onClick={props.onEnable}
-                        disabled={props.enableDisabled || !props.onEnable}
+                        onClick={onEnable}
+                        disabled={
+                            !state.isConnected() ||
+                            !state.selectedCamera?.active ||
+                            !state.findCalibration(state.selectedCamera.id)
+                        }
                     >
                         Enable 3D mode
                     </button>

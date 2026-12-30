@@ -22,7 +22,7 @@ order: 4
 
 ## Radio and serial
 
-If Wi-Fi disconnects after disabling Keep radio enabled, use the physical switch or a wired connection to reconnect. Serial requires 115200 baud, 8N1 and no flow control. Check the selected port and clock synchronization. Distance + heading requires recent robot feedback.
+If Wi-Fi disconnects after disabling Keep radio enabled, use the physical switch or a wired connection to reconnect. Serial requires 115200 baud, 8N1 and no flow control. Check the selected port and clock synchronization. Distance-heading trig requires recent robot feedback.
 
 ## A useful diagnostic order
 

@@ -13,13 +13,20 @@ export interface CameraSettings {
     gain: number;
     backlightCompensation: number;
     robotToCamera?: Pose3D;
-    calibration?: CameraCalibration | null;
+    calibrations?: CameraCalibration[] | null;
     stream?: StreamSettings;
     streamResolutions?: { width: number; height: number; divisor: number }[];
     streamFrameRates?: number[];
-    controlRanges?: Partial<Record<"exposure" | "brightness" | "gain" | "backlightCompensation", {
-        minimum: number; maximum: number; step: number;
-    }>>;
+    controlRanges?: Partial<
+        Record<
+            "exposure" | "brightness" | "gain" | "backlightCompensation",
+            {
+                minimum: number;
+                maximum: number;
+                step: number;
+            }
+        >
+    >;
 }
 
 export interface CameraCalibration {
@@ -38,28 +45,55 @@ export interface StreamSettings {
     fps: number;
 }
 
-export function isCameraCalibration(value: unknown): value is CameraCalibration {
-    return isRecord(value) && isFiniteNumber(value.fx) && value.fx > 0 &&
-        isFiniteNumber(value.fy) && value.fy > 0 && isFiniteNumber(value.cx) &&
-        isFiniteNumber(value.cy) && Array.isArray(value.distortion) &&
-        value.distortion.length === 8 && value.distortion.every(isFiniteNumber) &&
+export function isCameraCalibration(
+    value: unknown,
+): value is CameraCalibration {
+    return (
+        isRecord(value) &&
+        isFiniteNumber(value.fx) &&
+        value.fx > 0 &&
+        isFiniteNumber(value.fy) &&
+        value.fy > 0 &&
+        isFiniteNumber(value.cx) &&
+        isFiniteNumber(value.cy) &&
+        Array.isArray(value.distortion) &&
+        value.distortion.length === 8 &&
+        value.distortion.every(isFiniteNumber) &&
         (!("width" in value) || isFiniteNumber(value.width)) &&
-        (!("height" in value) || isFiniteNumber(value.height));
+        (!("height" in value) || isFiniteNumber(value.height))
+    );
 }
 
 function isStreamSettings(value: unknown): value is StreamSettings {
-    return isRecord(value) && Number.isInteger(value.orientation) &&
-        Number(value.orientation) >= 0 && Number(value.orientation) <= 3 &&
-        Number.isInteger(value.resolutionDivisor) && Number(value.resolutionDivisor) >= 1 &&
-        Number.isInteger(value.fps) && Number(value.fps) >= 0;
+    return (
+        isRecord(value) &&
+        Number.isInteger(value.orientation) &&
+        Number(value.orientation) >= 0 &&
+        Number(value.orientation) <= 3 &&
+        Number.isInteger(value.resolutionDivisor) &&
+        Number(value.resolutionDivisor) >= 1 &&
+        Number.isInteger(value.fps) &&
+        Number(value.fps) >= 0
+    );
 }
 
 function isControlRanges(value: unknown): boolean {
     if (!isRecord(value)) return false;
-    return Object.entries(value).every(([name, range]) =>
-        ["exposure", "brightness", "gain", "backlightCompensation"].includes(name) &&
-        isRecord(range) && isFiniteNumber(range.minimum) && isFiniteNumber(range.maximum) &&
-        range.minimum <= range.maximum && isFiniteNumber(range.step) && range.step > 0);
+    return Object.entries(value).every(
+        ([name, range]) =>
+            [
+                "exposure",
+                "brightness",
+                "gain",
+                "backlightCompensation",
+            ].includes(name) &&
+            isRecord(range) &&
+            isFiniteNumber(range.minimum) &&
+            isFiniteNumber(range.maximum) &&
+            range.minimum <= range.maximum &&
+            isFiniteNumber(range.step) &&
+            range.step > 0,
+    );
 }
 
 export interface DetectionSettings {
@@ -207,16 +241,40 @@ export type ClientMessage =
     | { type: "restartSoftware"; requestId: string }
     | { type: "rebootDevice"; requestId: string }
     | { type: "factoryReset"; requestId: string }
-    | { type: "setGlobalSettings"; requestId: string; settings: { keepRadioEnabled: boolean } }
+    | {
+          type: "setGlobalSettings";
+          requestId: string;
+          settings: { keepRadioEnabled: boolean };
+      }
     | { type: "exportSettingsArchive"; requestId: string }
     | { type: "importSettingsArchive"; requestId: string; archive: Uint8Array }
-    | { type: "getLogs"; requestId: string; cursor?: number; end?: number; generation?: string }
-    | { type: "subscribeLogs"; requestId: string; generation?: string; cursor?: number }
+    | {
+          type: "getLogs";
+          requestId: string;
+          cursor?: number;
+          end?: number;
+          generation?: string;
+      }
+    | {
+          type: "subscribeLogs";
+          requestId: string;
+          generation?: string;
+          cursor?: number;
+      }
     | { type: "unsubscribeLogs"; requestId: string }
     | { type: "setRobotSerialPort"; requestId: string; port: string }
     | { type: "importSettings"; requestId: string; settings: SettingsExport }
-    | { type: "activateCamera" | "deactivateCamera"; requestId: string; cameraId: string }
-    | { type: "renameCamera"; requestId: string; cameraId: string; name: string }
+    | {
+          type: "activateCamera" | "deactivateCamera";
+          requestId: string;
+          cameraId: string;
+      }
+    | {
+          type: "renameCamera";
+          requestId: string;
+          cameraId: string;
+          name: string;
+      }
     | {
           type: "setCameraSettings";
           requestId: string;
@@ -250,9 +308,24 @@ export type ServerMessage =
       }
     | { type: "ack"; requestId: string; ok: true }
     | { type: "settingsArchive"; requestId: string; archive: Uint8Array }
-    | { type: "logPage"; requestId: string; generation: string; reset: boolean; lines: string[];
-          cursor: number; end: number; hasMore: boolean; totalPages: number }
-    | { type: "logLive"; generation: string; reset: boolean; lines: string[]; cursor: number }
+    | {
+          type: "logPage";
+          requestId: string;
+          generation: string;
+          reset: boolean;
+          lines: string[];
+          cursor: number;
+          end: number;
+          hasMore: boolean;
+          totalPages: number;
+      }
+    | {
+          type: "logLive";
+          generation: string;
+          reset: boolean;
+          lines: string[];
+          cursor: number;
+      }
     | { type: "error"; requestId?: string; message: string };
 
 export function applyCameraTelemetry(
@@ -274,7 +347,9 @@ export function applyCameraTelemetry(
               }
             : pipeline,
     );
-    const updatedPipeline = cameras.find((pipeline) => pipeline.camera.id === message.cameraId);
+    const updatedPipeline = cameras.find(
+        (pipeline) => pipeline.camera.id === message.cameraId,
+    );
     if (!updatedPipeline) return state;
     return {
         ...state,
@@ -306,15 +381,23 @@ function isPose3D(value: unknown): value is Pose3D {
         isFiniteNumber(value.roll) &&
         isFiniteNumber(value.pitch) &&
         isFiniteNumber(value.yaw) &&
-        (!("sourceCameraId" in value) || typeof value.sourceCameraId === "string") &&
+        (!("sourceCameraId" in value) ||
+            typeof value.sourceCameraId === "string") &&
         (!("tagCount" in value) ||
-            (Number.isInteger(value.tagCount) && Number(value.tagCount) >= 0)) &&
+            (Number.isInteger(value.tagCount) &&
+                Number(value.tagCount) >= 0)) &&
         (!("usedTags" in value) ||
-            (Array.isArray(value.usedTags) && value.usedTags.every((tag) =>
-                isRecord(tag) &&
-                Number.isInteger(tag.id) && Number(tag.id) >= 0 && Number(tag.id) <= 255 &&
-                Number.isInteger(tag.discriminator) &&
-                Number(tag.discriminator) >= 0 && Number(tag.discriminator) <= 255)))
+            (Array.isArray(value.usedTags) &&
+                value.usedTags.every(
+                    (tag) =>
+                        isRecord(tag) &&
+                        Number.isInteger(tag.id) &&
+                        Number(tag.id) >= 0 &&
+                        Number(tag.id) <= 255 &&
+                        Number.isInteger(tag.discriminator) &&
+                        Number(tag.discriminator) >= 0 &&
+                        Number(tag.discriminator) <= 255,
+                )))
     );
 }
 
@@ -348,19 +431,31 @@ function isCameraState(value: unknown): value is CameraState {
         isFiniteNumber(settings.brightness) &&
         isFiniteNumber(settings.gain) &&
         isFiniteNumber(settings.backlightCompensation) &&
-        (!("controlRanges" in settings) || isControlRanges(settings.controlRanges)) &&
-        (!("calibration" in settings) || settings.calibration === null || isCameraCalibration(settings.calibration)) &&
+        (!("controlRanges" in settings) ||
+            isControlRanges(settings.controlRanges)) &&
+        (!("calibration" in settings) ||
+            settings.calibration === null ||
+            isCameraCalibration(settings.calibration)) &&
         (!("stream" in settings) || isStreamSettings(settings.stream)) &&
-        (!("streamResolutions" in settings) || (Array.isArray(settings.streamResolutions) &&
-            settings.streamResolutions.every((item) => isRecord(item) && isFiniteNumber(item.width) &&
-                isFiniteNumber(item.height) && isFiniteNumber(item.divisor)))) &&
-        (!("streamFrameRates" in settings) || (Array.isArray(settings.streamFrameRates) &&
-            settings.streamFrameRates.every(isFiniteNumber))) &&
+        (!("streamResolutions" in settings) ||
+            (Array.isArray(settings.streamResolutions) &&
+                settings.streamResolutions.every(
+                    (item) =>
+                        isRecord(item) &&
+                        isFiniteNumber(item.width) &&
+                        isFiniteNumber(item.height) &&
+                        isFiniteNumber(item.divisor),
+                ))) &&
+        (!("streamFrameRates" in settings) ||
+            (Array.isArray(settings.streamFrameRates) &&
+                settings.streamFrameRates.every(isFiniteNumber))) &&
         (!("robotToCamera" in settings) || isPose3D(settings.robotToCamera))
     );
 }
 
-export function isSingleTagPoseAlgorithm(value: unknown): value is SingleTagPoseAlgorithm {
+export function isSingleTagPoseAlgorithm(
+    value: unknown,
+): value is SingleTagPoseAlgorithm {
     return (
         value === "lowestAmbiguity" ||
         value === "closestToFloor" ||
@@ -374,14 +469,19 @@ function isDetectionSettings(value: unknown): value is DetectionSettings {
     return (
         isRecord(value) &&
         Array.isArray(value.tagIds) &&
-        value.tagIds.every((id) => Number.isInteger(id) && Number(id) >= 0 && Number(id) <= 255) &&
+        value.tagIds.every(
+            (id) =>
+                Number.isInteger(id) && Number(id) >= 0 && Number(id) <= 255,
+        ) &&
         isFiniteNumber(value.decimate) &&
         isFiniteNumber(value.blur) &&
         Number.isInteger(value.threads) &&
         isFiniteNumber(value.decisionMargin) &&
         typeof value.refineEdges === "boolean" &&
-        (!("poseEstimation" in value) || typeof value.poseEstimation === "boolean") &&
-        (!("snapRobotPoseToFloor" in value) || typeof value.snapRobotPoseToFloor === "boolean") &&
+        (!("poseEstimation" in value) ||
+            typeof value.poseEstimation === "boolean") &&
+        (!("snapRobotPoseToFloor" in value) ||
+            typeof value.snapRobotPoseToFloor === "boolean") &&
         (!("alwaysUseSingleTagPoseEstimation" in value) ||
             typeof value.alwaysUseSingleTagPoseEstimation === "boolean") &&
         (!("singleTagPoseAlgorithm" in value) ||
@@ -400,8 +500,11 @@ export function isSettingsExport(value: unknown): value is SettingsExport {
                 isRecord(camera.device) &&
                 typeof camera.device.id === "string" &&
                 typeof camera.device.name === "string" &&
-                (!("physicalId" in camera) || typeof camera.physicalId === "string") &&
-                (!("displayName" in camera) || camera.displayName === null || typeof camera.displayName === "string") &&
+                (!("physicalId" in camera) ||
+                    typeof camera.physicalId === "string") &&
+                (!("displayName" in camera) ||
+                    camera.displayName === null ||
+                    typeof camera.displayName === "string") &&
                 typeof camera.active === "boolean" &&
                 isRecord(camera.settings) &&
                 Number.isInteger(camera.settings.modeIndex) &&
@@ -410,10 +513,13 @@ export function isSettingsExport(value: unknown): value is SettingsExport {
                 isFiniteNumber(camera.settings.brightness) &&
                 isFiniteNumber(camera.settings.gain) &&
                 isFiniteNumber(camera.settings.backlightCompensation) &&
-                (!("controlRanges" in camera.settings) || isControlRanges(camera.settings.controlRanges)) &&
-                (!("calibration" in camera.settings) || camera.settings.calibration === null ||
+                (!("controlRanges" in camera.settings) ||
+                    isControlRanges(camera.settings.controlRanges)) &&
+                (!("calibration" in camera.settings) ||
+                    camera.settings.calibration === null ||
                     isCameraCalibration(camera.settings.calibration)) &&
-                (!("stream" in camera.settings) || isStreamSettings(camera.settings.stream)) &&
+                (!("stream" in camera.settings) ||
+                    isStreamSettings(camera.settings.stream)) &&
                 (!("robotToCamera" in camera.settings) ||
                     isPose3D(camera.settings.robotToCamera)) &&
                 isDetectionSettings(camera.detection),
@@ -438,16 +544,29 @@ function isVisionState(value: unknown): value is VisionState {
                 isFiniteNumber(target.yaw) &&
                 isFiniteNumber(target.pitch) &&
                 isFiniteNumber(target.area) &&
-                (!("ambiguity" in target) || target.ambiguity === null || isFiniteNumber(target.ambiguity)) &&
-                (!("pose3d" in target) || target.pose3d === null || isPose3D(target.pose3d)),
+                (!("ambiguity" in target) ||
+                    target.ambiguity === null ||
+                    isFiniteNumber(target.ambiguity)) &&
+                (!("pose3d" in target) ||
+                    target.pose3d === null ||
+                    isPose3D(target.pose3d)),
         ) &&
-        (!("robotPose" in value) || value.robotPose === null || isPose3D(value.robotPose)) &&
-        (!("rawRobotPose" in value) || value.rawRobotPose === null || isPose3D(value.rawRobotPose))
+        (!("robotPose" in value) ||
+            value.robotPose === null ||
+            isPose3D(value.robotPose)) &&
+        (!("rawRobotPose" in value) ||
+            value.rawRobotPose === null ||
+            isPose3D(value.rawRobotPose))
     );
 }
 
 function isCameraPipelineState(value: unknown): value is CameraPipelineState {
-    if (!isRecord(value) || !isCameraState(value.camera) || !isVisionState(value.vision) || !isRecord(value.metrics)) {
+    if (
+        !isRecord(value) ||
+        !isCameraState(value.camera) ||
+        !isVisionState(value.vision) ||
+        !isRecord(value.metrics)
+    ) {
         return false;
     }
     return (
@@ -458,59 +577,71 @@ function isCameraPipelineState(value: unknown): value is CameraPipelineState {
 }
 
 export function isDeviceState(value: unknown): value is DeviceState {
-    if (!(
-        isRecord(value) &&
-        isRecord(value.device) &&
-        isCameraState(value.camera) &&
-        Array.isArray(value.cameras) &&
-        value.cameras.every(isCameraPipelineState) &&
-        isVisionState(value.vision) &&
-        isRecord(value.metrics) &&
-        value.protocolVersion === 1 &&
-        (!("global" in value) || (isRecord(value.global) && typeof value.global.keepRadioEnabled === "boolean")) &&
-        (!("robot" in value) ||
-            (isRecord(value.robot) &&
-                typeof value.robot.port === "string" &&
-                typeof value.robot.connected === "boolean" &&
-                typeof value.robot.poseRecent === "boolean" &&
-                (value.robot.externalPoseMode === "EXTERNAL_ONLY" ||
-                 value.robot.externalPoseMode === "FILTERED" ||
-                 value.robot.externalPoseMode === "INTERNAL_ONLY") &&
-                (!("serialPorts" in value.robot) ||
-                    (Array.isArray(value.robot.serialPorts) &&
-                     value.robot.serialPorts.every((port) => typeof port === "string"))) &&
-                isNullableFiniteNumber(value.robot.timeSeconds))) &&
-        typeof value.device.name === "string" &&
-        typeof value.device.platform === "string" &&
-        typeof value.device.version === "string" &&
-        isFiniteNumber(value.device.uptimeSeconds) &&
-        (!("imageVersion" in value.device) || typeof value.device.imageVersion === "string") &&
-        (!("hardwareModel" in value.device) || typeof value.device.hardwareModel === "string") &&
-        (!("gpuAcceleration" in value.device) || typeof value.device.gpuAcceleration === "string") &&
-        (!("ipAddress" in value.device) || typeof value.device.ipAddress === "string") &&
-        (!("diskUsagePercent" in value.device) ||
-            isNullableFiniteNumber(value.device.diskUsagePercent)) &&
-        isFiniteNumber(value.metrics.fps) &&
-        isFiniteNumber(value.metrics.latencyMs) &&
-        isFiniteNumber(value.metrics.framesProcessed) &&
-        Number.isInteger(value.metrics.activeCameras) &&
-        Number.isInteger(value.metrics.connectedCameras) &&
-        (!("fieldTags" in value) ||
-            (Array.isArray(value.fieldTags) &&
-                value.fieldTags.every(
-                    (tag) =>
-                        isRecord(tag) &&
-                        Number.isInteger(tag.id) &&
-                        Number(tag.id) >= 0 &&
-                        Number(tag.id) <= 255 &&
-                        Number.isInteger(tag.discriminator) &&
-                        Number(tag.discriminator) >= 0 &&
-                        Number(tag.discriminator) <= 255 &&
-                        isPose3D(tag.pose),
-                ))) &&
-        (!("tagSizeMeters" in value) ||
-            (isFiniteNumber(value.tagSizeMeters) && value.tagSizeMeters > 0))
-    )) return false;
+    if (
+        !(
+            isRecord(value) &&
+            isRecord(value.device) &&
+            isCameraState(value.camera) &&
+            Array.isArray(value.cameras) &&
+            value.cameras.every(isCameraPipelineState) &&
+            isVisionState(value.vision) &&
+            isRecord(value.metrics) &&
+            value.protocolVersion === 1 &&
+            (!("global" in value) ||
+                (isRecord(value.global) &&
+                    typeof value.global.keepRadioEnabled === "boolean")) &&
+            (!("robot" in value) ||
+                (isRecord(value.robot) &&
+                    typeof value.robot.port === "string" &&
+                    typeof value.robot.connected === "boolean" &&
+                    typeof value.robot.poseRecent === "boolean" &&
+                    (value.robot.externalPoseMode === "EXTERNAL_ONLY" ||
+                        value.robot.externalPoseMode === "FILTERED" ||
+                        value.robot.externalPoseMode === "INTERNAL_ONLY") &&
+                    (!("serialPorts" in value.robot) ||
+                        (Array.isArray(value.robot.serialPorts) &&
+                            value.robot.serialPorts.every(
+                                (port) => typeof port === "string",
+                            ))) &&
+                    isNullableFiniteNumber(value.robot.timeSeconds))) &&
+            typeof value.device.name === "string" &&
+            typeof value.device.platform === "string" &&
+            typeof value.device.version === "string" &&
+            isFiniteNumber(value.device.uptimeSeconds) &&
+            (!("imageVersion" in value.device) ||
+                typeof value.device.imageVersion === "string") &&
+            (!("hardwareModel" in value.device) ||
+                typeof value.device.hardwareModel === "string") &&
+            (!("gpuAcceleration" in value.device) ||
+                typeof value.device.gpuAcceleration === "string") &&
+            (!("ipAddress" in value.device) ||
+                typeof value.device.ipAddress === "string") &&
+            (!("diskUsagePercent" in value.device) ||
+                isNullableFiniteNumber(value.device.diskUsagePercent)) &&
+            isFiniteNumber(value.metrics.fps) &&
+            isFiniteNumber(value.metrics.latencyMs) &&
+            isFiniteNumber(value.metrics.framesProcessed) &&
+            Number.isInteger(value.metrics.activeCameras) &&
+            Number.isInteger(value.metrics.connectedCameras) &&
+            (!("fieldTags" in value) ||
+                (Array.isArray(value.fieldTags) &&
+                    value.fieldTags.every(
+                        (tag) =>
+                            isRecord(tag) &&
+                            Number.isInteger(tag.id) &&
+                            Number(tag.id) >= 0 &&
+                            Number(tag.id) <= 255 &&
+                            Number.isInteger(tag.discriminator) &&
+                            Number(tag.discriminator) >= 0 &&
+                            Number(tag.discriminator) <= 255 &&
+                            isPose3D(tag.pose),
+                    ))) &&
+            (!("tagSizeMeters" in value) ||
+                (isFiniteNumber(value.tagSizeMeters) &&
+                    value.tagSizeMeters > 0))
+        )
+    )
+        return false;
 
     if (!("systemMetrics" in value)) return true;
     if (!isRecord(value.systemMetrics)) return false;
@@ -546,12 +677,17 @@ export function isCameraTelemetry(
                 isFiniteNumber(target.yaw) &&
                 isFiniteNumber(target.pitch) &&
                 isFiniteNumber(target.area) &&
-                (!("ambiguity" in target) || target.ambiguity === null || isFiniteNumber(target.ambiguity)) &&
-                (!("pose3d" in target) || target.pose3d === null || isPose3D(target.pose3d)),
+                (!("ambiguity" in target) ||
+                    target.ambiguity === null ||
+                    isFiniteNumber(target.ambiguity)) &&
+                (!("pose3d" in target) ||
+                    target.pose3d === null ||
+                    isPose3D(target.pose3d)),
         ) &&
         (value.vision.robotPose === null || isPose3D(value.vision.robotPose)) &&
         (!("rawRobotPose" in value.vision) ||
-            value.vision.rawRobotPose === null || isPose3D(value.vision.rawRobotPose))
+            value.vision.rawRobotPose === null ||
+            isPose3D(value.vision.rawRobotPose))
     );
 }
 
@@ -559,19 +695,38 @@ export function isServerMessage(value: unknown): value is ServerMessage {
     if (!isRecord(value)) return false;
     if (value.type === "state") return isDeviceState(value.data);
     if (value.type === "cameraTelemetry") return isCameraTelemetry(value);
-    if (value.type === "logPage") return typeof value.requestId === "string" &&
-        typeof value.generation === "string" && typeof value.reset === "boolean" &&
-        Array.isArray(value.lines) && value.lines.every((line) => typeof line === "string") &&
-        isFiniteNumber(value.cursor) && isFiniteNumber(value.end) && typeof value.hasMore === "boolean" &&
-        isFiniteNumber(value.totalPages);
-    if (value.type === "logLive") return typeof value.generation === "string" &&
-        typeof value.reset === "boolean" && Array.isArray(value.lines) &&
-        value.lines.every((line) => typeof line === "string") && isFiniteNumber(value.cursor);
-    if (value.type === "ack") return typeof value.requestId === "string" && value.ok === true;
-    if (value.type === "settingsArchive") return typeof value.requestId === "string" && value.archive instanceof Uint8Array;
+    if (value.type === "logPage")
+        return (
+            typeof value.requestId === "string" &&
+            typeof value.generation === "string" &&
+            typeof value.reset === "boolean" &&
+            Array.isArray(value.lines) &&
+            value.lines.every((line) => typeof line === "string") &&
+            isFiniteNumber(value.cursor) &&
+            isFiniteNumber(value.end) &&
+            typeof value.hasMore === "boolean" &&
+            isFiniteNumber(value.totalPages)
+        );
+    if (value.type === "logLive")
+        return (
+            typeof value.generation === "string" &&
+            typeof value.reset === "boolean" &&
+            Array.isArray(value.lines) &&
+            value.lines.every((line) => typeof line === "string") &&
+            isFiniteNumber(value.cursor)
+        );
+    if (value.type === "ack")
+        return typeof value.requestId === "string" && value.ok === true;
+    if (value.type === "settingsArchive")
+        return (
+            typeof value.requestId === "string" &&
+            value.archive instanceof Uint8Array
+        );
     if (value.type === "error") {
-        return typeof value.message === "string" &&
-            (!("requestId" in value) || typeof value.requestId === "string");
+        return (
+            typeof value.message === "string" &&
+            (!("requestId" in value) || typeof value.requestId === "string")
+        );
     }
     return false;
 }

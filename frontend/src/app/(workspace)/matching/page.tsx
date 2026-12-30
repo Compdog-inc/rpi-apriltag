@@ -1,6 +1,6 @@
-import { MatchingRoute } from "../../../components/workspace/DeviceWorkspace";
+import MatchingPage from "@/components/matching/MatchingPage";
 export const metadata = { title: "Goatvision - Camera matching" };
 
-export default function MatchingPage() {
-    return <MatchingRoute />;
+export default function MatchingRoute() {
+    return <MatchingPage />;
 }

@@ -4,36 +4,49 @@ import dashboardSettingsStyles from "../dashboard/DashboardSettings.module.css";
 import { RangeSetting, SettingRow, Toggle } from "../shared/SettingControls";
 import { Panel } from "../shared/Panel";
 import { WaitingForState } from "../shared/WorkspaceStatus";
-import { isSingleTagPoseAlgorithm } from "../../lib/device-protocol";
 import { useState } from "react";
 import { CalibrationDialog } from "./CalibrationDialog";
 import cameraActions from "./CameraActions.module.css";
-import type { CameraCalibration } from "../../lib/device-protocol";
-import type { DetectionSettings, DeviceState } from "../../lib/device-protocol";
+import { useWorkspaceStore } from "@/core/providers/WorkspaceStoreProvider";
+import { useShallow } from "zustand/react/shallow";
+import { SingleTagPoseAlgorithm } from "@/core/state/slices/camera.slice";
 
-export function DetectionSettingsPanel({
-    state,
-    detectionSettings,
-    enabled,
-    onDetectionChange,
-    onCalibrationSave,
-}: {
-    state: DeviceState | null;
-    detectionSettings: DetectionSettings | null;
-    enabled: boolean;
-    onDetectionChange: (patch: Partial<DetectionSettings>) => void;
-    onCalibrationSave: (calibration: CameraCalibration) => Promise<boolean>;
-}) {
+export function DetectionSettingsPanel() {
+    const state = useWorkspaceStore(
+        useShallow((state) => ({
+            selectedCamera: state.selectedCamera,
+            robotConnection: state.robotConnection,
+            isConnected: state.isConnected,
+            updateDetectionSettings: state.updateDetectionSettings,
+            updateCameraCalibration: state.updateCameraCalibration,
+        })),
+    );
+
     const [calibrating, setCalibrating] = useState(false);
-    const calibrated = !!state?.camera.settings.calibration;
+
+    const camera = state.selectedCamera?.active
+        ? state.selectedCamera
+        : undefined;
+
+    const calibrationIndex = camera?.calibrations?.findIndex(
+        (calibration) =>
+            calibration.width === camera.cameraSettings.currentMode?.width &&
+            calibration.height === camera.cameraSettings.currentMode?.height,
+    );
+
+    const calibrated =
+        calibrationIndex !== undefined && calibrationIndex !== -1;
+
+    const enabled = camera && state.isConnected();
+
     return (
         <Panel title="AprilTag detection">
-            {detectionSettings ? (
+            {camera ? (
                 <div className={dashboardSettingsStyles.settingsList}>
                     <SettingRow label="Tag family">
                         <select
                             aria-label="Tag family"
-                            value={state?.vision.family ?? "Circle21h7"}
+                            value={camera.detectionSettings.tagFamily}
                             disabled={!enabled}
                             onChange={() => {
                                 /* not implemented - only one tag family supported for now */
@@ -44,69 +57,87 @@ export function DetectionSettingsPanel({
                     </SettingRow>
                     <RangeSetting
                         label="Decimate"
-                        value={detectionSettings.decimate}
+                        value={camera.detectionSettings.decimate}
                         min={1}
                         max={8}
                         step={0.5}
                         disabled={!enabled}
                         format={(value) => value.toFixed(2)}
                         onChange={(value) =>
-                            onDetectionChange({ decimate: value })
+                            state.updateDetectionSettings(camera.id, {
+                                decimate: value,
+                            })
                         }
                     />
                     <RangeSetting
                         label="Blur"
-                        value={detectionSettings.blur}
+                        value={camera.detectionSettings.blur}
                         min={0}
                         max={5}
                         step={0.1}
                         disabled={!enabled}
                         format={(value) => value.toFixed(1)}
-                        onChange={(value) => onDetectionChange({ blur: value })}
+                        onChange={(value) =>
+                            state.updateDetectionSettings(camera.id, {
+                                blur: value,
+                            })
+                        }
                     />
                     <RangeSetting
                         label="Threads"
-                        value={detectionSettings.threads}
+                        value={camera.detectionSettings.threads}
                         min={1}
                         max={16}
                         disabled={!enabled}
                         onChange={(value) =>
-                            onDetectionChange({ threads: value })
+                            state.updateDetectionSettings(camera.id, {
+                                threads: value,
+                            })
                         }
                     />
                     <RangeSetting
                         label="Decision margin"
-                        value={detectionSettings.decisionMargin}
+                        value={camera.detectionSettings.decisionMargin}
                         min={0}
                         max={255}
                         disabled={!enabled}
                         onChange={(value) =>
-                            onDetectionChange({ decisionMargin: value })
+                            state.updateDetectionSettings(camera.id, {
+                                decisionMargin: value,
+                            })
                         }
                     />
                     <SettingRow label="Refine edges">
                         <Toggle
                             label="Refine edges"
-                            checked={detectionSettings.refineEdges}
+                            checked={camera.detectionSettings.refineEdges}
                             disabled={!enabled}
                             onChange={(value) =>
-                                onDetectionChange({ refineEdges: value })
+                                state.updateDetectionSettings(camera.id, {
+                                    refineEdges: value,
+                                })
                             }
                         />
                     </SettingRow>
                     <SettingRow label="3D AprilTag mode">
                         <Toggle
                             label="3D AprilTag mode"
-                            checked={detectionSettings.poseEstimation ?? false}
+                            checked={
+                                camera.detectionSettings.enablePoseEstimation
+                            }
                             disabled={!enabled || !calibrated}
                             onChange={(value) =>
-                                onDetectionChange({ poseEstimation: value })
+                                state.updateDetectionSettings(camera.id, {
+                                    enablePoseEstimation: value,
+                                })
                             }
                         />
                         <button
                             type="button"
                             className={cameraActions.cameraDetailsAction}
-                            disabled={!enabled}
+                            disabled={
+                                !enabled || !camera.cameraSettings.currentMode
+                            }
                             onClick={() => setCalibrating(true)}
                         >
                             {calibrated
@@ -118,13 +149,16 @@ export function DetectionSettingsPanel({
                         <Toggle
                             label="Snap robot pose to floor"
                             checked={
-                                detectionSettings.snapRobotPoseToFloor ?? false
+                                camera.detectionSettings.snapRobotPoseToFloor
                             }
                             disabled={
-                                !enabled || !detectionSettings.poseEstimation
+                                !enabled ||
+                                !camera.detectionSettings
+                                    .enablePoseEstimation ||
+                                !calibrated
                             }
                             onChange={(value) =>
-                                onDetectionChange({
+                                state.updateDetectionSettings(camera.id, {
                                     snapRobotPoseToFloor: value,
                                 })
                             }
@@ -134,14 +168,17 @@ export function DetectionSettingsPanel({
                         <Toggle
                             label="Always use single-tag estimation"
                             checked={
-                                detectionSettings.alwaysUseSingleTagPoseEstimation ??
-                                false
+                                camera.detectionSettings
+                                    .alwaysUseSingleTagPoseEstimation
                             }
                             disabled={
-                                !enabled || !detectionSettings.poseEstimation
+                                !enabled ||
+                                !camera.detectionSettings
+                                    .enablePoseEstimation ||
+                                !calibrated
                             }
                             onChange={(value) =>
-                                onDetectionChange({
+                                state.updateDetectionSettings(camera.id, {
                                     alwaysUseSingleTagPoseEstimation: value,
                                 })
                             }
@@ -151,55 +188,65 @@ export function DetectionSettingsPanel({
                         <select
                             aria-label="Single-tag pose algorithm"
                             value={
-                                detectionSettings.singleTagPoseAlgorithm ??
-                                "closestToFloor"
+                                camera.detectionSettings.singleTagPoseAlgorithm
                             }
                             disabled={
-                                !enabled || !detectionSettings.poseEstimation
+                                !enabled ||
+                                !camera.detectionSettings
+                                    .enablePoseEstimation ||
+                                !calibrated
                             }
                             onChange={(event) => {
-                                const algorithm = event.currentTarget.value;
-                                if (isSingleTagPoseAlgorithm(algorithm)) {
-                                    onDetectionChange({
-                                        singleTagPoseAlgorithm: algorithm,
-                                    });
-                                }
+                                state.updateDetectionSettings(camera.id, {
+                                    singleTagPoseAlgorithm: Number(
+                                        event.currentTarget.value,
+                                    ),
+                                });
                             }}
                         >
-                            <option value="lowestAmbiguity">
+                            <option
+                                value={SingleTagPoseAlgorithm.LowestAmbiguity}
+                            >
                                 Lowest ambiguity
                             </option>
-                            <option value="closestToFloor">
+                            <option
+                                value={SingleTagPoseAlgorithm.ClosestToFloor}
+                            >
                                 Closest to floor
                             </option>
-                            <option value="closestToPose">
-                                Closest to floor-seeded pose
+                            <option
+                                value={SingleTagPoseAlgorithm.ClosestToPose}
+                            >
+                                Closest to previous pose
                             </option>
-                            <option value="averagePose">
+                            <option value={SingleTagPoseAlgorithm.AveragePose}>
                                 Ambiguity-weighted average
                             </option>
                             <option
-                                value="distanceTrigSolve"
+                                value={SingleTagPoseAlgorithm.DistanceTrigSolve}
                                 disabled={
-                                    !state?.robot?.connected ||
-                                    !state.robot.poseRecent
+                                    !state.robotConnection.connected ||
+                                    !state.robotConnection.poseRecent
                                 }
                             >
-                                Distance + heading
+                                Distance-heading trig
                             </option>
                         </select>
                     </SettingRow>
                     <SettingRow label="Tag Filter IDs">
                         <input
                             key={
-                                state?.vision.settings.tagIds.join(",") ??
-                                "waiting"
+                                camera.detectionSettings.tagFilterIds.join(
+                                    ",",
+                                ) ?? "waiting"
                             }
                             className={dashboardSettingsStyles.tagFilterInput}
                             type="text"
                             aria-label="AprilTag IDs to detect"
                             defaultValue={
-                                state?.vision.settings.tagIds.join(", ") ?? ""
+                                camera.detectionSettings.tagFilterIds.join(
+                                    ", ",
+                                ) ?? ""
                             }
                             placeholder="0, 1, 2"
                             disabled={!enabled}
@@ -226,7 +273,9 @@ export function DetectionSettingsPanel({
                                     return;
                                 }
                                 input.setCustomValidity("");
-                                onDetectionChange({ tagIds: ids.map(Number) });
+                                state.updateDetectionSettings(camera.id, {
+                                    tagFilterIds: ids.map(Number),
+                                });
                             }}
                         />
                     </SettingRow>
@@ -234,10 +283,15 @@ export function DetectionSettingsPanel({
             ) : (
                 <WaitingForState />
             )}
-            {calibrating && (
+            {calibrating && calibrationIndex !== undefined && (
                 <CalibrationDialog
-                    calibration={state?.camera.settings.calibration}
-                    onSave={onCalibrationSave}
+                    calibration={camera?.calibrations[calibrationIndex]}
+                    onSave={async (calibration) => {
+                        if (!camera) return false;
+
+                        state.updateCameraCalibration(camera.id, calibration);
+                        return true;
+                    }}
                     onClose={() => setCalibrating(false)}
                 />
             )}

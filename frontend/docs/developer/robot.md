@@ -23,7 +23,7 @@ order: 7
 
 GoatVision synchronizes clocks using round-trip time and converts capture timestamps to robot time. The robot returns its filtered pose and robot-relative velocities.
 
-`INTERNAL_ONLY` ignores feedback; `FILTERED` fuses it; `EXTERNAL_ONLY` anchors pose and replays later motion. Distance + heading requires recent feedback. Pose messages are sent only when the contributing camera’s latest frame still contains tags.
+`INTERNAL_ONLY` ignores feedback; `FILTERED` fuses it; `EXTERNAL_ONLY` anchors pose and replays later motion. Distance-heading trig requires recent feedback. Pose messages are sent only when the contributing camera’s latest frame still contains tags.
 
 ## Time and stale feedback
 

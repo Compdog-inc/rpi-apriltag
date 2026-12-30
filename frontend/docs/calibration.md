@@ -24,7 +24,7 @@ These strategies decide how to turn a tag observation into a robot pose. The det
 
 ### Lowest ambiguity
 
-Selects the tag with the lowest ambiguity score and uses its best transform. It is a simple, useful fallback when the robot starts with no reliable heading or prior pose, and it is the fallback when Distance + heading has no recent robot feedback.
+Selects the tag with the lowest ambiguity score and uses its best transform. It is a simple, useful fallback when the robot starts with no reliable heading or prior pose, and it is the fallback when Distance-heading trig has no recent robot feedback.
 
 **Pros:** no external IMU is required; it is predictable and avoids averaging unrelated observations. **Cons:** it uses the full estimated tag orientation, which can be unstable at distance, and it does not use a prior pose to resolve a flip. Use it for initial acquisition or diagnosis, not as the default when accurate alignment matters.
 
@@ -34,7 +34,7 @@ Compares candidate robot poses and selects the one whose height is closest to ze
 
 **Pros:** useful when the robot is on a flat field and no reliable prior pose exists. **Cons:** the result depends on correct camera mounting and tag geometry; an incorrect camera height or tilt can bias the choice. It is not the same as **Snap robot pose to floor**, which changes the displayed filtered output rather than choosing the estimate.
 
-### Closest to pose
+### Closest to previous pose
 
 Chooses the candidate whose translation is closest to the tracked reference pose. The implementation compares position, not heading, and can consider the alternate transform when ambiguity remains unresolved.
 
@@ -46,9 +46,9 @@ Combines valid tag-derived robot translations and rotations, weighting each by i
 
 **Pros:** can combine several agreeing observations. **Cons:** a near-zero ambiguity can dominate the weighting, and averaging conflicting or incorrectly identified tags can hide the disagreement. Use it when multiple independent tags agree and you explicitly want this strategy rather than PnP.
 
-### Distance + heading
+### Distance-heading trig
 
-Uses the nearest tag’s estimated distance and its observed image bearing, together with the robot-provided heading and camera mounting transform. It does **not** use the unstable tag-derived robot orientation as the final heading; it uses the heading supplied by the robot.
+Uses the nearest tag’s estimated distance and its observed image angle, together with the robot-provided heading and camera mounting transform. It does **not** use the unstable tag-derived robot orientation as the final heading; it uses the heading supplied by the robot.
 
 **Pros:** usually the most stable and accurate choice for aligning to a target or goal. VEX AprilTags are small—18 cm—and at typical distances the full pose estimate can be inaccurate even with GoatVision’s filtering. The tag’s position/distance is generally more stable than its orientation, so this strategy uses the more reliable distance and bearing while taking heading from the robot.
 
@@ -56,7 +56,7 @@ Uses the nearest tag’s estimated distance and its observed image bearing, toge
 
 ### Choosing a strategy
 
-For normal alignment to a field target, start with **Distance + heading** if recent robot heading is available. Use **Closest to pose** when continuity matters and the seed is reliable; use **Lowest ambiguity** when starting without a reliable seed; use **Closest to floor** when the mounting and flat-field assumptions are sound. Use **Ambiguity-weighted average** only when you understand which tags contribute and they agree.
+For normal alignment to a field target, start with **Distance-heading trig** if recent robot heading is available. Use **Closest to previous pose** when continuity matters and the seed is reliable; use **Lowest ambiguity** when starting without a reliable seed; use **Closest to floor** when the mounting and flat-field assumptions are sound. Use **Ambiguity-weighted average** only when you understand which tags contribute and they agree.
 
 ## Mounting
 

@@ -1,6 +1,7 @@
-import { SettingsRoute } from "../../../components/workspace/DeviceWorkspace";
+import SettingsPage from "@/components/settings/SettingsPage";
+
 export const metadata = { title: "Goatvision - Settings" };
 
-export default function SettingsPage() {
-    return <SettingsRoute />;
+export default function SettingsRoute() {
+    return <SettingsPage />;
 }

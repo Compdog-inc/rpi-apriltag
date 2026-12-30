@@ -1,22 +1,26 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, SubmitEvent, useId } from "react";
 import renameCameraDialogStyles from "./RenameCameraDialog.module.css";
 import cameraActionsStyles from "./CameraActions.module.css";
 import { cameraDisplayName } from "../workspace/workspace-utils";
-import type { CameraState } from "../../lib/device-protocol";
+import { CameraState } from "@/core/state/slices/camera.slice";
+import { useWorkspaceStore } from "@/core/providers/WorkspaceStoreProvider";
+import { useShallow } from "zustand/react/shallow";
 
 export default function RenameCameraDialog({
     camera,
-    onRename,
-    serverError,
     onClose,
 }: {
     camera: CameraState;
-    onRename: (cameraId: string, name: string) => Promise<boolean>;
-    serverError: string | null;
     onClose: () => void;
 }) {
+    const state = useWorkspaceStore(
+        useShallow((state) => ({
+            setCameraDisplayName: state.setCameraDisplayName,
+        })),
+    );
+
     const dialogRef = useRef<HTMLDialogElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
     const [name, setName] = useState(cameraDisplayName(camera));
@@ -31,16 +35,22 @@ export default function RenameCameraDialog({
         return () => dialog?.close();
     }, []);
 
-    const submit = async (event: FormEvent<HTMLFormElement>) => {
+    const submit = async (event: SubmitEvent<HTMLFormElement>) => {
         event.preventDefault();
         const nextName = name.trim();
-        if (!nextName || new TextEncoder().encode(nextName).length > 256 || /[\x00-\x1f\x7f]/.test(nextName)) {
-            setError("Enter a name of up to 256 bytes without control characters.");
+        if (
+            !nextName ||
+            new TextEncoder().encode(nextName).length > 256 ||
+            /[\x00-\x1f\x7f]/.test(nextName)
+        ) {
+            setError(
+                "Enter a name of up to 256 bytes without control characters.",
+            );
             return;
         }
         setSaving(true);
         setError(null);
-        const accepted = await onRename(camera.id, nextName);
+        const accepted = await state.setCameraDisplayName(camera.id, nextName);
         if (accepted) onClose();
         else {
             setSaving(false);
@@ -48,30 +58,46 @@ export default function RenameCameraDialog({
         }
     };
 
+    const titleId = useId();
+    const cameraNameId = useId();
+
     return (
         <dialog
             ref={dialogRef}
             className={renameCameraDialogStyles.renameDialog}
-            aria-labelledby="rename-camera-title"
+            aria-labelledby={titleId}
             onCancel={(event) => {
                 event.preventDefault();
                 if (!saving) onClose();
             }}
         >
             <form onSubmit={submit}>
-                <h2 id="rename-camera-title">Rename camera</h2>
-                <label htmlFor="camera-name">Camera name</label>
+                <h2 id={titleId}>Rename camera</h2>
+                <label htmlFor={cameraNameId}>Camera name</label>
                 <input
                     ref={inputRef}
-                    id="camera-name"
+                    id={cameraNameId}
                     value={name}
                     onChange={(event) => setName(event.currentTarget.value)}
                     disabled={saving}
                 />
-                {error && <p role="alert">{serverError ?? error}</p>}
+                {error && <p role="alert">{error}</p>}
                 <div className={renameCameraDialogStyles.renameActions}>
-                    <button type="button" className={cameraActionsStyles.cameraDetailsAction} disabled={saving} onClick={onClose}>Cancel</button>
-                    <button type="submit" className={cameraActionsStyles.cameraAction} disabled={saving}>{saving ? "Saving…" : "Save"}</button>
+                    <button
+                        type="button"
+                        className={cameraActionsStyles.cameraDetailsAction}
+                        disabled={saving}
+                        onClick={onClose}
+                    >
+                        Cancel
+                    </button>
+                    <button
+                        type="submit"
+                        className={cameraActionsStyles.cameraAction}
+                        disabled={saving}
+                    >
+                        {saving ? "Saving…" : "Save"}
+                    </button>
                 </div>
             </form>
         </dialog>

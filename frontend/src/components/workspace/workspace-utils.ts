@@ -1,4 +1,5 @@
-import type { CameraState, Pose3D } from "../../lib/device-protocol";
+import { CameraState } from "@/core/state/slices/camera.slice";
+import { Pose3d } from "@/shared/utils/geometry";
 
 export function cameraDisplayName(camera: CameraState): string {
     return camera.displayName || camera.name;
@@ -25,7 +26,7 @@ export function formatSystemMetric(
         : `${value.toFixed(1)}${unit}`;
 }
 
-export function formatTargetPose(pose: Pose3D | null | undefined): string {
+export function formatTargetPose(pose: Pose3d | null | undefined): string {
     if (!pose) return "-";
     const degrees = 180 / Math.PI;
     return (
@@ -34,7 +35,7 @@ export function formatTargetPose(pose: Pose3D | null | undefined): string {
     );
 }
 
-export const identityTransform: Pose3D = {
+export const identityTransform: Pose3d = {
     x: 0,
     y: 0,
     z: 0,
@@ -43,7 +44,7 @@ export const identityTransform: Pose3D = {
     yaw: 0,
 };
 
-export function streamUrl(cameraId: string): string {
+export function streamUrl(cameraId: string, cacheBust?: string): string {
     const protocol = window.location.protocol === "https:" ? "https:" : "http:";
-    return `${protocol}//${window.location.hostname}:5801/${encodeURIComponent(cameraId)}`;
+    return `${protocol}//${window.location.hostname}:5801/${encodeURIComponent(cameraId)}${cacheBust ? `?t=${cacheBust}` : ""}`;
 }

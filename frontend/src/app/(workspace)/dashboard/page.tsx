@@ -1,6 +1,7 @@
-import { DashboardRoute } from "../../../components/workspace/DeviceWorkspace";
+import Dashboard from "@/components/dashboard/Dashboard";
+
 export const metadata = { title: "Goatvision - Dashboard" };
 
-export default function DashboardPage() {
-    return <DashboardRoute />;
+export default function DashboardRoute() {
+    return <Dashboard />;
 }

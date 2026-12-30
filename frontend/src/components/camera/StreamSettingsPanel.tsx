@@ -1,35 +1,82 @@
 "use client";
 
 import { SettingRow } from "../shared/SettingControls";
-import type { CameraSettings, StreamSettings } from "../../lib/device-protocol";
+import { useWorkspaceStore } from "@/core/providers/WorkspaceStoreProvider";
+import {
+    CameraSettings,
+    getStreamFramerates,
+    getStreamResolutions,
+    StreamOrientation,
+} from "@/core/state/slices/camera.slice";
+import { useCallback } from "react";
+import { useShallow } from "zustand/react/shallow";
 
-export function StreamSettingsPanel({
-    settings,
-    disabled,
-    onChange,
-}: {
-    settings: CameraSettings;
-    disabled: boolean;
-    onChange: (patch: Partial<CameraSettings>) => void;
-}) {
-    const stream = settings.stream ?? {
-        orientation: 0,
-        resolutionDivisor: 1,
-        fps: 0,
-    };
-    const set = (patch: Partial<StreamSettings>) =>
-        onChange({ stream: { ...stream, ...patch } });
-    const rates = settings.streamFrameRates ?? [];
+export function StreamSettingsPanel() {
+    const state = useWorkspaceStore(
+        useShallow((state) => ({
+            selectedCamera: state.selectedCamera,
+            isConnected: state.isConnected,
+            updateCameraSettings: state.updateCameraSettings,
+        })),
+    );
+
+    const streamOrientation = state.selectedCamera?.active
+        ? state.selectedCamera.cameraSettings.streamOrientation
+        : StreamOrientation.Normal;
+
+    const disabled = !state.isConnected() || !state.selectedCamera?.active;
+
+    const set = useCallback(
+        (patch: Partial<CameraSettings>) => {
+            if (state.selectedCamera?.active) {
+                state.updateCameraSettings(state.selectedCamera.id, patch);
+            }
+        },
+        [state],
+    );
+
+    const setOrientationCallback = useCallback(
+        (e: React.ChangeEvent<HTMLSelectElement>) => {
+            set({ streamOrientation: Number(e.currentTarget.value) });
+        },
+        [set],
+    );
+
+    const setResolutionCallback = useCallback(
+        (e: React.ChangeEvent<HTMLSelectElement>) => {
+            set({ streamResolutionDivisor: Number(e.currentTarget.value) });
+        },
+        [set],
+    );
+
+    const setFramerateCallback = useCallback(
+        (e: React.ChangeEvent<HTMLSelectElement>) => {
+            set({ streamFramerate: Number(e.currentTarget.value) });
+        },
+        [set],
+    );
+
+    const streamResolutions = state.selectedCamera?.active
+        ? getStreamResolutions(
+              state.selectedCamera?.cameraSettings.currentMode?.width ?? 0,
+              state.selectedCamera?.cameraSettings.currentMode?.height ?? 0,
+          )
+        : [];
+
+    const streamFramerates = state.selectedCamera?.active
+        ? getStreamFramerates(
+              state.selectedCamera?.cameraSettings.currentMode?.framerate ?? 0,
+          )
+        : [];
+
     return (
         <>
             <SettingRow label="Stream orientation">
                 <select
                     aria-label="Stream orientation"
-                    value={stream.orientation}
+                    value={streamOrientation}
                     disabled={disabled}
-                    onChange={(event) =>
-                        set({ orientation: Number(event.currentTarget.value) })
-                    }
+                    onChange={setOrientationCallback}
                 >
                     <option value={0}>Normal</option>
                     <option value={1}>90° clockwise</option>
@@ -40,17 +87,16 @@ export function StreamSettingsPanel({
             <SettingRow label="Stream resolution">
                 <select
                     aria-label="Stream resolution"
-                    value={stream.resolutionDivisor}
-                    disabled={disabled || !settings.streamResolutions?.length}
-                    onChange={(event) =>
-                        set({
-                            resolutionDivisor: Number(
-                                event.currentTarget.value,
-                            ),
-                        })
+                    value={
+                        state.selectedCamera?.active
+                            ? (state.selectedCamera?.cameraSettings
+                                  .streamResolutionDivisor ?? 1)
+                            : 1
                     }
+                    disabled={disabled}
+                    onChange={setResolutionCallback}
                 >
-                    {settings.streamResolutions?.map((size) => (
+                    {streamResolutions.map((size) => (
                         <option key={size.divisor} value={size.divisor}>
                             {size.width} × {size.height}
                         </option>
@@ -61,17 +107,27 @@ export function StreamSettingsPanel({
                 <select
                     aria-label="Stream framerate"
                     value={
-                        stream.fps === rates[rates.length - 1] ? 0 : stream.fps
+                        state.selectedCamera?.active
+                            ? state.selectedCamera?.cameraSettings
+                                  .streamFramerate ===
+                              streamFramerates[streamFramerates.length - 1]
+                                ? 0
+                                : state.selectedCamera?.cameraSettings
+                                      .streamFramerate
+                            : 0
                     }
-                    disabled={disabled || !rates.length}
-                    onChange={(event) =>
-                        set({ fps: Number(event.currentTarget.value) })
-                    }
+                    disabled={disabled}
+                    onChange={setFramerateCallback}
                 >
-                    {rates.map((fps) => (
+                    {streamFramerates.map((fps) => (
                         <option
                             key={fps}
-                            value={fps === rates[rates.length - 1] ? 0 : fps}
+                            value={
+                                fps ===
+                                streamFramerates[streamFramerates.length - 1]
+                                    ? 0
+                                    : fps
+                            }
                         >
                             {fps} fps
                         </option>

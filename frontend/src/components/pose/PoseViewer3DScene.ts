@@ -5,7 +5,9 @@ import {
     CIRCLE21H7_COUNT,
     CIRCLE21H7_PIXELS,
 } from "./circle21h7";
-import type { PoseTransform, PoseViewer3DProps } from "./PoseViewer3D";
+import { Pose3d } from "@/shared/utils/geometry";
+import { FieldLayout, Tag3d } from "@/core/state/slices/globalSettings.slice";
+import { RobotPoseEstimate } from "@/core/state/slices/camera.slice";
 
 export const views = [
     "Target Pose in Robot Space",
@@ -17,11 +19,8 @@ export const views = [
     "Top-Down Camera Pose in Target Space",
 ] as const;
 export type View = (typeof views)[number];
-type Target = PoseViewer3DProps["targets"][number] & { pose3d: PoseTransform };
 
-const isPose = (
-    pose: PoseTransform | null | undefined,
-): pose is PoseTransform =>
+const isPose = (pose?: Pose3d | null): pose is Pose3d =>
     !!pose &&
     [pose.x, pose.y, pose.z, pose.roll, pose.pitch, pose.yaw].every(
         Number.isFinite,
@@ -31,7 +30,7 @@ const validId = (id: number) =>
 
 // NWU (forward, left, up) maps to Three (right, up, backward) as (x, z, -y).
 // The native Euler convention is Rz(yaw) * Ry(pitch) * Rx(roll).
-function poseMatrix(pose: PoseTransform) {
+function poseMatrix(pose: Pose3d) {
     const basis = new THREE.Quaternion().setFromAxisAngle(
         new THREE.Vector3(1, 0, 0),
         -Math.PI / 2,
@@ -104,7 +103,7 @@ function makeCameraModel() {
     return group;
 }
 
-function makeRobot(robotToCamera: PoseTransform) {
+function makeRobot(robotToCamera: Pose3d) {
     const robot = new THREE.Group();
     const size = 0.4064;
     const railWidth = 0.035;
@@ -298,9 +297,9 @@ function addGround(
     group.add(axes);
 }
 
-function usedFieldTags(props: PoseViewer3DProps) {
-    return props.fieldTags.filter((tag) =>
-        props.robotPose?.usedTags?.some(
+function usedFieldTags(fieldTags: Tag3d[], robotPose: RobotPoseEstimate) {
+    return fieldTags.filter((tag) =>
+        robotPose.usedTags.some(
             (used) =>
                 used.id === tag.id && used.discriminator === tag.discriminator,
         ),
@@ -320,8 +319,12 @@ export type SceneState = {
 
 export function updateScene(
     state: SceneState,
-    props: PoseViewer3DProps,
     view: View,
+    targets: Tag3d[],
+    fieldLayout: FieldLayout,
+    robotToCamera: Pose3d,
+    robotPose?: RobotPoseEstimate | null,
+    rawRobotPose?: Pose3d | null,
 ) {
     state.scene.remove(state.content);
     disposeTree(state.content);
@@ -335,22 +338,11 @@ export function updateScene(
     const robotSpace = view === "Target Pose in Robot Space";
     const cameraSpace = view === "Target Pose in Camera Space";
     const robotInTarget = view === "Robot Pose in Target Space";
-    const detections = props.targets.filter((target): target is Target =>
-        isPose(target.pose3d),
-    );
-    const tagSize =
-        Number.isFinite(props.tagSizeMeters) && props.tagSizeMeters > 0
-            ? props.tagSizeMeters
-            : 0;
-    const cameraTransform = isPose(props.robotToCamera)
-        ? poseMatrix(props.robotToCamera)
+    const detections = targets.filter((target) => isPose(target.pose));
+    const tagSize = fieldLayout.tagSizeMeters;
+    const cameraTransform = isPose(robotToCamera)
+        ? poseMatrix(robotToCamera)
         : null;
-    const sightLineTransform =
-        props.sightLineCamera === undefined
-            ? cameraTransform
-            : isPose(props.sightLineCamera)
-              ? poseMatrix(props.sightLineCamera)
-              : null;
 
     addGround(content, field, topDown, state.fieldTexture);
     const addTag = (id: number, matrix: InstanceType<typeof THREE.Matrix4>) => {
@@ -361,10 +353,10 @@ export function updateScene(
     };
 
     if (field) {
-        props.fieldTags.forEach((tag) => {
+        fieldLayout.tags.forEach((tag) => {
             if (isPose(tag.pose)) addTag(tag.id, poseMatrix(tag.pose));
         });
-        if (isPose(props.rawRobotPose)) {
+        if (isPose(rawRobotPose)) {
             const rawPole = new THREE.Mesh(
                 new THREE.CylinderGeometry(0.024, 0.024, 0.2, 16),
                 new THREE.MeshStandardMaterial({
@@ -372,16 +364,12 @@ export function updateScene(
                     roughness: 0.5,
                 }),
             );
-            rawPole.position.set(
-                props.rawRobotPose.x,
-                0.1,
-                -props.rawRobotPose.y,
-            );
+            rawPole.position.set(rawRobotPose.x, 0.1, -rawRobotPose.y);
             content.add(rawPole);
         }
-        if (isPose(props.robotPose) && cameraTransform) {
-            const robotTransform = poseMatrix(props.robotPose);
-            const robot = makeRobot(props.robotToCamera);
+        if (robotPose && isPose(robotPose.pose) && cameraTransform) {
+            const robotTransform = poseMatrix(robotPose.pose);
+            const robot = makeRobot(robotToCamera);
             setMatrix(robot, robotTransform);
             content.add(robot);
             const pole = new THREE.Mesh(
@@ -391,40 +379,36 @@ export function updateScene(
                     roughness: 0.5,
                 }),
             );
-            pole.position.set(props.robotPose.x, 0.2, -props.robotPose.y);
+            pole.position.set(robotPose.pose.x, 0.2, -robotPose.pose.y);
             content.add(pole);
-            if (sightLineTransform) {
-                const cameraPosition =
-                    new THREE.Vector3().setFromMatrixPosition(
-                        robotTransform.clone().multiply(sightLineTransform),
-                    );
-                usedFieldTags(props).forEach((tag) => {
-                    if (!isPose(tag.pose)) return;
-                    const tagPosition =
-                        new THREE.Vector3().setFromMatrixPosition(
-                            poseMatrix(tag.pose),
-                        );
-                    const geometry = new THREE.BufferGeometry().setFromPoints([
-                        cameraPosition,
-                        tagPosition,
-                    ]);
-                    content.add(
-                        new THREE.Line(
-                            geometry,
-                            new THREE.LineBasicMaterial({ color: 0x67e8f9 }),
-                        ),
-                    );
-                });
-            }
+            const cameraPosition = new THREE.Vector3().setFromMatrixPosition(
+                robotTransform.clone().multiply(cameraTransform),
+            );
+            usedFieldTags(fieldLayout.tags, robotPose).forEach((tag) => {
+                if (!isPose(tag.pose)) return;
+                const tagPosition = new THREE.Vector3().setFromMatrixPosition(
+                    poseMatrix(tag.pose),
+                );
+                const geometry = new THREE.BufferGeometry().setFromPoints([
+                    cameraPosition,
+                    tagPosition,
+                ]);
+                content.add(
+                    new THREE.Line(
+                        geometry,
+                        new THREE.LineBasicMaterial({ color: 0x67e8f9 }),
+                    ),
+                );
+            });
         }
     } else if (inverse) {
         // Each detection defines a different target frame; the first valid pose is the anchor.
         const target = detections[0];
         if (target) {
             addTag(target.id, new THREE.Matrix4());
-            const cameraInTarget = poseMatrix(target.pose3d).invert();
+            const cameraInTarget = poseMatrix(target.pose).invert();
             if (robotInTarget && cameraTransform) {
-                const robot = makeRobot(props.robotToCamera);
+                const robot = makeRobot(robotToCamera);
                 setMatrix(
                     robot,
                     cameraInTarget
@@ -440,13 +424,13 @@ export function updateScene(
         }
     } else {
         if (robotSpace && cameraTransform) {
-            content.add(makeRobot(props.robotToCamera));
+            content.add(makeRobot(robotToCamera));
         } else if (!robotSpace) {
             content.add(makeCameraModel());
         }
         detections.forEach((target) => {
             if (robotSpace && !cameraTransform) return;
-            const transform = poseMatrix(target.pose3d);
+            const transform = poseMatrix(target.pose);
             addTag(
                 target.id,
                 robotSpace
