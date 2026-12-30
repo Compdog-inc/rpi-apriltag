@@ -16,11 +16,13 @@
 #include "aio/AsyncFileStreamer.h"
 #include "logger.h"
 
+#include <nanoid/nanoid.h>
+
 namespace
 {
     struct SocketData
     {
-        std::string dashboardCameraId;
+        std::string selectedCameraId;
         bool logs = false;
         std::string logGeneration;
         uint64_t logCursor = 0;
@@ -30,7 +32,7 @@ namespace
 
     nlohmann::json stateMessage(const nlohmann::json &state)
     {
-        return {{"type", "state"}, {"data", state}};
+        return {{"type", ServerMessageType::STATE_UPDATE}, {"id", nanoid::generate(8)}};
     }
 
     std::string encodeMessage(const nlohmann::json &message)
@@ -126,7 +128,7 @@ void DeviceWebSocket::run(std::stop_token stopToken)
     {
         for (Socket *client : clients)
         {
-            if (client->getUserData()->dashboardCameraId == cameraId && client->getBufferedAmount() == 0)
+            if (client->getUserData()->selectedCameraId == cameraId && client->getBufferedAmount() == 0)
                 client->send(message, uWS::OpCode::BINARY);
         }
     };
@@ -157,18 +159,18 @@ void DeviceWebSocket::run(std::stop_token stopToken)
     {
         SocketData *data = socket->getUserData();
         std::lock_guard lock(subscriptionMutex);
-        if (data->dashboardCameraId == cameraId)
+        if (data->selectedCameraId == cameraId)
             return;
 
-        if (!data->dashboardCameraId.empty())
+        if (!data->selectedCameraId.empty())
         {
-            auto previous = cameraSubscribers.find(data->dashboardCameraId);
+            auto previous = cameraSubscribers.find(data->selectedCameraId);
             if (previous != cameraSubscribers.end() && --previous->second == 0)
                 cameraSubscribers.erase(previous);
         }
-        data->dashboardCameraId = std::move(cameraId);
-        if (!data->dashboardCameraId.empty())
-            ++cameraSubscribers[data->dashboardCameraId];
+        data->selectedCameraId = std::move(cameraId);
+        if (!data->selectedCameraId.empty())
+            ++cameraSubscribers[data->selectedCameraId];
     };
 
     app.ws<SocketData>("/ws", {
@@ -191,7 +193,7 @@ void DeviceWebSocket::run(std::stop_token stopToken)
                                   {
                                       if (opcode != uWS::OpCode::BINARY)
                                       {
-                                          sendMessage(socket, {{"type", "error"}, {"message", "Expected a binary MessagePack message."}});
+                                          sendMessage(socket, {{"type", ServerMessageType::PARSE_ERROR}, {"message", "Expected a binary MessagePack message."}, {"id", nanoid::generate(8)}});
                                           return;
                                       }
                                       try
@@ -199,7 +201,7 @@ void DeviceWebSocket::run(std::stop_token stopToken)
                                           const nlohmann::json message = nlohmann::json::from_msgpack(payload.begin(), payload.end());
                                           if (!message.is_object() || !message.contains("type") || !message["type"].is_string())
                                           {
-                                              sendMessage(socket, {{"type", "error"}, {"message", "Expected a message type."}});
+                                              sendMessage(socket, {{"type", ServerMessageType::PARSE_ERROR}, {"message", "Expected a message type."}, {"id", nanoid::generate(8)}});
                                               return;
                                           }
 
@@ -223,14 +225,14 @@ void DeviceWebSocket::run(std::stop_token stopToken)
                                               if (!message.contains("requestId") || !message["requestId"].is_string() ||
                                                   !message.contains("cameraId") || !message["cameraId"].is_string())
                                               {
-                                                  sendMessage(socket, {{"type", "error"}, {"message", "subscribeCamera requires requestId and cameraId."}});
+                                                  sendMessage(socket, {{"type", ServerMessageType::PARSE_ERROR}, {"message", "subscribeCamera requires requestId and cameraId."}, {"id", nanoid::generate(8)}});
                                                   return;
                                               }
 
                                               updateSubscription(
                                                   socket, message["cameraId"].get<std::string>());
                                               sendMessage(socket, {
-                                                  {"type", "ack"},
+                                                  {"type", ServerMessageType::ACK},
                                                   {"requestId", message["requestId"]},
                                                   {"ok", true}});
                                               return;
@@ -240,7 +242,7 @@ void DeviceWebSocket::run(std::stop_token stopToken)
                                           {
                                               if (!message.contains("requestId") || !message.at("requestId").is_string())
                                               {
-                                                  sendMessage(socket, {{"type", "error"}, {"message", "Log requests require a requestId."}});
+                                                  sendMessage(socket, {{"type", ServerMessageType::PARSE_ERROR}, {"message", "Log requests require a requestId."}, {"id", nanoid::generate(8)}});
                                                   return;
                                               }
                                               try
@@ -259,11 +261,11 @@ void DeviceWebSocket::run(std::stop_token stopToken)
                                                   }
                                                   else
                                                       data.logs = false;
-                                                  sendMessage(socket, {{"type", "ack"}, {"requestId", message.at("requestId")}, {"ok", true}});
+                                                  sendMessage(socket, {{"type", ServerMessageType::ACK}, {"requestId", message.at("requestId")}, {"ok", true}});
                                               }
                                               catch (const std::exception &error)
                                               {
-                                                  sendMessage(socket, {{"type", "error"}, {"requestId", message.at("requestId")}, {"message", error.what()}});
+                                                  sendMessage(socket, {{"type", ServerMessageType::PARSE_ERROR}, {"requestId", message.at("requestId")}, {"message", error.what()}, {"id", nanoid::generate(8)}});
                                               }
                                               return;
                                           }
@@ -304,9 +306,9 @@ void DeviceWebSocket::run(std::stop_token stopToken)
                                                (!message.contains("name") || !message["name"].is_string())))
                                           {
                                               sendMessage(socket, {
-                                                  {"type", "error"},
+                                                  {"type", ServerMessageType::PARSE_ERROR},
                                                   {"requestId", requestId},
-                                                  {"message", "This request is missing a required requestId, cameraId, or settings object."}});
+                                                  {"message", "This request is missing a required requestId, cameraId, or settings object."}, {"id", nanoid::generate(8)}});
                                               return;
                                           }
 
@@ -317,7 +319,7 @@ void DeviceWebSocket::run(std::stop_token stopToken)
                                       }
                                       catch (const nlohmann::json::exception &)
                                       {
-                                          sendMessage(socket, {{"type", "error"}, {"message", "Invalid MessagePack message."}});
+                                          sendMessage(socket, {{"type", ServerMessageType::PARSE_ERROR}, {"message", "Invalid MessagePack message."}, {"id", nanoid::generate(8)}});
                                       } },
                                   .close = [&clients, &updateSubscription](Socket *socket, int, std::string_view)
                                   {

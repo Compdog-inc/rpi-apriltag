@@ -12,6 +12,18 @@
 
 #include "control/LogService.h"
 
+enum ServerMessageType
+{
+    ACK,
+    PARSE_ERROR,
+    STATE_UPDATE,
+};
+
+enum ClientMessageType
+{
+    RESYNC_REQUEST
+};
+
 class DeviceWebSocket
 {
 public:

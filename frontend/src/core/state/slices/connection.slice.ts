@@ -21,12 +21,12 @@ export const createConnectionSlice =
         ws: WebSocketManager,
     ): StateCreator<
         WorkspaceStore,
-        [["zustand/immer", never]],
+        [["zustand/immer", never], ["zustand/devtools", never]],
         [],
         ConnectionSlice
     > =>
     (set, get) => ({
-        connectionStatus: ConnectionStatus.Reconnecting,
+        connectionStatus: ConnectionStatus.Connecting,
         lastMessageTime: 0,
         isConnected: () =>
             get().connectionStatus === ConnectionStatus.Connected,

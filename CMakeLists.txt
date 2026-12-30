@@ -202,6 +202,7 @@ target_link_libraries(goatvision PRIVATE
     uWebSockets
     nlohmann_json::nlohmann_json
     Eigen3::Eigen
+    nanoid::nanoid
     ${OPENCV_MODULES_BUILD}
 )
 

@@ -1,5 +1,6 @@
 import { createStore } from "zustand/vanilla";
 import { immer } from "zustand/middleware/immer";
+import { devtools } from "zustand/middleware";
 
 import { WebSocketManager } from "../websocket/WebSocketManager";
 
@@ -26,12 +27,14 @@ export type WorkspaceStore = ConnectionSlice &
 
 export const createWorkspaceStore = (ws: WebSocketManager) => {
     return createStore<WorkspaceStore>()(
-        immer((...a) => ({
-            ...createConnectionSlice(ws)(...a),
-            ...createDeviceStatusSlice(ws)(...a),
-            ...createGlobalSettingsSlice(ws)(...a),
-            ...createLogsSlice(ws)(...a),
-            ...createCameraSlice(ws)(...a),
-        })),
+        devtools(
+            immer((...a) => ({
+                ...createConnectionSlice(ws)(...a),
+                ...createDeviceStatusSlice(ws)(...a),
+                ...createGlobalSettingsSlice(ws)(...a),
+                ...createLogsSlice(ws)(...a),
+                ...createCameraSlice(ws)(...a),
+            })),
+        ),
     );
 };

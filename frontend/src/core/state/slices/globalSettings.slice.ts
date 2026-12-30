@@ -27,7 +27,7 @@ export const createGlobalSettingsSlice =
         ws: WebSocketManager,
     ): StateCreator<
         WorkspaceStore,
-        [["zustand/immer", never]],
+        [["zustand/immer", never], ["zustand/devtools", never]],
         [],
         GlobalSettingsSlice
     > =>

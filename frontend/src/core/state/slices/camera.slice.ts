@@ -151,12 +151,12 @@ export const createCameraSlice =
         ws: WebSocketManager,
     ): StateCreator<
         WorkspaceStore,
-        [["zustand/immer", never]],
+        [["zustand/immer", never], ["zustand/devtools", never]],
         [],
         CameraSlice
     > =>
     (set, get) => ({
-        selectedCamera: undefined,
+        selectedCamera: null,
         availableCameras: [],
         robotPose: {
             pose: identityTransform,

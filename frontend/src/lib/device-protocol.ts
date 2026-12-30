@@ -730,11 +730,3 @@ export function isServerMessage(value: unknown): value is ServerMessage {
     }
     return false;
 }
-
-export function makeRequestId(): string {
-    if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
-        return crypto.randomUUID();
-    }
-
-    return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-}

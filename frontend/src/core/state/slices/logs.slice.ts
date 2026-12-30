@@ -13,7 +13,7 @@ export const createLogsSlice =
         ws: WebSocketManager,
     ): StateCreator<
         WorkspaceStore,
-        [["zustand/immer", never]],
+        [["zustand/immer", never], ["zustand/devtools", never]],
         [],
         LogsSlice
     > =>
