@@ -1,0 +1,61 @@
+BasedOnStyle: Google
+
+Language: Cpp
+Standard: c++20
+
+ColumnLimit: 100
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+
+AlignAfterOpenBracket: Align
+AlignOperands: Align
+AlignTrailingComments: true
+
+AllowShortFunctionsOnASingleLine: Empty
+AllowShortIfStatementsOnASingleLine: WithoutElse
+AllowShortLoopsOnASingleLine: false
+
+BreakBeforeBraces: Attach
+DerivePointerAlignment: false
+PointerAlignment: Left
+ReferenceAlignment: Left
+
+SortIncludes: CaseSensitive
+IncludeBlocks: Regroup
+
+SpaceAfterCStyleCast: false
+SpaceBeforeParens: ControlStatements
+SpacesInParentheses: false
+
+FixNamespaceComments: true
+NamespaceIndentation: All
+
+IndentCaseLabels: false
+
+# Don't indent access modifiers
+# class MyClass {
+# private:
+#     int myValue;
+
+# public:
+#     void myMethod();
+# };
+
+AccessModifierOffset: -4
+IndentAccessModifiers: false
+
+# Indent access modifiers
+# class MyClass {
+#     private:
+#         int myValue;
+
+#     public:
+#         void myMethod();
+# };
+
+# Note: requires unreleased clang-format version
+# https://github.com/llvm/llvm-project/pull/227704
+
+# AccessModifierOffset: 0
+# IndentAccessModifiers: AfterFirstAccessModifier

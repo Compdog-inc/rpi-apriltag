@@ -46,8 +46,20 @@ export class WebSocketManager {
         this.store = store;
     }
 
-    connect() {
-        if (this.socket || !this.store) return;
+    async connect() {
+        if (!this.store) return;
+
+        if (this.socket && this.socket.readyState != WebSocket.CLOSING) return;
+        else if (this.socket) {
+            // If the socket exists but is closing, wait for it to close before creating a new one
+            await new Promise<void>((resolve) => {
+                if (!this.socket || this.socket.readyState != WebSocket.CLOSING)
+                    return resolve();
+                this.socket.addEventListener("close", () => resolve(), {
+                    once: true,
+                });
+            });
+        }
 
         this.stopped = false;
 
@@ -133,6 +145,12 @@ export class WebSocketManager {
         socket.addEventListener("close", () => {
             this.socket = null;
 
+            if (this.store) {
+                this.store
+                    .getState()
+                    .setConnectionStatus(ConnectionStatus.Reconnecting);
+            }
+
             this.clearPendingRequests();
 
             if (!this.stopped) {
@@ -200,10 +218,11 @@ export class WebSocketManager {
         }
 
         this.connectionTimeoutTimer = setTimeout(() => {
+            console.log("Connection timeout reached, closing socket");
             if (this.socket) {
                 this.socket.close();
             }
-        }, 1000);
+        }, 5000);
     }
 
     private finalizeClientMessage(message: ClientMessageDraft): ClientMessage {
@@ -226,10 +245,8 @@ export class WebSocketManager {
             this.reconnectTimer = null;
         }
 
+        // request socket close
         this.socket?.close();
-        this.socket = null;
-
-        this.clearPendingRequests();
     }
 
     /**

@@ -38,7 +38,6 @@ export interface DeviceStatusSlice {
     robotConnection: RobotConnectionStatus;
     deviceInfo: DeviceInfo;
     deviceMetrics: DeviceMetrics;
-    requestUpdate: () => void;
     restartSoftware: () => void;
     rebootDevice: () => void;
     factoryReset: () => void;
@@ -71,9 +70,6 @@ export const createDeviceStatusSlice =
             memoryUsagePercent: null,
             cpuTemperatureCelsius: null,
             networkUsageMbps: null,
-        },
-        requestUpdate: () => {
-            ws.send("requestUpdate");
         },
         restartSoftware: () => {
             ws.send("restartSoftware");
