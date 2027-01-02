@@ -9,7 +9,6 @@
 #include <sys/statvfs.h>
 #include <sys/wait.h>
 #include <unistd.h>
-#include <wiringPi.h>
 
 #include <algorithm>
 #include <cctype>
@@ -34,6 +33,9 @@
 
 #include "device/platform.h"
 #include "logger.h"
+
+// wiringPi defines LOW which interferes with BacklightCompensation::LOW so include it last
+#include <wiringPi.h>
 
 using namespace std::string_literals;
 

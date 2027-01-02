@@ -15,16 +15,19 @@
 
 namespace {
     void u16(std::vector<uint8_t>& out, uint16_t value) {
-        for (int shift = 0; shift < 16; shift += 8) out.push_back(static_cast<uint8_t>(value >> shift));
+        for (int shift = 0; shift < 16; shift += 8)
+            out.push_back(static_cast<uint8_t>(value >> shift));
     }
     void u32(std::vector<uint8_t>& out, uint32_t value) {
-        for (int shift = 0; shift < 32; shift += 8) out.push_back(static_cast<uint8_t>(value >> shift));
+        for (int shift = 0; shift < 32; shift += 8)
+            out.push_back(static_cast<uint8_t>(value >> shift));
     }
     void tag(std::vector<uint8_t>& out, const char* value) {
         out.insert(out.end(), value, value + 4);
     }
     void set32(std::vector<uint8_t>& out, size_t pos, uint32_t value) {
-        for (int shift = 0; shift < 32; shift += 8) out[pos++] = static_cast<uint8_t>(value >> shift);
+        for (int shift = 0; shift < 32; shift += 8)
+            out[pos++] = static_cast<uint8_t>(value >> shift);
     }
     size_t chunk(std::vector<uint8_t>& out, const char* name) {
         tag(out, name);
@@ -50,7 +53,8 @@ namespace {
         return data;
     }
     bool validId(const std::string& id) {
-        return !id.empty() && id != "." && id != ".." && id.find_first_of("/\\") == std::string::npos;
+        return !id.empty() && id != "." && id != ".." &&
+               id.find_first_of("/\\") == std::string::npos;
     }
     bool validName(const std::string& name) {
         return validId(name) && name.size() > 7 && name.substr(name.size() - 7) == ".replay";
@@ -69,7 +73,8 @@ namespace {
         return out.str();
     }
     void add(mz_zip_archive& zip, const std::string& name, const std::vector<uint8_t>& bytes) {
-        if (!mz_zip_writer_add_mem(&zip, name.c_str(), bytes.data(), bytes.size(), MZ_DEFAULT_COMPRESSION))
+        if (!mz_zip_writer_add_mem(&zip, name.c_str(), bytes.data(), bytes.size(),
+                                   MZ_DEFAULT_COMPRESSION))
             throw std::runtime_error("Unable to add replay file: " + name);
     }
 }  // namespace
@@ -84,57 +89,105 @@ cv::Size replay_format::resolution(int width, int height) {
 std::vector<uint8_t> replay_format::jpeg(const cv::Mat& image, cv::Size size) {
     if (image.empty() || size.width <= 0 || size.height <= 0) return {};
     cv::Mat resized;
-    if (image.size() != size) cv::resize(image, resized, size);
-    else resized = image;
+    if (image.size() != size)
+        cv::resize(image, resized, size);
+    else
+        resized = image;
     std::vector<uint8_t> output;
     if (!cv::imencode(".jpg", resized, output, {cv::IMWRITE_JPEG_QUALITY, 40}))
         throw std::runtime_error("Unable to encode replay frame");
     return output;
 }
 
-std::vector<uint8_t> replay_format::avi(const std::vector<std::vector<uint8_t>>& frames,
-                                        int width, int height, int fps) {
+std::vector<uint8_t> replay_format::avi(const std::vector<std::vector<uint8_t>>& frames, int width,
+                                        int height, int fps) {
     if (width <= 0 || height <= 0) throw std::invalid_argument("Invalid replay resolution");
     fps = std::clamp(fps, 1, 120);
     std::vector<uint8_t> out;
-    tag(out, "RIFF"); u32(out, 0); tag(out, "AVI ");
-    const auto hdrl = chunk(out, "LIST"); tag(out, "hdrl");
+    tag(out, "RIFF");
+    u32(out, 0);
+    tag(out, "AVI ");
+    const auto hdrl = chunk(out, "LIST");
+    tag(out, "hdrl");
     const auto avih = chunk(out, "avih");
-    u32(out, 1000000 / fps); u32(out, 0); u32(out, 0); u32(out, 0x10);
-    u32(out, static_cast<uint32_t>(frames.size())); u32(out, 0); u32(out, 1);
-    u32(out, 0); u32(out, width); u32(out, height); u32(out, 0); u32(out, 0); u32(out, 0); u32(out, 0);
+    u32(out, 1000000 / fps);
+    u32(out, 0);
+    u32(out, 0);
+    u32(out, 0x10);
+    u32(out, static_cast<uint32_t>(frames.size()));
+    u32(out, 0);
+    u32(out, 1);
+    u32(out, 0);
+    u32(out, width);
+    u32(out, height);
+    u32(out, 0);
+    u32(out, 0);
+    u32(out, 0);
+    u32(out, 0);
     end(out, avih);
-    const auto strl = chunk(out, "LIST"); tag(out, "strl");
-    const auto strh = chunk(out, "strh"); tag(out, "vids"); tag(out, "MJPG");
-    u32(out, 0); u32(out, 0); u32(out, 0); u32(out, 1); u32(out, fps); u32(out, 0);
-    u32(out, static_cast<uint32_t>(frames.size())); u32(out, 0); u32(out, 0); u32(out, 0);
-    u16(out, 0); u16(out, 0); u16(out, static_cast<uint16_t>(width)); u16(out, static_cast<uint16_t>(height));
+    const auto strl = chunk(out, "LIST");
+    tag(out, "strl");
+    const auto strh = chunk(out, "strh");
+    tag(out, "vids");
+    tag(out, "MJPG");
+    u32(out, 0);
+    u32(out, 0);
+    u32(out, 0);
+    u32(out, 1);
+    u32(out, fps);
+    u32(out, 0);
+    u32(out, static_cast<uint32_t>(frames.size()));
+    u32(out, 0);
+    u32(out, 0);
+    u32(out, 0);
+    u16(out, 0);
+    u16(out, 0);
+    u16(out, static_cast<uint16_t>(width));
+    u16(out, static_cast<uint16_t>(height));
     end(out, strh);
     const auto strf = chunk(out, "strf");
-    u32(out, 40); u32(out, width); u32(out, height); u16(out, 1); u16(out, 24);
-    tag(out, "MJPG"); u32(out, width * height * 3); u32(out, 0); u32(out, 0); u32(out, 0); u32(out, 0);
-    end(out, strf); end(out, strl); end(out, hdrl);
-    const auto movi = chunk(out, "LIST"); tag(out, "movi");
+    u32(out, 40);
+    u32(out, width);
+    u32(out, height);
+    u16(out, 1);
+    u16(out, 24);
+    tag(out, "MJPG");
+    u32(out, width * height * 3);
+    u32(out, 0);
+    u32(out, 0);
+    u32(out, 0);
+    u32(out, 0);
+    end(out, strf);
+    end(out, strl);
+    end(out, hdrl);
+    const auto movi = chunk(out, "LIST");
+    tag(out, "movi");
     std::vector<uint32_t> offsets;
     for (const auto& frame : frames) {
         offsets.push_back(static_cast<uint32_t>(out.size() - (movi + 4)));
         const auto pos = chunk(out, "00dc");
         out.insert(out.end(), frame.begin(), frame.end());
-        end(out, pos); align(out);
+        end(out, pos);
+        align(out);
     }
     end(out, movi);
     const auto idx = chunk(out, "idx1");
     for (size_t i = 0; i < frames.size(); ++i) {
-        tag(out, "00dc"); u32(out, 0x10); u32(out, offsets[i]); u32(out, static_cast<uint32_t>(frames[i].size()));
+        tag(out, "00dc");
+        u32(out, 0x10);
+        u32(out, offsets[i]);
+        u32(out, static_cast<uint32_t>(frames[i].size()));
     }
-    end(out, idx); set32(out, 4, static_cast<uint32_t>(out.size() - 8));
+    end(out, idx);
+    set32(out, 4, static_cast<uint32_t>(out.size() - 8));
     return out;
 }
 
 std::vector<uint8_t> replay_format::gzip(const std::vector<uint8_t>& bytes) {
     size_t size = 0;
     static const uint8_t empty = 0;
-    void* data = tdefl_compress_mem_to_heap(bytes.empty() ? &empty : bytes.data(), bytes.size(), &size, 0);
+    void* data =
+        tdefl_compress_mem_to_heap(bytes.empty() ? &empty : bytes.data(), bytes.size(), &size, 0);
     if (!data) throw std::runtime_error("Unable to compress replay log");
     std::vector<uint8_t> result{0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 0xff};
     auto* raw = static_cast<uint8_t*>(data);
@@ -151,7 +204,10 @@ ReplayRecorder::ReplayRecorder(std::filesystem::path directory, std::filesystem:
 void ReplayRecorder::setMemoryLimitMb(size_t megabytes) {
     std::lock_guard lock(mutex);
     memoryLimit = megabytes * 1024 * 1024;
-    for (auto& [id, camera] : cameras) { (void)id; trim(camera); }
+    for (auto& [id, camera] : cameras) {
+        (void)id;
+        trim(camera);
+    }
 }
 
 void ReplayRecorder::setStateProvider(StateProvider provider) {
@@ -190,7 +246,8 @@ void ReplayRecorder::frame(const std::string& id, const cv::Mat& image, double t
     frameState["frameIndex"] = camera.index++;
     frameState["time"] = time;
     frameState["camera"] = frameState.value("camera", nlohmann::json::object());
-    frameState["device"] = stateProvider ? stateProvider() : frameState.value("device", nlohmann::json(nullptr));
+    frameState["device"] =
+        stateProvider ? stateProvider() : frameState.value("device", nlohmann::json(nullptr));
     frameState["fieldLayout"] = frameState.value("fieldLayout", nlohmann::json(nullptr));
     frameState["targets"] = frameState.value("targets", nlohmann::json::array());
     frameState["robotPose"] = frameState.value("robotPose", nlohmann::json(nullptr));
@@ -206,7 +263,8 @@ void ReplayRecorder::frame(const std::string& id, const cv::Mat& image, double t
     auto encoded = nlohmann::json::to_msgpack(frameState);
     const size_t bytes = jpeg.size() + encoded.size() + sizeof(Frame);
     if (bytes > memoryLimit) return;
-    camera.frames.push_back(std::make_shared<Frame>(Frame{std::move(jpeg), std::move(encoded), time, size.width, size.height, bytes}));
+    camera.frames.push_back(std::make_shared<Frame>(
+        Frame{std::move(jpeg), std::move(encoded), time, size.width, size.height, bytes}));
     camera.bytes += bytes;
     trim(camera);
 }
@@ -215,7 +273,9 @@ nlohmann::json ReplayRecorder::record(double seconds) {
     if (!std::isfinite(seconds) || seconds <= 0 || seconds > 3600)
         throw std::invalid_argument("Replay duration must be between 0 and 3600 seconds");
     std::lock_guard archiveLock(archiveMutex);
-    struct Capture { std::vector<std::shared_ptr<Frame>> frames; };
+    struct Capture {
+        std::vector<std::shared_ptr<Frame>> frames;
+    };
     std::unordered_map<std::string, Capture> captures;
     {
         std::lock_guard lock(mutex);
@@ -263,14 +323,16 @@ nlohmann::json ReplayRecorder::record(double seconds) {
                     height = std::max(height, frame->height);
                 }
             }
-            // AVI uses a single stream header; preserve aspect by padding when a camera mode changes.
+            // AVI uses a single stream header; preserve aspect by padding when a camera mode
+            // changes.
             if (width != first.width || height != first.height) {
                 for (size_t index = 0; index < frames.size(); ++index) {
                     const auto& frame = *capture.frames[index];
                     if (frame.width == width && frame.height == height) continue;
                     cv::Mat image = cv::imdecode(frames[index], cv::IMREAD_COLOR);
                     cv::Mat canvas(height, width, image.type(), cv::Scalar(0, 0, 0));
-                    const double scale = std::min(static_cast<double>(width) / frame.width, static_cast<double>(height) / frame.height);
+                    const double scale = std::min(static_cast<double>(width) / frame.width,
+                                                  static_cast<double>(height) / frame.height);
                     const int w = std::max(1, static_cast<int>(std::lround(frame.width * scale)));
                     const int h = std::max(1, static_cast<int>(std::lround(frame.height * scale)));
                     cv::resize(image, image, {w, h});
@@ -279,11 +341,15 @@ nlohmann::json ReplayRecorder::record(double seconds) {
                 }
             }
             const double span = capture.frames.back()->time - capture.frames.front()->time;
-            const int fps = span > 0 ? std::clamp(static_cast<int>(std::lround((frames.size() - 1) / span)), 1, 120) : 30;
+            const int fps =
+                span > 0
+                    ? std::clamp(static_cast<int>(std::lround((frames.size() - 1) / span)), 1, 120)
+                    : 30;
             add(zip, id + ".avi", replay_format::avi(frames, width, height, fps));
             add(zip, id + ".msgpackl", states);
         }
-        if (!mz_zip_writer_finalize_archive(&zip)) throw std::runtime_error("Unable to finalize replay ZIP");
+        if (!mz_zip_writer_finalize_archive(&zip))
+            throw std::runtime_error("Unable to finalize replay ZIP");
     } catch (...) {
         mz_zip_writer_end(&zip);
         std::error_code ignored;
@@ -304,9 +370,12 @@ std::filesystem::path ReplayRecorder::archivePath(const std::string& name) const
 
 nlohmann::json ReplayRecorder::get(const std::string& name) const {
     const auto path = archivePath(name);
-    const auto modified = std::chrono::clock_cast<std::chrono::system_clock>(
-        std::filesystem::last_write_time(path));
-    return {{"id", name}, {"name", name}, {"size", std::filesystem::file_size(path)},
+    const auto fileTime = std::filesystem::last_write_time(path);
+    const auto modified = std::chrono::time_point_cast<std::chrono::system_clock::duration>(
+        fileTime - decltype(fileTime)::clock::now() + std::chrono::system_clock::now());
+    return {{"id", name},
+            {"name", name},
+            {"size", std::filesystem::file_size(path)},
             {"createdAt", std::chrono::duration<double>(modified.time_since_epoch()).count()}};
 }
 
