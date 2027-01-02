@@ -41,7 +41,8 @@ DeviceController::DeviceController(CameraPreferencesMap preferences,
     });
     robotLink.setReplayCallback([this](double seconds) {
         auto recorder = replayRecorder;
-        robotReplayJobs.push_back(std::async(std::launch::async, [recorder, seconds] { return recorder->record(seconds); }));
+        robotReplayJobs.push_back(std::async(
+            std::launch::async, [recorder, seconds] { return recorder->record(seconds); }));
     });
     for (const ApriltagFieldPosition& tag : fieldLayout.getAllTags()) {
         fieldTags.push_back({
@@ -88,7 +89,8 @@ void DeviceController::syncFieldLayout() {
     fieldLayout = ApriltagFieldLayout::createFieldLayout(name);
     fieldTags = nlohmann::json::array();
     for (const auto& tag : fieldLayout.getAllTags())
-        fieldTags.push_back({{"id", tag.id}, {"discriminator", tag.discriminator},
+        fieldTags.push_back({{"id", tag.id},
+                             {"discriminator", tag.discriminator},
                              {"pose", camera_preferences::poseToJson(tag.pose)}});
     for (auto& [id, pipeline] : pipelines)
         dynamic_cast<CameraPipeline&>(*pipeline).setFieldLayout(fieldLayout);
@@ -124,8 +126,10 @@ nlohmann::json DeviceController::snapshot() const {
 }
 
 void DeviceController::stop() {
-    for (auto& job : replayJobs) job.result.wait();
-    for (auto& job : robotReplayJobs) job.wait();
+    for (auto& job : replayJobs)
+        job.result.wait();
+    for (auto& job : robotReplayJobs)
+        job.wait();
     pollReplayJobs();
     globalSettings->flush();
     flushPreferences();
@@ -137,11 +141,19 @@ void DeviceController::stop() {
 
 void DeviceController::pollReplayJobs() {
     for (auto it = robotReplayJobs.begin(); it != robotReplayJobs.end();) {
-        if (it->wait_for(std::chrono::milliseconds(0)) != std::future_status::ready) { ++it; continue; }
+        if (it->wait_for(std::chrono::milliseconds(0)) != std::future_status::ready) {
+            ++it;
+            continue;
+        }
         auto job = std::move(*it);
         it = robotReplayJobs.erase(it);
-        try { job.get(); refreshReplayList(); webSocket.broadcastState(snapshot()); }
-        catch (const std::exception& error) { logger->error("Unable to record replay: {}", error.what()); }
+        try {
+            job.get();
+            refreshReplayList();
+            webSocket.broadcastState(snapshot());
+        } catch (const std::exception& error) {
+            logger->error("Unable to record replay: {}", error.what());
+        }
     }
     for (auto it = replayJobs.begin(); it != replayJobs.end();) {
         if (it->result.wait_for(std::chrono::milliseconds(0)) != std::future_status::ready) {
@@ -159,14 +171,18 @@ void DeviceController::pollReplayJobs() {
             } else {
                 const auto data = result.get_binary();
                 const auto name = job.message.payload.at("name").get<std::string>();
-                const size_t total = std::max<size_t>(1, (data.size() + ReplayRecorder::chunkSize - 1) / ReplayRecorder::chunkSize);
+                const size_t total = std::max<size_t>(
+                    1, (data.size() + ReplayRecorder::chunkSize - 1) / ReplayRecorder::chunkSize);
                 for (size_t index = 0; index < total; ++index) {
                     const size_t start = index * ReplayRecorder::chunkSize;
                     const size_t size = std::min(ReplayRecorder::chunkSize, data.size() - start);
                     std::vector<uint8_t> chunk(data.begin() + start, data.begin() + start + size);
-                    job.message.send({{"type", ServerMessageType::REPLAY_DATA}, {"id", job.message.id},
-                        {"name", name}, {"index", index}, {"total", total},
-                        {"data", nlohmann::json::binary(std::move(chunk))}});
+                    job.message.send({{"type", ServerMessageType::REPLAY_DATA},
+                                      {"id", job.message.id},
+                                      {"name", name},
+                                      {"index", index},
+                                      {"total", total},
+                                      {"data", nlohmann::json::binary(std::move(chunk))}});
                 }
                 job.message.respond(true);
             }

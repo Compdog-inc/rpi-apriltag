@@ -1,16 +1,16 @@
 #pragma once
 
 #include <chrono>
+#include <memory>
 #include <mutex>
 #include <nlohmann/json.hpp>
 #include <optional>
-#include <memory>
 #include <string>
 #include <thread>
 #include <unordered_set>
 
-#include "apriltag/ApriltagPoseEstimate.h"
 #include "apriltag/ApriltagFieldLayout.h"
+#include "apriltag/ApriltagPoseEstimate.h"
 #include "control/CameraPreferences.h"
 #include "math/geometry/Transform3d.h"
 #include "mjpeg/MJPEGWriter.h"
@@ -27,8 +27,9 @@ class ReplayRecorder;
 
 class CameraPipeline final : public Pipeline {
 public:
-    CameraPipeline(CameraData camera, MJPEGWriter& stream, RobotPoseTracker& poseTracker,
-                   ApriltagFieldLayout layout = ApriltagFieldLayout::create2027OverrideFieldLayout());
+    CameraPipeline(
+        CameraData camera, MJPEGWriter& stream, RobotPoseTracker& poseTracker,
+        ApriltagFieldLayout layout = ApriltagFieldLayout::create2027OverrideFieldLayout());
     ~CameraPipeline() override;
 
     const std::string& getId() const override {

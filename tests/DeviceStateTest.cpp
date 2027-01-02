@@ -73,7 +73,8 @@ int main() {
     assert(average["grab"] == 10);
     assert(average["server"] == 3 && average["websocket"] == 1 && average["total"] == 34);
     const auto emptyProfiling = profiling.snapshot(start + 3s);
-    assert(emptyProfiling["frames"] == 0 && emptyProfiling["capture"] == 0 && emptyProfiling["total"] == 0);
+    assert(emptyProfiling["frames"] == 0 && emptyProfiling["capture"] == 0 &&
+           emptyProfiling["total"] == 0);
     profiling.add(frame);
     const auto next = profiling.snapshot(start + 4s);
     assert(next["frames"] == 1 && next["capture"] == 30 && next["server"] == 0);

@@ -12,7 +12,10 @@ using namespace std::chrono_literals;
 
 CameraPipeline::CameraPipeline(CameraData camera, MJPEGWriter& stream,
                                RobotPoseTracker& poseTracker, ApriltagFieldLayout layout)
-    : stream(stream), poseTracker(poseTracker), settings(std::move(camera)), fieldLayout(std::move(layout)) {
+    : stream(stream),
+      poseTracker(poseTracker),
+      settings(std::move(camera)),
+      fieldLayout(std::move(layout)) {
     lastSnapshot = makeSnapshot(false, 0, 0, 0.0, 0.0, 0, nlohmann::json::array());
 }
 
@@ -125,7 +128,10 @@ void CameraPipeline::run(std::stop_token stopToken) {
 
     while (!stopToken.stop_requested()) {
         CameraData desired = readDesiredSettings();
-        ApriltagFieldLayout layout = [&] { std::lock_guard lock(mutex); return fieldLayout; }();
+        ApriltagFieldLayout layout = [&] {
+            std::lock_guard lock(mutex);
+            return fieldLayout;
+        }();
         ApriltagPoseEstimator poseEstimator(layout);
 
         if (desired.device.supportedModes.empty()) {

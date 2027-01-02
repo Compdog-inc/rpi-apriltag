@@ -13,11 +13,11 @@
 #include "control/DeviceState.h"
 #include "control/DeviceWebSocket.h"
 #include "control/GlobalSettings.h"
-#include "control/SettingsPersistence.h"
-#include "control/RobotLink.h"
 #include "control/ReplayRecorder.h"
-#include "pipeline/RobotPoseTracker.h"
+#include "control/RobotLink.h"
+#include "control/SettingsPersistence.h"
 #include "pipeline/PipelineProfiling.h"
+#include "pipeline/RobotPoseTracker.h"
 
 class MJPEGWriter;
 class RealtimeTelemetryPublisher;
@@ -89,5 +89,6 @@ private:
     std::vector<ReplayJob> replayJobs;
     std::vector<std::future<nlohmann::json>> robotReplayJobs;
     nlohmann::json replayList = nlohmann::json::array();
-    std::shared_ptr<pipeline_profiling::Aggregate> profiling = std::make_shared<pipeline_profiling::Aggregate>();
+    std::shared_ptr<pipeline_profiling::Aggregate> profiling =
+        std::make_shared<pipeline_profiling::Aggregate>();
 };

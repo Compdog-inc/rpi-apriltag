@@ -3,8 +3,8 @@
 #include <opencv2/core.hpp>
 
 #include "vision/CameraCalibration.h"
-#include "vision/StreamSettings.h"
 #include "vision/CameraContrast.h"
+#include "vision/StreamSettings.h"
 
 int main() {
     const auto calibrations = cameraCalibrationsFromJson(
@@ -51,7 +51,8 @@ int main() {
     cv::Mat low(1, 1, CV_8UC3, cv::Scalar(0, 128, 255));
     applyCameraContrast(low, 0.5);
     const auto lowValue = low.at<cv::Vec3b>(0, 0);
-    assert(lowValue[0] >= 63 && lowValue[0] <= 64 && lowValue[1] >= 127 && lowValue[1] <= 128 && lowValue[2] >= 191 && lowValue[2] <= 192);
+    assert(lowValue[0] >= 63 && lowValue[0] <= 64 && lowValue[1] >= 127 && lowValue[1] <= 128 &&
+           lowValue[2] >= 191 && lowValue[2] <= 192);
     cv::Mat gray(1, 1, CV_8UC1, cv::Scalar(0));
     applyCameraContrast(gray, 0.0);
     assert(gray.at<uint8_t>(0, 0) == 128);

@@ -79,31 +79,39 @@ void Camera::start() {
         bool initialSettingsApplied = false;
         bool initialSettingsWarned = false;
         cv::Mat pendingFrame;
-        state->frames.run([&] {
-            for (int attempt = 0; attempt < 3; ++attempt) {
-                try {
-                    if (state->cap.grab()) {
-                        if (!state->cap.retrieve(pendingFrame) || pendingFrame.empty()) return false;
-                        if (!initialSettingsApplied) {
-                            initialSettingsApplied = platform::applyAutoExposure(state->cap, autoExposure, exposure);
-                            if (!initialSettingsApplied && !initialSettingsWarned) {
-                                logger->warn("Could not reapply auto exposure after the first frame for camera '{}'", cameraName);
-                                initialSettingsWarned = true;
+        state->frames.run(
+            [&] {
+                for (int attempt = 0; attempt < 3; ++attempt) {
+                    try {
+                        if (state->cap.grab()) {
+                            if (!state->cap.retrieve(pendingFrame) || pendingFrame.empty())
+                                return false;
+                            if (!initialSettingsApplied) {
+                                initialSettingsApplied =
+                                    platform::applyAutoExposure(state->cap, autoExposure, exposure);
+                                if (!initialSettingsApplied && !initialSettingsWarned) {
+                                    logger->warn(
+                                        "Could not reapply auto exposure after the first frame for "
+                                        "camera '{}'",
+                                        cameraName);
+                                    initialSettingsWarned = true;
+                                }
                             }
+                            return true;
                         }
-                        return true;
+                    } catch (const cv::Exception& error) {
+                        logger->warn("Camera grab attempt {} failed: {}", attempt + 1,
+                                     error.what());
                     }
-                } catch (const cv::Exception& error) {
-                    logger->warn("Camera grab attempt {} failed: {}", attempt + 1, error.what());
+                    if (attempt < 2) std::this_thread::sleep_for(std::chrono::milliseconds(20));
                 }
-                if (attempt < 2) std::this_thread::sleep_for(std::chrono::milliseconds(20));
-            }
-            logger->error("Camera grab failed after three attempts");
-            return false;
-        }, [&] {
-            std::lock_guard lock(state->frameMutex);
-            state->frame = std::move(pendingFrame);
-        });
+                logger->error("Camera grab failed after three attempts");
+                return false;
+            },
+            [&] {
+                std::lock_guard lock(state->frameMutex);
+                state->frame = std::move(pendingFrame);
+            });
     });
 }
 

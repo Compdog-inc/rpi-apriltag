@@ -9,15 +9,15 @@
 #include <chrono>
 #include <filesystem>
 #include <functional>
-#include <mutex>
 #include <memory>
+#include <mutex>
 #include <nlohmann/json.hpp>
 #include <optional>
 #include <stop_token>
 #include <string>
+#include <thread>
 #include <unordered_map>
 #include <vector>
-#include <thread>
 
 #include "control/LogService.h"
 #include "pipeline/PipelineProfiling.h"
@@ -91,7 +91,12 @@ public:
 
         ClientMessage(DeviceWebSocket* parent, Socket* socket, ClientMessageType type,
                       const std::string& id, const nlohmann::json& payload)
-            : id(id), type(type), socket(socket), payload(payload), alive(socket->getUserData()->alive), parent(parent) {}
+            : id(id),
+              type(type),
+              socket(socket),
+              payload(payload),
+              alive(socket->getUserData()->alive),
+              parent(parent) {}
     };
 
     explicit DeviceWebSocket(std::filesystem::path webRoot, int port);

@@ -18,15 +18,17 @@ int main() {
         int visible = 0;
         std::thread worker([&] {
             int pending = 0;
-            frames.run([&] {
-                std::this_thread::sleep_for(150ms);
-                pending = ++sequence;
-                return true;
-            }, [&] {
-                std::lock_guard lock(mutex);
-                visible = pending;
-                published.notify_all();
-            });
+            frames.run(
+                [&] {
+                    std::this_thread::sleep_for(150ms);
+                    pending = ++sequence;
+                    return true;
+                },
+                [&] {
+                    std::lock_guard lock(mutex);
+                    visible = pending;
+                    published.notify_all();
+                });
         });
         const auto first = frames.getNewFrame(1500ms, [] { return true; });
         assert(first && first->sequence == 1 && first->grabMs >= 100);

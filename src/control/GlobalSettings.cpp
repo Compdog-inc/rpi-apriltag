@@ -41,8 +41,9 @@ GlobalSettings::GlobalSettings(std::filesystem::path path) : path(std::move(path
         if (value.contains("replayMemoryLimit")) {
             const auto& limit = value.at("replayMemoryLimit");
             if (!limit.is_number_integer() ||
-                (limit.is_number_unsigned() ? limit.get<uint64_t>() < 1 || limit.get<uint64_t>() > 16384
-                                            : limit.get<int64_t>() < 1 || limit.get<int64_t>() > 16384))
+                (limit.is_number_unsigned()
+                     ? limit.get<uint64_t>() < 1 || limit.get<uint64_t>() > 16384
+                     : limit.get<int64_t>() < 1 || limit.get<int64_t>() > 16384))
                 throw std::invalid_argument("Invalid replay memory limit");
             replayMemoryMb = limit.get<size_t>();
         }

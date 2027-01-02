@@ -209,9 +209,12 @@ std::optional<CameraDetectionUpdate> CalibratedCamera::waitForUpdate() {
     auto update = createCameraDetectionUpdate(*this, detections.get(), timestampSeconds, *bgr,
                                               detectorSettings.decisionMargin);
     update.captureTime = captureTime;
-    update.captureMs = std::chrono::duration<double, std::milli>(detectionStart - captureStart).count();
+    update.captureMs =
+        std::chrono::duration<double, std::milli>(detectionStart - captureStart).count();
     update.grabMs = frame->grabMs;
-    update.detectionMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - detectionStart).count();
+    update.detectionMs =
+        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - detectionStart)
+            .count();
 
     return update;
 }

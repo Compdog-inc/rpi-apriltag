@@ -84,7 +84,8 @@ nlohmann::json RobotLink::visionMessage(const RobotPoseMeasurement& measurement,
     const auto pose = pose_math::components(measurement.estimate.pose);
     const auto raw = pose_math::components(measurement.rawPose);
     return nlohmann::json::array({2, robotTimestamp, pose[0], pose[1], pose[5],
-                                  measurement.estimate.averageTagDistance.value(), raw[0], raw[1], raw[5]});
+                                  measurement.estimate.averageTagDistance.value(), raw[0], raw[1],
+                                  raw[5]});
 }
 
 void RobotLink::warnInvalid(const char* reason, Clock::time_point now) {
@@ -109,7 +110,7 @@ void RobotLink::processMessage(const nlohmann::json& message, RobotPoseTracker& 
         }
         if (replayCallback) replayCallback(seconds);
     } else if (type == 1 && message.size() == 5 && integer(message[1]) && integer(message[2]) &&
-        integer(message[3]) && integer(message[4])) {
+               integer(message[3]) && integer(message[4])) {
         const int64_t sequence = message[1].get<int64_t>();
         const int64_t sent = message[2].get<int64_t>();
         const int64_t received = message[3].get<int64_t>();

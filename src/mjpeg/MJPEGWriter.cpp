@@ -224,8 +224,10 @@ void MJPEGWriter::Writer() {
             pthread_mutex_lock(&mutex_writer);
             auto profiler = profiling;
             pthread_mutex_unlock(&mutex_writer);
-            if (profiler) profiler->addService(pipeline_profiling::Server,
-                pipeline_profiling::milliseconds(serviceStart, std::chrono::steady_clock::now()));
+            if (profiler)
+                profiler->addService(pipeline_profiling::Server,
+                                     pipeline_profiling::milliseconds(
+                                         serviceStart, std::chrono::steady_clock::now()));
         }
 
         socket_sleep_us(milis2wait);

@@ -3,8 +3,8 @@
 #include <chrono>
 #include <utility>
 
-#include "pipeline/CameraPipeline.h"
 #include "control/ReplayRecorder.h"
+#include "pipeline/CameraPipeline.h"
 
 void CameraPipeline::runCameraSession(CameraData& desired, std::stop_token stopToken,
                                       ApriltagPoseEstimator& poseEstimator,
@@ -101,16 +101,17 @@ void CameraPipeline::runCameraSession(CameraData& desired, std::stop_token stopT
         processFrame(calibratedCamera, *update, latestDetection, poseEstimator, fieldLayout,
                      tagPoses, state.robotPose, state.rawRobotPose);
         auto stageEnd = std::chrono::steady_clock::now();
-        timing.stages[pipeline_profiling::Pose] = pipeline_profiling::milliseconds(stageStart, stageEnd);
+        timing.stages[pipeline_profiling::Pose] =
+            pipeline_profiling::milliseconds(stageStart, stageEnd);
         cv::Mat streamFrame;
         const int captureFps = latestCamera.currentMode ? latestCamera.currentMode->framerate : 30;
         stageStart = stageEnd;
-        const bool sendFrame = state.streamProcessor.process(update->bgrFrame, latestCamera, captureFps,
-                                                             update->captureTime, streamFrame);
+        const bool sendFrame = state.streamProcessor.process(
+            update->bgrFrame, latestCamera, captureFps, update->captureTime, streamFrame);
         stageEnd = std::chrono::steady_clock::now();
-        timing.stages[pipeline_profiling::Stream] = pipeline_profiling::milliseconds(stageStart, stageEnd);
-        if (sendFrame)
-            stream.write(desired.device.id, streamFrame);
+        timing.stages[pipeline_profiling::Stream] =
+            pipeline_profiling::milliseconds(stageStart, stageEnd);
+        if (sendFrame) stream.write(desired.device.id, streamFrame);
         state.targets = makeTargets(*update, tagPoses, latestDetection);
 
         ++state.framesProcessed;
@@ -128,29 +129,37 @@ void CameraPipeline::runCameraSession(CameraData& desired, std::stop_token stopT
         {
             std::lock_guard lock(mutex);
             if (fieldLayout.getName() != this->fieldLayout.getName()) break;
-            lastSnapshot = makeSnapshot(true, calibratedCamera.getWidth(), calibratedCamera.getHeight(),
-                                        state.fps, latencyMs, state.framesProcessed, state.targets,
-                                        state.robotPose, state.rawRobotPose);
+            lastSnapshot =
+                makeSnapshot(true, calibratedCamera.getWidth(), calibratedCamera.getHeight(),
+                             state.fps, latencyMs, state.framesProcessed, state.targets,
+                             state.robotPose, state.rawRobotPose);
             cameraSnapshot = lastSnapshot;
         }
         stageStart = std::chrono::steady_clock::now();
         if (replayRecorder) {
-            nlohmann::json field = {{"name", fieldLayout.getName()}, {"tags", nlohmann::json::array()},
+            nlohmann::json field = {{"name", fieldLayout.getName()},
+                                    {"tags", nlohmann::json::array()},
                                     {"tagSizeMeters", fieldLayout.getTagSize().to<double>()}};
             for (const auto& tag : fieldLayout.getAllTags())
-                field["tags"].push_back({{"id", tag.id}, {"discriminator", tag.discriminator},
+                field["tags"].push_back({{"id", tag.id},
+                                         {"discriminator", tag.discriminator},
                                          {"pose", camera_preferences::poseToJson(tag.pose)}});
-            replayRecorder->frame(desired.device.id, update->bgrFrame, update->timestamp.to<double>(),
-                                  {{"camera", std::move(cameraSnapshot)}, {"fieldLayout", std::move(field)},
-                                   {"targets", state.targets}, {"robotPose", state.robotPose},
+            replayRecorder->frame(desired.device.id, update->bgrFrame,
+                                  update->timestamp.to<double>(),
+                                  {{"camera", std::move(cameraSnapshot)},
+                                   {"fieldLayout", std::move(field)},
+                                   {"targets", state.targets},
+                                   {"robotPose", state.robotPose},
                                    {"rawRobotPose", state.rawRobotPose}});
         }
         stageEnd = std::chrono::steady_clock::now();
-        timing.stages[pipeline_profiling::Replay] = pipeline_profiling::milliseconds(stageStart, stageEnd);
+        timing.stages[pipeline_profiling::Replay] =
+            pipeline_profiling::milliseconds(stageStart, stageEnd);
         const auto loopEnd = std::chrono::steady_clock::now();
         timing.total = pipeline_profiling::milliseconds(loopStart, loopEnd);
         for (size_t i = 0; i < pipeline_profiling::Other; ++i)
-            if (i != pipeline_profiling::Server) timing.stages[pipeline_profiling::Other] += timing.stages[i];
+            if (i != pipeline_profiling::Server)
+                timing.stages[pipeline_profiling::Other] += timing.stages[i];
         timing.stages[pipeline_profiling::Other] =
             std::max(0.0, timing.total - timing.stages[pipeline_profiling::Other]);
         if (profiling) profiling->add(timing);

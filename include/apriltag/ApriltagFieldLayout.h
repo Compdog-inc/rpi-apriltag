@@ -5,10 +5,10 @@
 #include <string>
 #include <vector>
 
+#include "apriltag/FieldLayoutNames.h"
 #include "math/geometry/Pose3d.h"
 #include "opencv2/geometry.hpp"
 #include "units.h"
-#include "apriltag/FieldLayoutNames.h"
 
 /**
  * @brief Represents the position of an AprilTag on the field.
@@ -88,7 +88,9 @@ public:
     static ApriltagFieldLayout create2027OverrideFieldLayout();
     static std::vector<std::string> availableFieldLayouts();
     static ApriltagFieldLayout createFieldLayout(const std::string& name);
-    const std::string& getName() const { return name; }
+    const std::string& getName() const {
+        return name;
+    }
 
 private:
     std::vector<ApriltagFieldPosition> positions;
