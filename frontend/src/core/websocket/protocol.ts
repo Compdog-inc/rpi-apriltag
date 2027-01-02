@@ -129,6 +129,19 @@ export const DeviceMetricsSchema = z.object({
     memoryUsagePercent: nullableNumber,
     cpuTemperatureCelsius: nullableNumber,
     networkUsageMbps: nullableNumber,
+    profiling: z.object({
+        capture: z.number(),
+        detection: z.number(),
+        pose: z.number(),
+        stream: z.number(),
+        server: z.number(),
+        replay: z.number(),
+        other: z.number(),
+        websocket: z.number(),
+        grab: z.number(),
+        total: z.number(),
+        frames: z.number(),
+    }).optional(),
 });
 export const RobotConnectionSchema = z.object({
     connected: z.boolean(),

@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "device/platform.h"
+#include "pipeline/PipelineProfiling.h"
 
 using camera_preferences::makeCameraSettings;
 using camera_preferences::robotToCameraToJson;
@@ -101,6 +102,7 @@ nlohmann::json makeDeviceState(const CameraPreferencesMap& preferences,
              {"networkUsageMbps", systemTelemetry.networkUsageMbps
                                       ? nlohmann::json(*systemTelemetry.networkUsageMbps)
                                       : nlohmann::json(nullptr)},
+             {"profiling", pipeline_profiling::Aggregate::empty()},
          }},
     };
 }

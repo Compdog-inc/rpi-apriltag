@@ -158,7 +158,9 @@ std::optional<CameraDetectionUpdate> CalibratedCamera::waitForUpdate() {
     }
 
     errno = 0;
+    const auto captureStart = std::chrono::steady_clock::now();
     const auto frame = camera.getNewFrame(std::chrono::milliseconds(5000));
+    const auto detectionStart = std::chrono::steady_clock::now();
     if (!frame) {
         logger->error("Failed to receive a new camera frame within 5 seconds");
         return std::nullopt;
@@ -207,6 +209,9 @@ std::optional<CameraDetectionUpdate> CalibratedCamera::waitForUpdate() {
     auto update = createCameraDetectionUpdate(*this, detections.get(), timestampSeconds, *bgr,
                                               detectorSettings.decisionMargin);
     update.captureTime = captureTime;
+    update.captureMs = std::chrono::duration<double, std::milli>(detectionStart - captureStart).count();
+    update.grabMs = frame->grabMs;
+    update.detectionMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - detectionStart).count();
 
     return update;
 }

@@ -87,6 +87,9 @@ struct CameraDetectionUpdate {
      */
     units::time::second_t timestamp;
     std::chrono::steady_clock::time_point captureTime{};
+    double captureMs = 0.0;
+    double grabMs = 0.0;
+    double detectionMs = 0.0;
 
     /**
      * @brief The objects detected

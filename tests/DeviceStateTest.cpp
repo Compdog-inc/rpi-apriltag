@@ -7,6 +7,7 @@
 #include "control/CameraPreferences.h"
 #include "control/DeviceState.h"
 #include "device/platform.h"
+#include "pipeline/PipelineProfiling.h"
 
 namespace Logger {
     std::shared_ptr<spdlog::logger> get(const std::string&) {
@@ -50,6 +51,32 @@ private:
 };
 
 int main() {
+    using namespace std::chrono_literals;
+    pipeline_profiling::Aggregate profiling;
+    const auto start = std::chrono::steady_clock::now();
+    pipeline_profiling::Frame frame;
+    frame.stages[pipeline_profiling::Capture] = 10;
+    frame.stages[pipeline_profiling::Detection] = 4;
+    frame.stages[pipeline_profiling::Grab] = 8;
+    frame.total = 20;
+    profiling.add(frame);
+    frame.stages[pipeline_profiling::Capture] = 30;
+    frame.stages[pipeline_profiling::Detection] = 8;
+    frame.stages[pipeline_profiling::Grab] = 12;
+    frame.total = 40;
+    profiling.add(frame);
+    profiling.addService(pipeline_profiling::Server, 6);
+    profiling.addService(pipeline_profiling::WebSocket, 2);
+    assert(profiling.snapshot(start)["frames"] == 0);
+    const auto average = profiling.snapshot(start + 2s);
+    assert(average["frames"] == 2 && average["capture"] == 20 && average["detection"] == 6);
+    assert(average["grab"] == 10);
+    assert(average["server"] == 3 && average["websocket"] == 1 && average["total"] == 34);
+    const auto emptyProfiling = profiling.snapshot(start + 3s);
+    assert(emptyProfiling["frames"] == 0 && emptyProfiling["capture"] == 0 && emptyProfiling["total"] == 0);
+    profiling.add(frame);
+    const auto next = profiling.snapshot(start + 4s);
+    assert(next["frames"] == 1 && next["capture"] == 30 && next["server"] == 0);
     const auto directory =
         std::filesystem::temp_directory_path() /
         ("goatvision-state-test-" +
@@ -119,7 +146,8 @@ int main() {
     const auto empty = makeDeviceState({}, {}, {}, layout, nlohmann::json::array(), now);
     assert(empty["availableCameras"].empty());
     assert(empty["fieldLayout"]["tags"].empty());
-    assert(empty["fieldLayout"]["name"] == "Override 2027");
+    assert(empty["fieldLayout"]["name"] == field_layout::field2027Override);
+    assert(empty["deviceMetrics"]["profiling"]["frames"] == 0);
 
     PipelineMap pipelines{{"b", std::make_shared<TestPipeline>()}};
     const auto state =

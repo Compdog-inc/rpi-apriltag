@@ -8,6 +8,7 @@ void CameraFrameGrabber::reset() {
     waiting = false;
     latest = delivered = 0;
     timestamp = {};
+    grabMs = 0.0;
 }
 
 void CameraFrameGrabber::run(const Grab& grab) {
@@ -25,13 +26,16 @@ void CameraFrameGrabber::run(const Grab& grab) {
             if (stopping) return;
         }
         bool success = false;
+        double elapsed = 0.0;
         {
             std::lock_guard lock(captureMutex);
             {
                 std::lock_guard state(mutex);
                 if (stopping) return;
             }
+            const auto start = Clock::now();
             success = grab();
+            elapsed = std::chrono::duration<double, std::milli>(Clock::now() - start).count();
         }
         {
             std::lock_guard lock(mutex);
@@ -43,6 +47,7 @@ void CameraFrameGrabber::run(const Grab& grab) {
                 return;
             }
             timestamp = Clock::now();
+            grabMs = elapsed;
             ++latest;
         }
         changed.notify_all();
@@ -84,6 +89,7 @@ std::optional<CameraFrame> CameraFrameGrabber::getNewFrame(std::chrono::millisec
     }
     const auto sequence = latest;
     const auto captureTime = timestamp;
+    const auto elapsed = grabMs;
     if (!retrieve()) {
         failed = true;
         waiting = false;
@@ -94,7 +100,7 @@ std::optional<CameraFrame> CameraFrameGrabber::getNewFrame(std::chrono::millisec
     delivered = sequence;
     waiting = false;
     handoff.notify_all();
-    return CameraFrame{delivered, captureTime};
+    return CameraFrame{delivered, captureTime, elapsed};
 }
 
 bool CameraFrameGrabber::stop(std::thread& worker) {

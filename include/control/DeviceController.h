@@ -17,6 +17,7 @@
 #include "control/RobotLink.h"
 #include "control/ReplayRecorder.h"
 #include "pipeline/RobotPoseTracker.h"
+#include "pipeline/PipelineProfiling.h"
 
 class MJPEGWriter;
 class RealtimeTelemetryPublisher;
@@ -88,4 +89,5 @@ private:
     std::vector<ReplayJob> replayJobs;
     std::vector<std::future<nlohmann::json>> robotReplayJobs;
     nlohmann::json replayList = nlohmann::json::array();
+    std::shared_ptr<pipeline_profiling::Aggregate> profiling = std::make_shared<pipeline_profiling::Aggregate>();
 };

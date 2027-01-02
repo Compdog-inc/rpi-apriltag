@@ -47,6 +47,12 @@ void MJPEGWriter::write(const std::string& cameraId, Mat frame) {
     pthread_mutex_unlock(&mutex_writer);
 }
 
+void MJPEGWriter::setProfiling(std::shared_ptr<pipeline_profiling::Aggregate> value) {
+    pthread_mutex_lock(&mutex_writer);
+    profiling = std::move(value);
+    pthread_mutex_unlock(&mutex_writer);
+}
+
 void MJPEGWriter::setDisconnected(const std::string& cameraId, const std::string& cameraName) {
     pthread_mutex_lock(&mutex_writer);
     cameraNames[cameraId] = cameraName;

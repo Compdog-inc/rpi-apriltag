@@ -15,6 +15,7 @@ import { SettingRow, Toggle } from "@/shared/components/SettingControls";
 import { useLogTransfer, downloadLogLines } from "@/features/logs/logs.hooks";
 import { LogViewer } from "@/features/logs/components/LogViewer";
 import { ExternalPoseMode } from "@/core/state/slices/deviceStatus.slice";
+import { ProfilingChart } from "./ProfilingChart";
 
 function poseModeName(mode: ExternalPoseMode) {
     return mode === ExternalPoseMode.ExternalOnly
@@ -479,6 +480,7 @@ export default function SettingsPage() {
                                 </div>
                             ))}
                         </div>
+                        <ProfilingChart profiling={systemMetrics.profiling} />
                         <div className={styles.heading}>Robot connection</div>
                         <div className={metricStyles.deviceInfoList}>
                             <Metric

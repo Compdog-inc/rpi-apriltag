@@ -33,6 +33,8 @@ Replies are `ack` or `error`; archive exports return a binary `settingsArchive` 
 
 State contains device, cameras, vision, metrics, field tags and optional global/robot data. Camera telemetry is sent at up to 30 Hz to subscribers and coalesces under backpressure. The browser merges telemetry without replacing settings.
 
+`deviceMetrics.profiling` contains average milliseconds per camera frame for `capture`, `grab`, `detection`, `pose`, `stream`, `server`, `replay`, `websocket`, and `other`, plus `total` and `frames`. It is reset on the one-second state interval and aggregates active cameras. `grab` is hardware work on a parallel thread and is excluded from `total`; server work can overlap the pipeline but is included for visibility. No frames yields zero timings.
+
 ## Reliability rules
 
 The browser reconnects with capped exponential backoff and jitter. Unsaved changes are not silently queued while disconnected. Commands that are not acknowledged must be reported as unconfirmed; do not present them as successful merely because they were sent.

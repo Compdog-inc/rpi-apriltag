@@ -128,6 +128,7 @@ inline int socket_select(SOCKET s, fd_set* r, struct timeval* tv) {
 #endif
 
 #include "opencv2/opencv.hpp"
+#include "pipeline/PipelineProfiling.h"
 
 using namespace cv;
 using namespace std;
@@ -203,6 +204,7 @@ public:
     void write(const std::string& cameraId, Mat frame);
 
     void setDisconnected(const std::string& cameraId, const std::string& cameraName);
+    void setProfiling(std::shared_ptr<pipeline_profiling::Aggregate> value);
 
 private:
     static Mat createDisconnectedFrame(const std::string& cameraId, const std::string& cameraName);
@@ -212,4 +214,5 @@ private:
     void ClientWrite(clientFrame& cf);
 
     std::shared_ptr<spdlog::logger> logger = Logger::get("MJPEGWriter");
+    std::shared_ptr<pipeline_profiling::Aggregate> profiling;
 };

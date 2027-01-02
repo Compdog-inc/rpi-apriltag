@@ -33,6 +33,19 @@ export interface DeviceMetrics {
     memoryUsagePercent?: number | null;
     cpuTemperatureCelsius?: number | null;
     networkUsageMbps?: number | null;
+    profiling?: {
+        capture: number;
+        detection: number;
+        pose: number;
+        stream: number;
+        server: number;
+        replay: number;
+        other: number;
+        websocket: number;
+        grab: number;
+        total: number;
+        frames: number;
+    };
 }
 
 export interface DeviceStatusSlice {

@@ -37,6 +37,9 @@ test("protocol validates request/response correlation and state telemetry indepe
     assert.equal(protocol.ClientMessageSchema.parse({ type: C.UPDATE_CAMERA_SETTINGS, cameraId: "camera", settings: { contrast: 7 }, id }).settings.contrast, 7);
     assert.equal(protocol.ClientMessageSchema.safeParse({ type: C.UPDATE_CAMERA_SETTINGS, cameraId: "camera", settings: { contrast: 7.1 }, id }).success, false);
     assert.equal(protocol.ServerMessageSchema.parse({ type: S.LOG_PAGE, id, generation: "", reset: false, lines: [], cursor: 0, end: 0, hasMore: false, totalPages: 0 }).requestId, undefined);
+    const profiling = { capture: 10, detection: 4, pose: 1, stream: 2, server: 3, replay: 5, other: 1, websocket: 2, grab: 8, total: 28, frames: 3 };
+    assert.equal(protocol.DeviceMetricsSchema.parse({ cpuUsagePercent: null, memoryUsagePercent: null, cpuTemperatureCelsius: null, networkUsageMbps: null, profiling }).profiling.replay, 5);
+    assert.equal(protocol.DeviceMetricsSchema.safeParse({ cpuUsagePercent: null, memoryUsagePercent: null, cpuTemperatureCelsius: null, networkUsageMbps: null, profiling: { frames: 1 } }).success, false);
 });
 
 test("router preserves selection and updates camera telemetry without replacing state", () => {

@@ -61,6 +61,9 @@ void DeviceWebSocket::sendAck(Socket* socket, const std::string& id, bool succes
 void DeviceWebSocket::broadcastCameraTelemetry(const std::string& cameraId,
                                                const nlohmann::json& snapshot) {
     if (!hasCameraSubscribers(cameraId)) return;
+    const auto start = std::chrono::steady_clock::now();
+    std::shared_ptr<pipeline_profiling::Aggregate> profiler;
+    { std::lock_guard lock(profilingMutex); profiler = profiling; }
 
     nlohmann::json message = {
         {"type", ServerMessageType::CAMERA_TELEMETRY},
@@ -87,8 +90,12 @@ void DeviceWebSocket::broadcastCameraTelemetry(const std::string& cameraId,
         auto [pending, inserted] =
             pendingCameraTelemetry.insert_or_assign(cameraId, std::move(payload));
         (void)pending;
-        if (!inserted) return;
-        static_cast<uWS::Loop*>(loop)->defer([this, cameraId] {
+        if (!inserted) {
+            if (profiler) profiler->addService(pipeline_profiling::WebSocket,
+                pipeline_profiling::milliseconds(start, std::chrono::steady_clock::now()));
+            return;
+        }
+        static_cast<uWS::Loop*>(loop)->defer([this, cameraId, profiler] {
             std::string latest;
             {
                 std::lock_guard lock(loopMutex);
@@ -97,9 +104,14 @@ void DeviceWebSocket::broadcastCameraTelemetry(const std::string& cameraId,
                 latest = std::move(pending->second);
                 pendingCameraTelemetry.erase(pending);
             }
+            const auto sendStart = std::chrono::steady_clock::now();
             if (broadcastCameraData) broadcastCameraData(cameraId, latest);
+            if (profiler) profiler->addService(pipeline_profiling::WebSocket,
+                pipeline_profiling::milliseconds(sendStart, std::chrono::steady_clock::now()));
         });
     }
+    if (profiler) profiler->addService(pipeline_profiling::WebSocket,
+        pipeline_profiling::milliseconds(start, std::chrono::steady_clock::now()));
 }
 
 bool DeviceWebSocket::hasCameraSubscribers(const std::string& cameraId) const {
@@ -320,6 +332,9 @@ void DeviceWebSocket::run(std::stop_token stopToken) {
 }
 
 void DeviceWebSocket::broadcastState(nlohmann::json state) {
+    const auto start = std::chrono::steady_clock::now();
+    std::shared_ptr<pipeline_profiling::Aggregate> profiler;
+    { std::lock_guard lock(profilingMutex); profiler = profiling; }
     nlohmann::json messageObject = state;
     messageObject["type"] = ServerMessageType::STATE_UPDATE;
     const std::string message = encodeMessage(finalizeMessage(messageObject));
@@ -331,10 +346,20 @@ void DeviceWebSocket::broadcastState(nlohmann::json state) {
 
     std::lock_guard lock(loopMutex);
     if (loop != nullptr) {
-        static_cast<uWS::Loop*>(loop)->defer([this, message] {
+        static_cast<uWS::Loop*>(loop)->defer([this, message, profiler] {
+            const auto sendStart = std::chrono::steady_clock::now();
             if (broadcast) broadcast(message);
+            if (profiler) profiler->addService(pipeline_profiling::WebSocket,
+                pipeline_profiling::milliseconds(sendStart, std::chrono::steady_clock::now()));
         });
     }
+    if (profiler) profiler->addService(pipeline_profiling::WebSocket,
+        pipeline_profiling::milliseconds(start, std::chrono::steady_clock::now()));
+}
+
+void DeviceWebSocket::setProfiling(std::shared_ptr<pipeline_profiling::Aggregate> value) {
+    std::lock_guard lock(profilingMutex);
+    profiling = std::move(value);
 }
 
 std::vector<DeviceWebSocket::ClientMessage> DeviceWebSocket::takeClientMessages() {

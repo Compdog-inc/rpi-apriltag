@@ -20,6 +20,7 @@
 #include <thread>
 
 #include "control/LogService.h"
+#include "pipeline/PipelineProfiling.h"
 
 enum class ServerMessageType {
     ACK,
@@ -102,6 +103,7 @@ public:
     bool hasCameraSubscribers(const std::string& cameraId) const;
     std::vector<ClientMessage> takeClientMessages();
     void pollLogs();
+    void setProfiling(std::shared_ptr<pipeline_profiling::Aggregate> value);
 
 #ifdef GOATVISION_WEBSOCKET_TESTING
     void stallEventLoopForTesting();
@@ -113,6 +115,8 @@ private:
     std::mutex stateMutex;
     std::mutex messageMutex;
     std::mutex loopMutex;
+    std::mutex profilingMutex;
+    std::shared_ptr<pipeline_profiling::Aggregate> profiling;
     mutable std::mutex subscriptionMutex;
     nlohmann::json latestState;
     std::vector<ClientMessage> clientMessages;

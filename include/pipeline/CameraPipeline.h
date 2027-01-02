@@ -15,6 +15,7 @@
 #include "math/geometry/Transform3d.h"
 #include "mjpeg/MJPEGWriter.h"
 #include "pipeline/Pipeline.h"
+#include "pipeline/PipelineProfiling.h"
 #include "vision/CalibratedCamera.h"
 #include "vision/StreamSettings.h"
 
@@ -47,6 +48,7 @@ public:
     ApriltagDetectorSettings getDetectionSettings() const;
     void setDetectionSettings(ApriltagDetectorSettings settings);
     void setReplayRecorder(std::shared_ptr<ReplayRecorder> recorder);
+    void setProfiling(std::shared_ptr<pipeline_profiling::Aggregate> profiling);
 
 private:
     struct RunState {
@@ -88,4 +90,5 @@ private:
     nlohmann::json lastSnapshot;
     ApriltagFieldLayout fieldLayout;
     std::shared_ptr<ReplayRecorder> replayRecorder;
+    std::shared_ptr<pipeline_profiling::Aggregate> profiling;
 };

@@ -53,6 +53,11 @@ void CameraPipeline::setDisplayName(std::string name) {
     if (lastSnapshot.is_object()) lastSnapshot["displayName"] = settings.displayName;
 }
 
+void CameraPipeline::setProfiling(std::shared_ptr<pipeline_profiling::Aggregate> value) {
+    std::lock_guard lock(mutex);
+    profiling = std::move(value);
+}
+
 void CameraPipeline::setFieldLayout(ApriltagFieldLayout layout) {
     std::lock_guard lock(mutex);
     fieldLayout = std::move(layout);

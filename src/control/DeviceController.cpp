@@ -31,6 +31,8 @@ DeviceController::DeviceController(CameraPreferencesMap preferences,
       fieldTags(nlohmann::json::array()),
       replayRecorder(std::make_shared<ReplayRecorder>(this->configFile.parent_path() / "replay",
                                                       Logger::logFilePath())) {
+    stream.setProfiling(profiling);
+    webSocket.setProfiling(profiling);
     refreshReplayList();
     replayRecorder->setMemoryLimitMb(this->globalSettings->replayMemoryLimit());
     replayRecorder->setStateProvider([this] {
@@ -63,6 +65,7 @@ void DeviceController::ensurePipeline(const std::string& id) {
     CameraSettings settings = camera_preferences::makeCameraSettings(saved);
     saved.cameraSettings = settings;
     auto pipeline = std::make_shared<CameraPipeline>(saved, stream, poseTracker, fieldLayout);
+    pipeline->setProfiling(profiling);
     replayRecorder->activate(id);
     pipeline->setReplayRecorder(replayRecorder);
     saved.detectionSettings.enablePoseEstimation =
@@ -109,6 +112,7 @@ nlohmann::json DeviceController::snapshot() const {
     state["availableFieldLayouts"] = ApriltagFieldLayout::availableFieldLayouts();
     state["replayMemoryLimit"] = globalSettings->replayMemoryLimit();
     state["replays"] = replayList;
+    state["deviceMetrics"]["profiling"] = profiling->snapshot();
     {
         auto device = state;
         device.erase("availableCameras");

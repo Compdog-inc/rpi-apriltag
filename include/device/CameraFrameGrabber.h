@@ -10,6 +10,7 @@
 struct CameraFrame {
     uint64_t sequence;
     std::chrono::steady_clock::time_point timestamp;
+    double grabMs = 0.0;
 };
 
 class CameraFrameGrabber {
@@ -37,4 +38,5 @@ private:
     uint64_t latest = 0;
     uint64_t delivered = 0;
     Clock::time_point timestamp{};
+    double grabMs = 0.0;
 };

@@ -23,6 +23,7 @@ int main() {
             return true;
         });
         assert(first && first->sequence > 0 && retrieves == 1);
+        assert(first->grabMs >= 15);
         assert(!frames.getNewFrame(5ms, [&] {
             ++retrieves;
             return true;

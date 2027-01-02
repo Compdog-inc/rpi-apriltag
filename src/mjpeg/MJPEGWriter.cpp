@@ -191,6 +191,7 @@ void MJPEGWriter::Writer() {
             pthread_mutex_unlock(&mutex_client);
             if (recipients.empty()) continue;
 
+            const auto serviceStart = std::chrono::steady_clock::now();
             std::vector<uchar> outbuf;
             const std::vector<int> params{cv::IMWRITE_JPEG_QUALITY, quality};
             if (!imencode(".jpg", frame, outbuf, params)) continue;
@@ -220,6 +221,11 @@ void MJPEGWriter::Writer() {
                 pthread_join(threads[index], NULL);
                 delete payloads[index];
             }
+            pthread_mutex_lock(&mutex_writer);
+            auto profiler = profiling;
+            pthread_mutex_unlock(&mutex_writer);
+            if (profiler) profiler->addService(pipeline_profiling::Server,
+                pipeline_profiling::milliseconds(serviceStart, std::chrono::steady_clock::now()));
         }
 
         socket_sleep_us(milis2wait);
