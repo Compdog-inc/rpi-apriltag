@@ -33,6 +33,19 @@ void DeviceWebSocket::sendMessage(Socket* socket, const nlohmann::json& messageD
     socket->send(encodeMessage(finalizeMessage(messageDraft)), uWS::OpCode::BINARY);
 }
 
+void DeviceWebSocket::dispatch(std::function<void()> action) {
+    std::lock_guard lock(loopMutex);
+    if (!loop) return;
+    if (std::this_thread::get_id() == eventThread) action();
+    else static_cast<uWS::Loop*>(loop)->defer(std::move(action));
+}
+
+void DeviceWebSocket::sendToClient(Socket* socket, std::shared_ptr<bool> alive, nlohmann::json message) {
+    dispatch([this, socket, alive = std::move(alive), message = std::move(message)]() mutable {
+        if (alive && *alive) sendMessage(socket, message);
+    });
+}
+
 void DeviceWebSocket::sendParseError(Socket* socket, const std::string& message) {
     sendMessage(socket, {{"type", ServerMessageType::PARSE_ERROR}, {"message", message}});
 }
@@ -107,6 +120,7 @@ void DeviceWebSocket::run(std::stop_token stopToken) {
     {
         std::lock_guard lock(loopMutex);
         loop = eventLoop;
+        eventThread = std::this_thread::get_id();
     }
     std::stop_callback stopOnRequest(
         stopToken, [eventLoop, &app] { eventLoop->defer([&app] { app.close(); }); });
@@ -268,6 +282,7 @@ void DeviceWebSocket::run(std::stop_token stopToken) {
                    },
                .close =
                    [&clients, &updateSubscription](Socket* socket, int, std::string_view) {
+                       *socket->getUserData()->alive = false;
                        updateSubscription(socket, {});
                        clients.erase(std::remove(clients.begin(), clients.end(), socket),
                                      clients.end());
@@ -343,14 +358,16 @@ void DeviceWebSocket::pollLogs() {
 void DeviceWebSocket::ClientMessage::respond(bool success,
                                              const std::optional<std::string>& error) const {
     if (socket) {
-        parent->sendAck(socket, id, success, error);
+        nlohmann::json message = {{"type", ServerMessageType::ACK}, {"id", id}, {"success", success}};
+        if (!success && error) message["error"] = *error;
+        parent->sendToClient(socket, alive, std::move(message));
     }
 }
 
 void DeviceWebSocket::ClientMessage::respondSuccessAndSend(const nlohmann::json& message) const {
     if (socket) {
-        parent->sendAck(socket, id, true);
-        parent->sendMessage(socket, message);
+        respond(true);
+        parent->sendToClient(socket, alive, message);
     }
 }
 

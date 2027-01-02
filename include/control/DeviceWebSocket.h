@@ -10,12 +10,14 @@
 #include <filesystem>
 #include <functional>
 #include <mutex>
+#include <memory>
 #include <nlohmann/json.hpp>
 #include <optional>
 #include <stop_token>
 #include <string>
 #include <unordered_map>
 #include <vector>
+#include <thread>
 
 #include "control/LogService.h"
 
@@ -57,6 +59,7 @@ private:
         bool subscribedToLogs = false;
         std::string logGeneration;
         uint64_t logCursor = 0;
+        std::shared_ptr<bool> alive = std::make_shared<bool>(true);
     };
 
     using Socket = uWS::WebSocket<false, true, SocketData>;
@@ -67,6 +70,7 @@ public:
         ClientMessageType type;
         Socket* socket;
         nlohmann::json payload;
+        std::shared_ptr<bool> alive;
 
         void respond(bool success, const std::optional<std::string>& error = std::nullopt) const;
         void respondSuccessAndSend(const nlohmann::json& message) const;
@@ -78,7 +82,7 @@ public:
 
         ClientMessage(DeviceWebSocket* parent, Socket* socket, ClientMessageType type,
                       const std::string& id, const nlohmann::json& payload)
-            : id(id), type(type), socket(socket), payload(payload), parent(parent) {}
+            : id(id), type(type), socket(socket), payload(payload), alive(socket->getUserData()->alive), parent(parent) {}
     };
 
     explicit DeviceWebSocket(std::filesystem::path webRoot, int port);
@@ -107,6 +111,7 @@ private:
     std::unordered_map<std::string, size_t> cameraSubscribers;
     std::unordered_map<std::string, std::string> pendingCameraTelemetry;
     void* loop = nullptr;
+    std::thread::id eventThread;
     std::function<void(const std::string&)> broadcast;
     std::function<void(const std::string&, const std::string&)> broadcastCameraData;
     std::function<void()> logPoll;
@@ -116,6 +121,8 @@ private:
     std::string encodeMessage(const nlohmann::json& message);
     nlohmann::json finalizeMessage(const nlohmann::json& messageDraft);
     void sendMessage(Socket* socket, const nlohmann::json& messageDraft);
+    void dispatch(std::function<void()> action);
+    void sendToClient(Socket* socket, std::shared_ptr<bool> alive, nlohmann::json message);
     void sendParseError(Socket* socket, const std::string& message);
     void sendAck(Socket* socket, const std::string& id, bool success,
                  const std::optional<std::string>& error = std::nullopt);

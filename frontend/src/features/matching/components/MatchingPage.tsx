@@ -14,7 +14,13 @@ import CameraStream from "@/shared/components/CameraStream";
 
 export default function MatchingPage() {
     const router = useRouter();
-    const { cameras, connected, activateCamera, deactivateCamera, setSelectedCamera } = useWorkspaceStore(
+    const {
+        cameras,
+        connected,
+        activateCamera,
+        deactivateCamera,
+        setSelectedCamera,
+    } = useWorkspaceStore(
         useShallow((state) => ({
             cameras: state.availableCameras,
             connected: state.connectionStatus === ConnectionStatus.Connected,
@@ -26,8 +32,7 @@ export default function MatchingPage() {
     const [pendingCameraId, setPendingCameraId] = useState<string | null>(null);
     const [actionError, setActionError] = useState<string | null>(null);
     const sortedCameras = [...cameras].sort(
-        (left, right) =>
-            Number(right.active) - Number(left.active),
+        (left, right) => Number(right.active) - Number(left.active),
     );
     const activeCameras = sortedCameras.filter((camera) => camera.active);
     const inactiveCameras = sortedCameras.filter((camera) => !camera.active);
@@ -39,7 +44,10 @@ export default function MatchingPage() {
         setPendingCameraId(cameraId);
         setActionError(null);
         try {
-            if (!await action(cameraId)) setActionError("The camera could not be activated or deactivated.");
+            if (!(await action(cameraId)))
+                setActionError(
+                    "The camera could not be activated or deactivated.",
+                );
         } finally {
             setPendingCameraId(null);
         }
@@ -59,7 +67,9 @@ export default function MatchingPage() {
                             }`}
                             role="status"
                         >
-                            {camera.active && camera.connected ? "Active" : "Not connected"}
+                            {camera.active && camera.connected
+                                ? "Active"
+                                : "Not connected"}
                         </span>
                     )}
                 </div>
@@ -103,6 +113,7 @@ export default function MatchingPage() {
                         <CameraStream
                             camera={camera}
                             backendConnected={connected}
+                            embed
                         />
                     </div>
                 </>
@@ -113,7 +124,9 @@ export default function MatchingPage() {
                     className={styles.detailsAction}
                     onClick={() => {
                         void setSelectedCamera(camera.id);
-                        router.push(`/dashboard?camera=${encodeURIComponent(camera.id)}`);
+                        router.push(
+                            `/dashboard?camera=${encodeURIComponent(camera.id)}`,
+                        );
                     }}
                 >
                     Details

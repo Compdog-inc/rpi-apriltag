@@ -65,6 +65,12 @@ test("native MessagePack protocol acknowledges requests and separates telemetry"
     socket.send(encode({ type: 2, id: id(5) }));
     assert.equal((await next((m) => m.type === 0 && m.id === id(5))).success, true);
     assert.equal((await next((m) => m.type === 5 && m.id === id(5))).type, 5);
+    for (let i = 10; i < 40; i++) {
+        socket.send(encode({ type: 12, id: id(i), cameraId: "cam", name: `Camera ${i}` }));
+    }
+    for (let i = 10; i < 40; i++) {
+        assert.equal((await next((m) => m.type === 0 && m.id === id(i))).success, true);
+    }
     socket.send(encode({ type: 13, id: id(6) }));
     assert.equal((await next((m) => m.type === 0 && m.id === id(6))).success, true);
     assert.equal((await once(child, "exit"))[0], 0);

@@ -47,3 +47,27 @@ test("router preserves selection and updates camera telemetry without replacing 
     assert.equal(state.availableRobotSerialPorts[0], "COM3");
     assert.equal(state.availableCameras[0].currentFramerate, 10);
 });
+
+test("slider sends at most once per 100ms while dragging and flushes release immediately", () => {
+    let now = 0;
+    let callback;
+    let delay;
+    const source = fs.readFileSync(new URL("../src/shared/utils/rateLimit.ts", import.meta.url), "utf8");
+    const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
+    const exports = {};
+    vm.runInNewContext(code, { exports, Date, setTimeout: (fn, ms) => { callback = fn; delay = ms; return 1; }, clearTimeout: () => {} });
+    const values = [];
+    const limiter = new exports.RateLimitedSetting((value) => values.push(value), () => now);
+    limiter.change(1);
+    limiter.change(2);
+    limiter.change(3);
+    assert.deepEqual(values, [1]);
+    assert.equal(delay, 100);
+    now = 100; callback();
+    assert.deepEqual(values, [1, 3]);
+    limiter.change(4);
+    now = 120; limiter.flush();
+    assert.deepEqual(values, [1, 3, 4]);
+    limiter.flush();
+    assert.deepEqual(values, [1, 3, 4]);
+});

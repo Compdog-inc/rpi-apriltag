@@ -17,6 +17,11 @@ DeviceMaintenanceAction DeviceController::processCommands(
     const std::atomic_bool& webServerRunning) {
     robotLink.tick(poseTracker);
     webSocket.pollLogs();
+    if (preferencesPersistence.due()) {
+        try { flushPreferences(); }
+        catch (const std::exception& error) { logger->error("{}", error.what()); }
+    }
+    globalSettings->flushIfDue();
     for (const DeviceWebSocket::ClientMessage& message : webSocket.takeClientMessages()) {
         try {
             switch (message.type) {
@@ -25,6 +30,8 @@ DeviceMaintenanceAction DeviceController::processCommands(
                     throw std::runtime_error(
                         "WebSocket server is not running; maintenance cancelled");
 
+                flushPreferences();
+                globalSettings->flush();
                 message.respond(true);
                 return DeviceMaintenanceAction::RESTART_SOFTWARE;
             }
@@ -39,11 +46,14 @@ DeviceMaintenanceAction DeviceController::processCommands(
                 if (access("/sbin/reboot", X_OK) != 0)
                     throw std::invalid_argument("Device reboot is unavailable");
 #endif
+                flushPreferences();
+                globalSettings->flush();
                 message.respond(true);
                 return DeviceMaintenanceAction::REBOOT_DEVICE;
             }
             case ClientMessageType::FACTORY_RESET: {
                 resetSettings();
+                preferencesPersistence.clear();
                 message.respond(true);
                 webSocket.broadcastState(snapshot());
             } break;
@@ -66,6 +76,8 @@ DeviceMaintenanceAction DeviceController::processCommands(
                 webSocket.broadcastState(snapshot());
             } break;
             case ClientMessageType::EXPORT_SETTINGS: {
+                flushPreferences();
+                globalSettings->flush();
                 message.respondSuccessAndSend(
                     {{"type", ServerMessageType::SETTINGS_ARCHIVE},
                      {"id", message.id},
@@ -123,13 +135,8 @@ void DeviceController::processCameraCommand(const DeviceWebSocket::ClientMessage
         webSocket.broadcastState(snapshot());
     } break;
     case ClientMessageType::SET_CAMERA_DISPLAY_NAME: {
-        const std::string nextName = cameraDisplayNameFromJson(message.payload.at("name"));
-        const std::string previousName = saved.displayName;
-        saved.displayName = nextName;
-        if (!camera_preferences::save(configFile, preferences)) {
-            saved.displayName = previousName;
-            throw std::runtime_error("Unable to persist camera settings");
-        }
+        saved.displayName = cameraDisplayNameFromJson(message.payload.at("name"));
+        persist();
         message.respond(true);
         webSocket.broadcastState(snapshot());
     } break;

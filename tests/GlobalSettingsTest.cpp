@@ -1,6 +1,7 @@
 #include <cassert>
 #include <chrono>
 #include <fstream>
+#include <thread>
 
 #include "control/GlobalSettings.h"
 #include "logger.h"
@@ -27,11 +28,17 @@ int main() {
         "/dev/ttyUSB0";
 #endif
     settings.setRobotSerialPort(port);
-    assert(!settings.keepRadioEnabled() && std::filesystem::exists(path));
+    assert(!settings.keepRadioEnabled() && !std::filesystem::exists(path));
+    settings.flushIfDue();
+    assert(!std::filesystem::exists(path));
+    std::this_thread::sleep_for(std::chrono::milliseconds(1050));
+    settings.flushIfDue();
+    assert(std::filesystem::exists(path));
     GlobalSettings restarted(path);
     assert(!restarted.keepRadioEnabled());
     assert(restarted.robotSerialPort() == port);
     restarted.setKeepRadioEnabled(true);
+    restarted.flush();
     assert(GlobalSettings(path).keepRadioEnabled());
     assert(GlobalSettings(path).robotSerialPort() == port);
     restarted.reset();

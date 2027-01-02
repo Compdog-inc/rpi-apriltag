@@ -3,6 +3,7 @@ import { WebSocketManager } from "@/core/websocket/WebSocketManager";
 import type { WorkspaceStore } from "../workspace.store";
 import { Pose3d } from "@/shared/utils/geometry";
 import { ClientMessageType } from "@/core/websocket/protocol";
+import { Tag3d } from "./globalSettings.slice";
 
 export interface CameraMode {
     width: number;
@@ -75,8 +76,7 @@ export interface TagDetection {
     pitch: number;
     area: number;
     ambiguity?: number | null;
-    tag3d?: Pose3d | null;
-    discriminator?: number;
+    tag3d?: Tag3d | null;
 }
 
 export interface ActiveCameraState {
@@ -138,7 +138,10 @@ export interface CameraSlice {
         cameraId: string,
         settings: Partial<DetectionSettings>,
     ) => Promise<boolean>;
-    setRobotToCamera: (cameraId: string, robotToCamera: Pose3d) => Promise<boolean>;
+    setRobotToCamera: (
+        cameraId: string,
+        robotToCamera: Pose3d,
+    ) => Promise<boolean>;
     setCameraDisplayName: (
         cameraId: string,
         displayName: string,
@@ -183,18 +186,24 @@ export const createCameraSlice =
                 type: ClientMessageType.SUBSCRIBE_CAMERA,
                 cameraId,
             });
-            if (response.success) set((state) => {
-                state.selectedCamera =
-                    get().availableCameras.find((cam) => cam.id === cameraId) ??
-                    null;
-            });
+            if (response.success)
+                set((state) => {
+                    state.selectedCamera =
+                        get().availableCameras.find(
+                            (cam) => cam.id === cameraId,
+                        ) ?? null;
+                });
             return response.success;
         },
         updateCameraCalibration: async (
             cameraId: string,
             calibration: CameraCalibration,
         ) => {
-            const response = await ws.sendAsync({ type: ClientMessageType.UPDATE_CAMERA_CALIBRATION, cameraId, calibration });
+            const response = await ws.sendAsync({
+                type: ClientMessageType.UPDATE_CAMERA_CALIBRATION,
+                cameraId,
+                calibration,
+            });
             return response.success;
         },
         updateCameraSettings: async (
@@ -220,7 +229,11 @@ export const createCameraSlice =
             return response.success;
         },
         setRobotToCamera: async (cameraId: string, robotToCamera: Pose3d) => {
-            const response = await ws.sendAsync({ type: ClientMessageType.SET_ROBOT_TO_CAMERA, cameraId, robotToCamera });
+            const response = await ws.sendAsync({
+                type: ClientMessageType.SET_ROBOT_TO_CAMERA,
+                cameraId,
+                robotToCamera,
+            });
             return response.success;
         },
         setCameraDisplayName: async (cameraId: string, displayName: string) => {

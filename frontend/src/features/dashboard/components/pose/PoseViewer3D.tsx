@@ -30,8 +30,14 @@ export default function PoseViewer3D() {
         })),
     );
 
+    const poseEstimationAllowed =
+        state.connected &&
+        state.selectedCamera?.active &&
+        state.findCalibration(state.selectedCamera.id);
+
     const enabled =
-        (state.selectedCamera?.active &&
+        (poseEstimationAllowed &&
+            state.selectedCamera?.active &&
             state.selectedCamera?.detectionSettings.enablePoseEstimation) ??
         false;
 
@@ -151,12 +157,13 @@ export default function PoseViewer3D() {
                 sceneRef.current,
                 view,
                 state.selectedCamera.targets.flatMap((target) => {
-                    const pose = target.tag3d;
+                    const pose = target.tag3d?.pose;
                     return pose
                         ? [
                               {
                                   id: target.id,
-                                  discriminator: target.discriminator ?? 0,
+                                  discriminator:
+                                      target.tag3d?.discriminator ?? 0,
                                   pose,
                               },
                           ]
@@ -166,7 +173,15 @@ export default function PoseViewer3D() {
                 state.selectedCamera.robotToCamera,
                 state.robotPose,
                 state.selectedCamera.rawRobotPose,
-                state.lastContributingCameraId ? (() => { const source = state.availableCameras.find((camera) => camera.id === state.lastContributingCameraId); return source?.active ? source.robotToCamera : null; })() : undefined,
+                state.lastContributingCameraId
+                    ? (() => {
+                          const source = state.availableCameras.find(
+                              (camera) =>
+                                  camera.id === state.lastContributingCameraId,
+                          );
+                          return source?.active ? source.robotToCamera : null;
+                      })()
+                    : undefined,
             );
     }, [enabled, state, view]);
 
@@ -185,14 +200,21 @@ export default function PoseViewer3D() {
                     <span role="status">
                         3D mode required to view pose visualization.
                     </span>
+                    {!poseEstimationAllowed &&
+                        state.connected &&
+                        state.selectedCamera?.active && (
+                            <span
+                                role="alert"
+                                className={placeholderStyles.error}
+                            >
+                                Pose estimation requires a configured camera
+                                calibration.
+                            </span>
+                        )}
                     <button
                         type="button"
                         onClick={onEnable}
-                        disabled={
-                            !state.connected ||
-                            !state.selectedCamera?.active ||
-                            !state.findCalibration(state.selectedCamera.id)
-                        }
+                        disabled={!poseEstimationAllowed}
                     >
                         Enable 3D mode
                     </button>

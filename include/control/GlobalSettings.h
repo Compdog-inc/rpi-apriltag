@@ -5,6 +5,7 @@
 #include <mutex>
 #include <nlohmann/json.hpp>
 #include <string>
+#include "control/SettingsPersistence.h"
 
 class GlobalSettings {
 public:
@@ -18,6 +19,8 @@ public:
     void reset();
     nlohmann::json json() const;
     void import(const nlohmann::json& value);
+    void flush();
+    void flushIfDue();
 
 private:
     void save();
@@ -25,4 +28,5 @@ private:
     mutable std::mutex settingsMutex;
     std::atomic_bool keepRadio{true};
     std::string robotPort;
+    SettingsPersistence persistence;
 };

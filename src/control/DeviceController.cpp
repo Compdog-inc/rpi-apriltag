@@ -61,8 +61,14 @@ void DeviceController::ensurePipeline(const std::string& id) {
 }
 
 void DeviceController::persist() const {
+    preferencesPersistence.mark();
+}
+
+void DeviceController::flushPreferences() const {
+    if (!preferencesPersistence.pending()) return;
     if (!camera_preferences::save(configFile, preferences))
         throw std::runtime_error("Unable to persist camera settings");
+    preferencesPersistence.clear();
 }
 
 nlohmann::json DeviceController::snapshot() const {
@@ -77,6 +83,8 @@ nlohmann::json DeviceController::snapshot() const {
 }
 
 void DeviceController::stop() {
+    globalSettings->flush();
+    flushPreferences();
     for (auto& [id, pipeline] : pipelines) {
         pipeline->stop();
         stream.unregisterCamera(id);

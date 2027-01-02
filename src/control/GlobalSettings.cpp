@@ -60,27 +60,17 @@ void GlobalSettings::import(const nlohmann::json& value) {
 
 void GlobalSettings::setKeepRadioEnabled(bool value) {
     std::lock_guard lock(settingsMutex);
-    const bool previous = keepRadio.load();
+    if (keepRadio == value) return;
     keepRadio = value;
-    try {
-        save();
-    } catch (...) {
-        keepRadio = previous;
-        throw;
-    }
+    persistence.mark();
 }
 
 void GlobalSettings::setRobotSerialPort(const std::string& value) {
     if (!validSerialPort(value)) throw std::invalid_argument("Invalid robot serial port");
     std::lock_guard lock(settingsMutex);
-    const auto previous = robotPort;
+    if (robotPort == value) return;
     robotPort = value;
-    try {
-        save();
-    } catch (...) {
-        robotPort = previous;
-        throw;
-    }
+    persistence.mark();
 }
 
 void GlobalSettings::reset() {
@@ -90,6 +80,23 @@ void GlobalSettings::reset() {
     if (error) throw std::runtime_error("Unable to remove global settings: " + error.message());
     keepRadio = true;
     robotPort.clear();
+    persistence.clear();
+}
+
+void GlobalSettings::flush() {
+    std::lock_guard lock(settingsMutex);
+    if (!persistence.pending()) return;
+    save();
+    persistence.clear();
+}
+
+void GlobalSettings::flushIfDue() {
+    bool due;
+    { std::lock_guard lock(settingsMutex); due = persistence.due(); }
+    if (due) {
+        try { flush(); }
+        catch (const std::exception& error) { Logger::get("GlobalSettings")->error("{}", error.what()); }
+    }
 }
 
 void GlobalSettings::save() {

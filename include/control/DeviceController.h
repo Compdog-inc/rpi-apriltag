@@ -12,6 +12,7 @@
 #include "control/DeviceState.h"
 #include "control/DeviceWebSocket.h"
 #include "control/GlobalSettings.h"
+#include "control/SettingsPersistence.h"
 #include "control/RobotLink.h"
 #include "pipeline/RobotPoseTracker.h"
 
@@ -42,6 +43,7 @@ public:
 private:
     void ensurePipeline(const std::string& id);
     void persist() const;
+    void flushPreferences() const;
     void resetSettings();
     std::vector<uint8_t> exportArchive() const;
     void importArchive(const std::vector<uint8_t>& archive);
@@ -70,4 +72,5 @@ private:
     std::vector<CameraIdentity> lastDiscoveredIdentities;
     ApriltagFieldLayout fieldLayout;
     nlohmann::json fieldTags;
+    mutable SettingsPersistence preferencesPersistence;
 };

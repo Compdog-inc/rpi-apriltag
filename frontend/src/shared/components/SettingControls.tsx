@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import settingControlsStyles from "./SettingControls.module.css";
+import { RateLimitedSetting } from "../utils/rateLimit";
 
 export function SettingRow({
     label,
@@ -70,6 +71,37 @@ export function RangeSetting({
     format?: (value: number) => string;
     onChange: (value: number) => void;
 }) {
+    const [draft, setDraft] = useState(value);
+    const dragging = useRef(false);
+    const callback = useRef(onChange);
+    const limiter = useRef<RateLimitedSetting | null>(null);
+    useEffect(() => { callback.current = onChange; }, [onChange]);
+    useEffect(() => {
+        limiter.current = new RateLimitedSetting((next) => callback.current(next));
+        return () => limiter.current?.cancel();
+    }, []);
+    useEffect(() => {
+        if (!dragging.current) setDraft(value);
+    }, [value]);
+    useEffect(() => {
+        const finish = () => {
+            if (dragging.current) {
+                dragging.current = false;
+                limiter.current?.flush();
+            }
+        };
+        window.addEventListener("pointerup", finish);
+        window.addEventListener("pointercancel", finish);
+        return () => {
+            window.removeEventListener("pointerup", finish);
+            window.removeEventListener("pointercancel", finish);
+        };
+    }, []);
+    const release = () => {
+        if (!dragging.current) return;
+        dragging.current = false;
+        limiter.current?.flush();
+    };
     return (
         <SettingRow label={label}>
             <input
@@ -78,14 +110,26 @@ export function RangeSetting({
                 min={min}
                 max={max}
                 step={step}
-                value={value}
+                value={draft}
                 disabled={disabled}
-                onChange={(event) =>
-                    onChange(Number(event.currentTarget.value))
-                }
+                onPointerDown={() => { dragging.current = true; }}
+                onPointerUp={release}
+                onPointerCancel={release}
+                onLostPointerCapture={release}
+                onBlur={release}
+                onKeyUp={release}
+                onChange={(event) => {
+                    const next = Number(event.currentTarget.value);
+                    setDraft(next);
+                    if (dragging.current) limiter.current?.change(next);
+                    else {
+                        limiter.current?.change(next);
+                        limiter.current?.flush();
+                    }
+                }}
             />
             <output className={settingControlsStyles.rangeValue}>
-                {format(value)}
+                {format(draft)}
             </output>
         </SettingRow>
     );

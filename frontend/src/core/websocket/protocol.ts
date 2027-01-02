@@ -16,6 +16,11 @@ export const PoseSchema = z.object({
     pitch: z.number(),
     yaw: z.number(),
 });
+export const Tag3DSchema = z.object({
+    id: z.number(),
+    discriminator: z.number(),
+    pose: PoseSchema,
+});
 export const CalibrationSchema = z.object({
     fx: z.number(),
     fy: z.number(),
@@ -67,8 +72,7 @@ export const TargetSchema = z.object({
     pitch: z.number(),
     area: z.number(),
     ambiguity: nullableNumber,
-    tag3d: PoseSchema.nullable().optional(),
-    discriminator: z.number().optional(),
+    tag3d: Tag3DSchema.nullable().optional(),
 });
 const baseCamera = z.object({
     id: z.string(),
@@ -104,13 +108,7 @@ export const RobotPoseSchema = z.object({
     usedTags: z.array(z.object({ id: z.number(), discriminator: z.number() })),
 });
 export const FieldLayoutSchema = z.object({
-    tags: z.array(
-        z.object({
-            id: z.number(),
-            discriminator: z.number(),
-            pose: PoseSchema,
-        }),
-    ),
+    tags: z.array(Tag3DSchema),
     tagSizeMeters: z.number(),
 });
 export const DeviceInfoSchema = z.object({

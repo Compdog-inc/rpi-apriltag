@@ -5,10 +5,7 @@ import detectedTargetsStyles from "./DetectedTargets.module.css";
 import { Icon } from "@/shared/components/Icon";
 import { Metric } from "@/shared/components/WorkspaceStatus";
 import { Panel } from "@/shared/components/Panel";
-import {
-    formatSystemMetric,
-    formatTargetPose,
-} from "@/shared/utils/workspace";
+import { formatSystemMetric, formatTargetPose } from "@/shared/utils/workspace";
 import { useWorkspaceStore } from "@/core/providers/WorkspaceStoreProvider";
 import { useShallow } from "zustand/react/shallow";
 
@@ -67,7 +64,7 @@ export function DetectedTargetsPanel() {
                                                     .detectionSettings
                                                     .enablePoseEstimation &&
                                                 target.tag3d
-                                                    ? `${target.id}:${target.discriminator ?? 0}`
+                                                    ? `${target.tag3d.id}:${target.tag3d.discriminator ?? 0}`
                                                     : `${target.id}`}
                                             </span>
                                         </td>
@@ -79,8 +76,7 @@ export function DetectedTargetsPanel() {
                                         {state.selectedCamera?.active &&
                                             state.selectedCamera
                                                 .detectionSettings
-                                                .enablePoseEstimation &&
-                                            (
+                                                .enablePoseEstimation && (
                                                 <>
                                                     <td>
                                                         {target.ambiguity?.toFixed(
@@ -93,7 +89,7 @@ export function DetectedTargetsPanel() {
                                                         }
                                                     >
                                                         {formatTargetPose(
-                                                            target.tag3d,
+                                                            target.tag3d?.pose,
                                                         )}
                                                     </td>
                                                 </>

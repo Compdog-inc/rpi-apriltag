@@ -10,9 +10,11 @@ import { CameraState } from "@/core/state/slices/camera.slice";
 export default function CameraStream({
     camera,
     backendConnected,
+    embed,
 }: {
     camera?: CameraState | null;
     backendConnected: boolean;
+    embed?: boolean;
 }) {
     const previewRef = useRef<HTMLDivElement>(null);
     const [isFullscreen, setIsFullscreen] = useState(false);
@@ -57,7 +59,10 @@ export default function CameraStream({
     }, [camera?.id, failed]);
 
     return (
-        <div className={styles.preview} ref={previewRef}>
+        <div
+            className={`${styles.preview} ${embed ? styles.embed : ""}`}
+            ref={previewRef}
+        >
             {camera?.active && !failed ? (
                 <img
                     src={streamUrl(camera.id, retry.toFixed())}
