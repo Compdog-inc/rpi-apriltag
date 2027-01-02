@@ -3,49 +3,53 @@
 #include <array>
 #include <optional>
 #include <string>
-
 #include <thread>
 #include <unordered_set>
 
-extern "C"
-{
+extern "C" {
 #include <apriltag.h>
 #include <tagCircle21h7.h>
 }
 
 #include "Eigen/Dense"
-#include "opencv2/geometry.hpp"
+#include "device/camera.h"
+#include "logger.h"
 #include "math/geometry/Transform3d.h"
+#include "opencv2/geometry.hpp"
+#include "vision/CameraCalibration.h"
 #include "vision/CameraDetectionUpdate.h"
 
-#include "device/camera.h"
-#include "vision/CameraCalibration.h"
+enum class SingleTagPoseAlgorithm {
+    LOWEST_AMBIGUITY,
+    CLOSEST_TO_FLOOR,
+    CLOSEST_TO_POSE,
+    AVERAGE_POSE,
+    DISTANCE_TRIG_SOLVE
+};
 
-#include "logger.h"
-
-struct ApriltagDetectorSettings
-{
+struct ApriltagDetectorSettings {
+    std::string tagFamily = "circle21h7";
+    std::unordered_set<uint8_t> tagFilterIds;
     double decimate = 1.0;
     double blur = 0.0;
     uint8_t threads = 4;
     double decisionMargin = 30.0;
     bool refineEdges = true;
-    bool poseEstimation = false;
+    bool enablePoseEstimation = false;
     bool snapRobotPoseToFloor = false;
     bool alwaysUseSingleTagPoseEstimation = false;
-    std::string singleTagPoseAlgorithm = "closestToFloor";
+    SingleTagPoseAlgorithm singleTagPoseAlgorithm = SingleTagPoseAlgorithm::LOWEST_AMBIGUITY;
 };
 
 /**
  * @brief Wrapper class around a camera that includes calibration
  * data and update timestamping.
  */
-class CalibratedCamera
-{
+class CalibratedCamera {
 public:
-    CalibratedCamera(Camera &&camera, Transform3d robotToCamera,
-                     Eigen::Matrix3d cameraMatrix, std::array<double, 8> distortionCoeffs);
-    CalibratedCamera(Camera &&camera, Transform3d robotToCamera);
+    CalibratedCamera(Camera&& camera, Transform3d robotToCamera, Eigen::Matrix3d cameraMatrix,
+                     std::array<double, 8> distortionCoeffs);
+    CalibratedCamera(Camera&& camera, Transform3d robotToCamera);
     ~CalibratedCamera();
 
     static Eigen::Matrix3d createCameraMatrix(double fx, double fy, double cx, double cy);
@@ -55,8 +59,7 @@ public:
      * detect.
      * @return The set of apriltag IDs to detect.
      */
-    const std::unordered_set<uint8_t> &getTagIdFilter() const
-    {
+    const std::unordered_set<uint8_t>& getTagIdFilter() const {
         return tagIdFilter;
     }
 
@@ -66,8 +69,7 @@ public:
      * @param tagIdFilter The set of apriltag IDs to detect. If empty, all
      * apriltags will be detected.
      */
-    void setTagIdFilter(std::unordered_set<uint8_t> tagIdFilter)
-    {
+    void setTagIdFilter(std::unordered_set<uint8_t> tagIdFilter) {
         this->tagIdFilter = tagIdFilter;
     }
 
@@ -87,27 +89,25 @@ public:
      */
     bool isConnected();
 
-    CameraSettings getCameraSettings() const
-    {
+    CameraSettings getCameraSettings() const {
         return camera.getSettings();
     }
 
-    bool setCameraSettings(const CameraSettings &settings)
-    {
+    bool setCameraSettings(const CameraSettings& settings) {
         return camera.setSettings(settings);
     }
 
-    void setCameraMatrix(const Eigen::Matrix3d &cameraMatrix);
-    void setCalibration(const std::optional<CameraCalibration> &calibration, int width, int height);
-    bool hasCalibration() const { return calibrated; }
+    void setCameraMatrix(const Eigen::Matrix3d& cameraMatrix);
+    void setCalibration(const std::optional<CameraCalibration>& calibration, int width, int height);
+    bool hasCalibration() const {
+        return calibrated;
+    }
 
-    ApriltagDetectorSettings getDetectorSettings() const
-    {
+    ApriltagDetectorSettings getDetectorSettings() const {
         return detectorSettings;
     }
 
-    void setDetectorSettings(const ApriltagDetectorSettings &settings)
-    {
+    void setDetectorSettings(const ApriltagDetectorSettings& settings) {
         detectorSettings = settings;
     }
 
@@ -116,24 +116,21 @@ public:
      * @note This is not timestamp-compensated!! If needed in the future
      * a timestamped transform buffer can be added.
      */
-    void setRobotToCamera(Transform3d robotToCamera)
-    {
+    void setRobotToCamera(Transform3d robotToCamera) {
         this->robotToCamera = robotToCamera;
     }
 
     /**
      * @brief Returns the transform from the robot to the camera frame.
      */
-    Transform3d getRobotToCamera() const
-    {
+    Transform3d getRobotToCamera() const {
         return robotToCamera;
     }
 
     /**
      * @brief Returns the camera matrix from the camera calibration (OpenCV).
      */
-    cv::Mat getCameraMatrix() const
-    {
+    cv::Mat getCameraMatrix() const {
         return cameraMatrix;
     }
 
@@ -141,8 +138,7 @@ public:
      * @brief Returns the distortion coefficients from the camera calibration
      * (OpenCV).
      */
-    cv::Mat getDistortionCoeffs() const
-    {
+    cv::Mat getDistortionCoeffs() const {
         return distortionCoeffs;
     }
 
@@ -152,8 +148,7 @@ public:
      * @param x The x-coordinate of the cursor in normalized image coordinates.
      * @param y The y-coordinate of the cursor in normalized image coordinates.
      */
-    void setCursor(double x, double y)
-    {
+    void setCursor(double x, double y) {
         cursor = {x, y};
     }
 
@@ -162,8 +157,7 @@ public:
      * @return The current cursor position in normalized image coordinates as a
      * pair of doubles.
      */
-    std::pair<double, double> getCursor() const
-    {
+    std::pair<double, double> getCursor() const {
         return cursor;
     }
 
@@ -203,8 +197,8 @@ private:
 
     std::unordered_set<uint8_t> tagIdFilter;
 
-    apriltag_detector_t *detector = nullptr;
-    apriltag_family_t *tagFamily = nullptr;
+    apriltag_detector_t* detector = nullptr;
+    apriltag_family_t* tagFamily = nullptr;
     ApriltagDetectorSettings detectorSettings;
 
     uint64_t lastUpdateTimestampUs = 0;

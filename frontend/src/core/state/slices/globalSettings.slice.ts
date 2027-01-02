@@ -2,6 +2,7 @@ import { StateCreator } from "zustand";
 import { WebSocketManager } from "@/core/websocket/WebSocketManager";
 import type { WorkspaceStore } from "../workspace.store";
 import { Pose3d } from "@/shared/utils/geometry";
+import { ClientMessageType } from "@/core/websocket/protocol";
 
 export interface Tag3d {
     id: number;
@@ -43,10 +44,15 @@ export const createGlobalSettingsSlice =
                 state.keepRadioEnabled = keep;
             });
         },
-        requestSettingsExport: () => {
-            ws.send("requestSettingsExport");
+        requestSettingsExport: async () => {
+            await ws.sendAsync({
+                type: ClientMessageType.EXPORT_SETTINGS,
+            });
         },
-        requestSettingsImport: () => {
-            ws.send("requestSettingsImport");
+        requestSettingsImport: async () => {
+            await ws.sendAsync({
+                type: ClientMessageType.IMPORT_SETTINGS,
+                archive: [],
+            });
         },
     });

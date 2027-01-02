@@ -1,162 +1,124 @@
 #include "pipeline/CameraPipeline.h"
 
-#include "apriltag/ApriltagPoseEstimator.h"
-#include "pipeline/RobotPoseTracker.h"
-
 #include <chrono>
 #include <stdexcept>
 #include <utility>
 
+#include "apriltag/ApriltagPoseEstimator.h"
+#include "pipeline/RobotPoseTracker.h"
+
 using namespace std::chrono_literals;
 
-CameraPipeline::CameraPipeline(CameraDevice device, CameraSettings settings, MJPEGWriter &stream,
-                               RobotPoseTracker &poseTracker)
-    : id(device.id), stream(stream), poseTracker(poseTracker), cameraSettings(std::move(settings))
-{
-    cameraSettings.device = std::move(device);
+CameraPipeline::CameraPipeline(CameraData camera, MJPEGWriter& stream,
+                               RobotPoseTracker& poseTracker)
+    : stream(stream), poseTracker(poseTracker), settings(std::move(camera)) {
     lastSnapshot = makeSnapshot(false, 0, 0, 0.0, 0.0, 0, nlohmann::json::array());
 }
 
-CameraPipeline::~CameraPipeline()
-{
+CameraPipeline::~CameraPipeline() {
     stop();
 }
 
-void CameraPipeline::start()
-{
+void CameraPipeline::start() {
     std::lock_guard lock(mutex);
-    if (active)
-        return;
-    active = true;
-    stream.registerCamera(id, cameraSettings.device.name);
-    worker = std::jthread([this](std::stop_token stopToken)
-                          { run(stopToken); });
+    if (settings.device.active) return;
+    settings.device.active = true;
+    stream.registerCamera(settings.device.id, settings.device.name);
+    worker = std::jthread([this](std::stop_token stopToken) { run(stopToken); });
 }
 
-void CameraPipeline::stop()
-{
-    if (worker.joinable())
-    {
+void CameraPipeline::stop() {
+    if (worker.joinable()) {
         worker.request_stop();
         worker.join();
     }
 
-    poseTracker.clearCamera(id);
+    poseTracker.clearCamera(settings.device.id);
     std::lock_guard lock(mutex);
-    active = false;
+    settings.device.active = false;
 }
 
-void CameraPipeline::updateDevice(CameraDevice device)
-{
-    if (device.id != id)
+void CameraPipeline::updateDevice(CameraDevice device) {
+    if (device.id != settings.device.id)
         throw std::invalid_argument("A camera pipeline cannot change its camera identity");
     std::lock_guard lock(mutex);
-    cameraSettings.device = std::move(device);
-    if (cameraSettings.modeIndex >= cameraSettings.device.supportedModes.size())
-        cameraSettings.modeIndex = 0;
+    settings.device = std::move(device);
 }
 
-CameraSettings CameraPipeline::getCameraSettings() const
-{
+CameraSettings CameraPipeline::getCameraSettings() const {
     std::lock_guard lock(mutex);
-    return cameraSettings;
+    return settings.cameraSettings;
 }
 
-void CameraPipeline::setCameraSettings(CameraSettings settings)
-{
+void CameraPipeline::setCameraSettings(CameraSettings settings) {
     std::lock_guard lock(mutex);
-    settings.device = cameraSettings.device;
-    cameraSettings = std::move(settings);
+    this->settings.cameraSettings = std::move(settings);
 }
 
-void CameraPipeline::setRobotToCamera(Transform3d transform)
-{
+void CameraPipeline::setRobotToCamera(Transform3d robotToCamera) {
     std::lock_guard lock(mutex);
-    robotToCamera = std::move(transform);
+    this->settings.robotToCamera = std::move(robotToCamera);
 }
 
-void CameraPipeline::setCalibration(std::optional<CameraCalibration> next)
-{
+void CameraPipeline::setCalibrations(
+    std::unordered_set<CameraCalibration, CameraCalibrationHash> next) {
     std::lock_guard lock(mutex);
-    calibration = std::move(next);
+    this->settings.calibrations = std::move(next);
 }
 
-void CameraPipeline::setStreamSettings(StreamSettings next)
-{
+ApriltagDetectorSettings CameraPipeline::getDetectionSettings() const {
     std::lock_guard lock(mutex);
-    streamSettings = next;
+    return settings.detectionSettings;
 }
 
-ApriltagDetectorSettings CameraPipeline::getDetectionSettings() const
-{
+void CameraPipeline::setDetectionSettings(ApriltagDetectorSettings settings) {
     std::lock_guard lock(mutex);
-    return detectionSettings;
+    this->settings.detectionSettings = std::move(settings);
 }
 
-void CameraPipeline::setDetectionSettings(
-    ApriltagDetectorSettings settings,
-    std::optional<std::unordered_set<uint8_t>> nextTagIds)
-{
-    std::lock_guard lock(mutex);
-    detectionSettings = settings;
-    if (nextTagIds.has_value())
-        tagIds = std::move(nextTagIds.value());
-}
-
-nlohmann::json CameraPipeline::snapshot() const
-{
+nlohmann::json CameraPipeline::snapshot() const {
     std::lock_guard lock(mutex);
     return lastSnapshot;
 }
 
-CameraPipeline::DesiredSettings CameraPipeline::readDesiredSettings() const
-{
+CameraData CameraPipeline::readDesiredSettings() const {
     std::lock_guard lock(mutex);
-    return {cameraSettings, robotToCamera, detectionSettings, tagIds, calibration, streamSettings};
+    return settings;
 }
 
-void CameraPipeline::publishDisconnected(RunState &state)
-{
-    poseTracker.clearCamera(id);
+void CameraPipeline::publishDisconnected(RunState& state) {
+    poseTracker.clearCamera(settings.device.id);
     state.targets = nlohmann::json::array();
     state.robotPose = nullptr;
     state.rawRobotPose = nullptr;
     std::lock_guard lock(mutex);
-    lastSnapshot = makeSnapshot(false, 0, 0, 0.0, 0.0, state.framesProcessed,
-                                 state.targets, state.robotPose, state.rawRobotPose);
+    lastSnapshot = makeSnapshot(false, 0, 0, 0.0, 0.0, state.targets, state.rawRobotPose);
 }
 
-void CameraPipeline::run(std::stop_token stopToken)
-{
+void CameraPipeline::run(std::stop_token stopToken) {
     auto logger = Logger::get("CameraPipeline");
     const ApriltagFieldLayout fieldLayout = ApriltagFieldLayout::create2027OverrideFieldLayout();
     ApriltagPoseEstimator poseEstimator(fieldLayout);
     RunState state;
 
-    while (!stopToken.stop_requested())
-    {
-        DesiredSettings desired = readDesiredSettings();
+    while (!stopToken.stop_requested()) {
+        CameraData desired = readDesiredSettings();
 
-        if (desired.camera.device.supportedModes.empty())
-        {
-            stream.setDisconnected(id, desired.camera.device.name);
+        if (desired.device.supportedModes.empty()) {
+            stream.setDisconnected(desired.device.id, desired.device.name);
             publishDisconnected(state);
             std::this_thread::sleep_for(500ms);
             continue;
         }
 
-        try
-        {
+        try {
             runCameraSession(desired, stopToken, poseEstimator, fieldLayout, state);
-        }
-        catch (const std::exception &error)
-        {
-            logger->error("Camera pipeline '{}' stopped: {}", id, error.what());
-            stream.setDisconnected(id, desired.camera.device.name);
+        } catch (const std::exception& error) {
+            logger->error("Camera pipeline '{}' stopped: {}", desired.device.id, error.what());
+            stream.setDisconnected(desired.device.id, desired.device.name);
             publishDisconnected(state);
         }
 
-        if (!stopToken.stop_requested())
-            std::this_thread::sleep_for(1s);
+        if (!stopToken.stop_requested()) std::this_thread::sleep_for(1s);
     }
 }

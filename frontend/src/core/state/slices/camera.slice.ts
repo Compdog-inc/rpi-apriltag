@@ -4,6 +4,7 @@ import type { WorkspaceStore } from "../workspace.store";
 import { Pose3d } from "@/shared/utils/geometry";
 import type { Tag3d } from "@/core/state/slices/globalSettings.slice";
 import { identityTransform } from "@/components/workspace/workspace-utils";
+import { ClientMessageType } from "@/core/websocket/protocol";
 
 export interface CameraMode {
     width: number;
@@ -167,11 +168,17 @@ export const createCameraSlice =
         currentHeight: null,
         currentFramerate: null,
         currentLatency: null,
-        activateCamera: (cameraId: string) => {
-            ws.send("activateCamera");
+        activateCamera: async (cameraId: string) => {
+            await ws.sendAsync({
+                type: ClientMessageType.ACTIVATE_CAMERA,
+                cameraId,
+            });
         },
-        deactivateCamera: (cameraId: string) => {
-            ws.send("deactivateCamera");
+        deactivateCamera: async (cameraId: string) => {
+            await ws.sendAsync({
+                type: ClientMessageType.DEACTIVATE_CAMERA,
+                cameraId,
+            });
 
             set((state) => {
                 const cameraIndex = get().availableCameras.findIndex(
@@ -186,8 +193,11 @@ export const createCameraSlice =
                 };
             });
         },
-        setSelectedCamera: (cameraId: string) => {
-            ws.send("setSelectedCamera");
+        setSelectedCamera: async (cameraId: string) => {
+            await ws.sendAsync({
+                type: ClientMessageType.SUBSCRIBE_CAMERA,
+                cameraId,
+            });
 
             set((state) => {
                 state.selectedCamera =
@@ -224,11 +234,15 @@ export const createCameraSlice =
                 }
             });
         },
-        updateCameraSettings: (
+        updateCameraSettings: async (
             cameraId: string,
             settings: Partial<CameraSettings>,
         ) => {
-            ws.send("updateCameraSettings");
+            await ws.sendAsync({
+                type: ClientMessageType.UPDATE_CAMERA_SETTINGS,
+                cameraId,
+                settings,
+            });
 
             set((state) => {
                 const camera =
@@ -246,11 +260,15 @@ export const createCameraSlice =
                 };
             });
         },
-        updateDetectionSettings: (
+        updateDetectionSettings: async (
             cameraId: string,
             settings: Partial<DetectionSettings>,
         ) => {
-            ws.send("updateDetectionSettings");
+            await ws.sendAsync({
+                type: ClientMessageType.UPDATE_DETECTION_SETTINGS,
+                cameraId,
+                settings,
+            });
 
             set((state) => {
                 const camera =
@@ -285,7 +303,11 @@ export const createCameraSlice =
             });
         },
         setCameraDisplayName: async (cameraId: string, displayName: string) => {
-            ws.send("setCameraDisplayName");
+            await ws.sendAsync({
+                type: ClientMessageType.SET_CAMERA_DISPLAY_NAME,
+                cameraId,
+                name: displayName,
+            });
 
             set((state) => {
                 const camera =

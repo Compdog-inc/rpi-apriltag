@@ -1,6 +1,7 @@
 import { StateCreator } from "zustand";
 import { WebSocketManager } from "@/core/websocket/WebSocketManager";
 import type { WorkspaceStore } from "../workspace.store";
+import { ClientMessageType } from "@/core/websocket/protocol";
 
 export enum ExternalPoseMode {
     ExternalOnly,
@@ -71,13 +72,19 @@ export const createDeviceStatusSlice =
             cpuTemperatureCelsius: null,
             networkUsageMbps: null,
         },
-        restartSoftware: () => {
-            ws.send("restartSoftware");
+        restartSoftware: async () => {
+            await ws.sendAsync({
+                type: ClientMessageType.RESTART_SOFTWARE,
+            });
         },
-        rebootDevice: () => {
-            ws.send("rebootDevice");
+        rebootDevice: async () => {
+            await ws.sendAsync({
+                type: ClientMessageType.REBOOT_DEVICE,
+            });
         },
-        factoryReset: () => {
-            ws.send("factoryReset");
+        factoryReset: async () => {
+            await ws.sendAsync({
+                type: ClientMessageType.FACTORY_RESET,
+            });
         },
     });

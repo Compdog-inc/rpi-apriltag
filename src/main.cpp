@@ -59,7 +59,7 @@ int run() {
     DeviceController controller(std::move(preferences), configFile, stream, webSocket,
                                 realtimeTelemetry, processStarted, globalSettings);
     controller.start();
-    webSocket.publish(controller.snapshot());
+    webSocket.broadcastState(controller.snapshot());
 
     std::atomic_bool webServerRunning{true};
     std::jthread webServerThread([&webSocket, &webServerRunning](std::stop_token stopToken) {
@@ -69,8 +69,8 @@ int run() {
 
     auto nextDiscovery = std::chrono::steady_clock::now();
     auto lastStatePublish = nextDiscovery;
-    std::string maintenanceAction;
-    while (maintenanceAction.empty() && !ShutdownSignal::stopRequested()) {
+    DeviceMaintenanceAction maintenanceAction = DeviceMaintenanceAction::NONE;
+    while (maintenanceAction == DeviceMaintenanceAction::NONE && !ShutdownSignal::stopRequested()) {
         const auto now = std::chrono::steady_clock::now();
         if (now >= nextDiscovery) {
             nextDiscovery = now + 1s;
@@ -79,7 +79,7 @@ int run() {
 
         maintenanceAction = controller.processCommands(webServerRunning);
         if (now - lastStatePublish >= 1s) {
-            webSocket.publish(controller.snapshot());
+            webSocket.broadcastState(controller.snapshot());
             lastStatePublish = now;
         }
         std::this_thread::sleep_for(5ms);
@@ -90,9 +90,9 @@ int run() {
     webServerThread.join();
     controller.stop();
     stream.stop();
-    return ShutdownSignal::stopRequested() || maintenanceAction.empty()
+    return ShutdownSignal::stopRequested() || maintenanceAction == DeviceMaintenanceAction::NONE
                ? 0
-               : (maintenanceAction == "restartSoftware" ? 1 : 2);
+               : (maintenanceAction == DeviceMaintenanceAction::RESTART_SOFTWARE ? 1 : 2);
 }
 
 int main(int argc, char* argv[]) {

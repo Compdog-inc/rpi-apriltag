@@ -1,32 +1,34 @@
 #include "control/DeviceController.h"
 
-#include "control/DeviceWebSocket.h"
-#include "control/RealtimeTelemetryPublisher.h"
-#include "mjpeg/MJPEGWriter.h"
-#include "pipeline/CameraPipeline.h"
-
-#include "logger.h"
-
 #include <stdexcept>
 #include <utility>
 
-DeviceController::DeviceController(
-    CameraPreferencesMap preferences, std::filesystem::path configFile,
-    MJPEGWriter &stream, DeviceWebSocket &webSocket,
-    RealtimeTelemetryPublisher &telemetry,
-    std::chrono::steady_clock::time_point processStarted,
-    std::shared_ptr<GlobalSettings> globalSettings)
-    : preferences(std::move(preferences)), configFile(std::move(configFile)),
-      logger(Logger::get("DeviceController")), stream(stream), webSocket(webSocket),
-      realtimeTelemetry(telemetry), processStarted(processStarted),
+#include "control/DeviceWebSocket.h"
+#include "control/RealtimeTelemetryPublisher.h"
+#include "logger.h"
+#include "mjpeg/MJPEGWriter.h"
+#include "pipeline/CameraPipeline.h"
+
+DeviceController::DeviceController(CameraPreferencesMap preferences,
+                                   std::filesystem::path configFile, MJPEGWriter& stream,
+                                   DeviceWebSocket& webSocket,
+                                   RealtimeTelemetryPublisher& telemetry,
+                                   std::chrono::steady_clock::time_point processStarted,
+                                   std::shared_ptr<GlobalSettings> globalSettings)
+    : preferences(std::move(preferences)),
+      configFile(std::move(configFile)),
+      logger(Logger::get("DeviceController")),
+      stream(stream),
+      webSocket(webSocket),
+      realtimeTelemetry(telemetry),
+      processStarted(processStarted),
       robotLink(this->configFile.parent_path() / "robot.json"),
-      globalSettings(globalSettings ? std::move(globalSettings) :
-          std::make_shared<GlobalSettings>(this->configFile.parent_path() / "global.json")),
+      globalSettings(globalSettings ? std::move(globalSettings)
+                                    : std::make_shared<GlobalSettings>(
+                                          this->configFile.parent_path() / "global.json")),
       fieldLayout(ApriltagFieldLayout::create2027OverrideFieldLayout()),
-      fieldTags(nlohmann::json::array())
-{
-    for (const ApriltagFieldPosition &tag : fieldLayout.getAllTags())
-    {
+      fieldTags(nlohmann::json::array()) {
+    for (const ApriltagFieldPosition& tag : fieldLayout.getAllTags()) {
         fieldTags.push_back({
             {"id", tag.id},
             {"discriminator", tag.discriminator},
@@ -35,65 +37,54 @@ DeviceController::DeviceController(
     }
 }
 
-void DeviceController::start()
-{
-    for (const auto &[id, saved] : preferences)
-    {
+void DeviceController::start() {
+    for (const auto& [id, saved] : preferences) {
         (void)saved;
         ensurePipeline(id);
     }
 }
 
-void DeviceController::ensurePipeline(const std::string &id)
-{
-    CameraPreferences &saved = preferences.at(id);
-    if (!saved.active || pipelines.find(id) != pipelines.end())
-        return;
+void DeviceController::ensurePipeline(const std::string& id) {
+    CameraData& saved = preferences.at(id);
+    if (!saved.device.active || pipelines.find(id) != pipelines.end()) return;
     CameraSettings settings = camera_preferences::makeCameraSettings(saved);
-    if (!connectedDevices.contains(id))
-        settings.device.supportedModes.clear();
-    auto pipeline = std::make_shared<CameraPipeline>(settings.device, settings, stream, poseTracker);
-    auto detection = saved.detection;
-    detection.poseEstimation = detection.poseEstimation && saved.calibration.has_value();
-    pipeline->setDetectionSettings(detection, saved.tagIds);
+    if (!connectedDevices.contains(id)) settings.device.supportedModes.clear();
+    auto pipeline =
+        std::make_shared<CameraPipeline>(settings.device, settings, stream, poseTracker);
+    saved.detectionSettings.enablePoseEstimation =
+        saved.detectionSettings.enablePoseEstimation && saved.calibrations.size() > 0;
+    pipeline->setDetectionSettings(saved.detectionSettings);
     pipeline->setRobotToCamera(saved.robotToCamera);
-    pipeline->setCalibration(saved.calibration);
-    pipeline->setStreamSettings(saved.stream);
+    pipeline->setCalibrations(saved.calibrations);
     pipeline->start();
     pipelines.emplace(id, pipeline);
     realtimeTelemetry.add(pipeline);
 }
 
-void DeviceController::persist() const
-{
+void DeviceController::persist() const {
     if (!camera_preferences::save(configFile, preferences))
         throw std::runtime_error("Unable to persist camera settings");
 }
 
-nlohmann::json DeviceController::snapshot() const
-{
-    auto state = makeDeviceState(preferences, pipelines, connectedDevices, fieldLayout,
-                                 fieldTags, processStarted);
+nlohmann::json DeviceController::snapshot() const {
+    auto state = makeDeviceState(preferences, pipelines, connectedDevices, fieldLayout, fieldTags,
+                                 processStarted);
     state["robot"] = robotLink.snapshot();
     state["robot"]["serialPorts"] = serialDevices;
     state["global"] = this->globalSettings->json();
     return state;
 }
 
-void DeviceController::stop()
-{
-    for (auto &[id, pipeline] : pipelines)
-    {
+void DeviceController::stop() {
+    for (auto& [id, pipeline] : pipelines) {
         pipeline->stop();
         stream.unregisterCamera(id);
     }
 }
 
-void DeviceController::resetSettings()
-{
+void DeviceController::resetSettings() {
     realtimeTelemetry.clear();
-    for (auto &[id, pipeline] : pipelines)
-    {
+    for (auto& [id, pipeline] : pipelines) {
         pipeline->stop();
         stream.unregisterCamera(id);
     }
@@ -106,6 +97,5 @@ void DeviceController::resetSettings()
     poseTracker.reset();
     std::error_code error;
     std::filesystem::remove(configFile, error);
-    if (error)
-        throw std::runtime_error("Unable to remove camera settings: " + error.message());
+    if (error) throw std::runtime_error("Unable to remove camera settings: " + error.message());
 }

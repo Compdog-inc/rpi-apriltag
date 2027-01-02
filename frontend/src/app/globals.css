@@ -16,7 +16,9 @@
     --red: #f07878;
 }
 
-* {
+*,
+*::after,
+*::before {
     box-sizing: border-box;
 }
 

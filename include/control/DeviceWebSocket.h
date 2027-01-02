@@ -1,10 +1,13 @@
 #pragma once
 
+#include <WebSocket.h>
+
 #include <chrono>
 #include <filesystem>
 #include <functional>
 #include <mutex>
 #include <nlohmann/json.hpp>
+#include <optional>
 #include <stop_token>
 #include <string>
 #include <unordered_map>
@@ -12,13 +15,14 @@
 
 #include "control/LogService.h"
 
-enum ServerMessageType {
+enum class ServerMessageType {
     ACK,
     PARSE_ERROR,
     STATE_UPDATE,
+    SETTINGS_ARCHIVE,
 };
 
-enum ClientMessageType {
+enum class ClientMessageType {
     RESYNC_REQUEST,
     SUBSCRIBE_CAMERA,
     GET_LOGS,
@@ -34,20 +38,48 @@ enum ClientMessageType {
     SET_CAMERA_DISPLAY_NAME,
     RESTART_SOFTWARE,
     REBOOT_DEVICE,
-    FACTORY_RESET
+    FACTORY_RESET,
 };
 
 class DeviceWebSocket {
+private:
+    struct SocketData {
+        std::string selectedCameraId;
+        bool subscribedToLogs = false;
+        std::string logGeneration;
+        uint64_t logCursor = 0;
+    };
+
+    using Socket = uWS::WebSocket<false, true, SocketData>;
+
 public:
+    struct ClientMessage {
+        std::string id;
+        ClientMessageType type;
+        Socket* socket;
+        nlohmann::json payload;
+
+        void respond(bool success, const std::optional<std::string>& error = std::nullopt) const;
+        void respondSuccessAndSend(const nlohmann::json& message) const;
+
+    private:
+        friend class DeviceWebSocket;
+
+        DeviceWebSocket* parent = nullptr;
+
+        ClientMessage(DeviceWebSocket* parent, Socket* socket, ClientMessageType type,
+                      const std::string& id, const nlohmann::json& payload)
+            : id(id), type(type), socket(socket), payload(payload), parent(parent) {}
+    };
+
     explicit DeviceWebSocket(std::filesystem::path webRoot, int port);
     ~DeviceWebSocket() = default;
 
     void run(std::stop_token stopToken);
-    void publish(nlohmann::json state);
-    void publishCameraTelemetry(const std::string& cameraId, const nlohmann::json& snapshot);
+    void broadcastState(nlohmann::json state);
+    void broadcastCameraTelemetry(const std::string& cameraId, const nlohmann::json& snapshot);
     bool hasCameraSubscribers(const std::string& cameraId) const;
-    void respond(nlohmann::json message);
-    std::vector<nlohmann::json> takeCommands();
+    std::vector<ClientMessage> takeClientMessages();
     void pollLogs();
 
 #ifdef GOATVISION_WEBSOCKET_TESTING
@@ -58,17 +90,24 @@ private:
     std::filesystem::path webRoot;
     int port;
     std::mutex stateMutex;
-    std::mutex commandMutex;
+    std::mutex messageMutex;
     std::mutex loopMutex;
     mutable std::mutex subscriptionMutex;
     nlohmann::json latestState;
-    std::vector<nlohmann::json> commands;
+    std::vector<ClientMessage> clientMessages;
     std::unordered_map<std::string, size_t> cameraSubscribers;
     std::unordered_map<std::string, std::string> pendingCameraTelemetry;
     void* loop = nullptr;
     std::function<void(const std::string&)> broadcast;
-    std::function<void(const std::string&, const std::string&)> broadcastCameraTelemetry;
+    std::function<void(const std::string&, const std::string&)> broadcastCameraData;
     std::function<void()> logPoll;
     std::chrono::steady_clock::time_point lastLogPoll{};
     LogService logs;
+
+    std::string encodeMessage(const nlohmann::json& message);
+    nlohmann::json finalizeMessage(const nlohmann::json& messageDraft);
+    void sendMessage(Socket* socket, const nlohmann::json& messageDraft);
+    void sendParseError(Socket* socket, const std::string& message);
+    void sendAck(Socket* socket, const std::string& id, bool success,
+                 const std::optional<std::string>& error = std::nullopt);
 };
