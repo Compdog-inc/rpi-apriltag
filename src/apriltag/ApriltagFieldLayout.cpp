@@ -1,5 +1,7 @@
 #include "apriltag/ApriltagFieldLayout.h"
 
+#include <stdexcept>
+
 #include "math/util/MathUtils.h"
 
 using namespace units::length;
@@ -178,5 +180,15 @@ ApriltagFieldLayout ApriltagFieldLayout::create2027OverrideFieldLayout() {
                                      Rotation3d(0_deg, -5_deg, 180_deg))),
     };
 
-    return ApriltagFieldLayout(positions, 18_mm);
+    return ApriltagFieldLayout(positions, 18_mm, field_layout::field2027Override);
+}
+
+std::vector<std::string> ApriltagFieldLayout::availableFieldLayouts() {
+    return field_layout::available();
+}
+
+ApriltagFieldLayout ApriltagFieldLayout::createFieldLayout(const std::string& name) {
+    if (name != field_layout::field2027Override)
+        throw std::invalid_argument("Unknown field layout");
+    return create2027OverrideFieldLayout();
 }

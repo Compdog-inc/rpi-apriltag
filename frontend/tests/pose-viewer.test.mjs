@@ -8,7 +8,7 @@ import * as THREE from "three";
 
 const require = createRequire(import.meta.url);
 const source = fs.readFileSync(new URL("../src/features/dashboard/components/pose/PoseViewer3DScene.ts", import.meta.url), "utf8");
-const code = ts.transpileModule(`${source}\nexports.testUpdateScene = (state, props, view) => updateScene(state, view, (props.targets || []).filter(t => t.pose3d).map(t => ({id:t.id, discriminator:t.discriminator ?? 0, pose:t.pose3d})), { tags: props.fieldTags || [], tagSizeMeters: props.tagSizeMeters }, props.robotToCamera, props.robotPose ? {pose:props.robotPose,usedTags:props.robotPose.usedTags || []}:null, props.rawRobotPose, props.sightLineCamera); exports.testMakeCameraModel = makeCameraModel;`, {
+const code = ts.transpileModule(`${source}\nexports.testUpdateScene = (state, props, view) => updateScene(state, view, (props.targets || []).filter(t => t.pose3d).map(t => ({id:t.id, discriminator:t.discriminator ?? 0, pose:t.pose3d})), { name: "Override 2027", tags: props.fieldTags || [], tagSizeMeters: props.tagSizeMeters }, props.robotToCamera, props.robotPose ? {pose:props.robotPose,usedTags:props.robotPose.usedTags || []}:null, props.rawRobotPose, props.sightLineCamera); exports.testMakeCameraModel = makeCameraModel;`, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
 }).outputText;
 const exports = {};

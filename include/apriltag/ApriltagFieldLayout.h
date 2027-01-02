@@ -2,11 +2,13 @@
 
 #include <array>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "math/geometry/Pose3d.h"
 #include "opencv2/geometry.hpp"
 #include "units.h"
+#include "apriltag/FieldLayoutNames.h"
 
 /**
  * @brief Represents the position of an AprilTag on the field.
@@ -48,8 +50,8 @@ public:
      * @param tagSize The size of each AprilTag in meters.
      */
     ApriltagFieldLayout(std::vector<ApriltagFieldPosition> positions,
-                        units::length::meter_t tagSize)
-        : positions(positions), tagSize(tagSize) {}
+                        units::length::meter_t tagSize, std::string name = "")
+        : positions(positions), tagSize(tagSize), name(std::move(name)) {}
 
     /**
      * @brief Returns the pose of the AprilTag with the given ID and
@@ -84,8 +86,12 @@ public:
                                                                  uint8_t discriminator) const;
 
     static ApriltagFieldLayout create2027OverrideFieldLayout();
+    static std::vector<std::string> availableFieldLayouts();
+    static ApriltagFieldLayout createFieldLayout(const std::string& name);
+    const std::string& getName() const { return name; }
 
 private:
     std::vector<ApriltagFieldPosition> positions;
     units::length::meter_t tagSize;
+    std::string name;
 };

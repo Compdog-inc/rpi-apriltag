@@ -146,5 +146,6 @@ void DeviceController::importArchive(const std::vector<uint8_t>& archive) {
     }
     if (files.contains("global.json")) {
         globalSettings->import(files.at("global.json"));
+        syncFieldLayout();
     }
 }

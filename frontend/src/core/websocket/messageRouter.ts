@@ -44,6 +44,7 @@ export function routeMessage(
                 if (message.availableRobotSerialPorts)
                     state.availableRobotSerialPorts =
                         message.availableRobotSerialPorts;
+                if (message.availableFieldLayouts) state.availableFieldLayouts = message.availableFieldLayouts;
                 if ("robotPose" in message) state.robotPose = message.robotPose;
                 if ("lastContributingCameraId" in message)
                     state.lastContributingCameraId =

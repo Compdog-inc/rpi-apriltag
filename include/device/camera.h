@@ -56,6 +56,7 @@ struct CameraSettings {
     int32_t exposure = -9;
     int32_t brightness = 0;
     int32_t gain = 0;
+    double contrast = 1.0;
     BacklightCompensation backlightCompensation = BacklightCompensation::OFF;
     StreamOrientation streamOrientation = StreamOrientation::NORMAL;
     uint32_t streamResolutionDivisor = 1;

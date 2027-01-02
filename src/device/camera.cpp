@@ -3,6 +3,7 @@
 #include <utility>
 
 #include "device/platform.h"
+#include "vision/CameraContrast.h"
 
 Camera::Camera(const CameraSettings& settings)
     : settings(settings), capture(std::make_shared<Capture>()) {
@@ -23,6 +24,15 @@ bool Camera::isOpened() const {
 }
 
 bool Camera::setSettings(const CameraSettings& newSettings) {
+    if (newSettings.device.path == settings.device.path &&
+        newSettings.currentMode == settings.currentMode &&
+        newSettings.autoExposure == settings.autoExposure &&
+        newSettings.exposure == settings.exposure &&
+        newSettings.brightness == settings.brightness && newSettings.gain == settings.gain &&
+        newSettings.backlightCompensation == settings.backlightCompensation) {
+        settings = newSettings;
+        return true;
+    }
     const bool replaced = !stop();
     if (replaced) capture = std::make_shared<Capture>();
     auto& cap = capture->cap;
@@ -122,6 +132,12 @@ bool Camera::retrieve() {
         break;
     default:
         throw std::runtime_error("Unsupported camera encoding");
+    }
+    if (retrieved) {
+        if (settings.getMode().encoding == CameraEncoding::GRAY)
+            applyCameraContrast(grayFrame, settings.contrast);
+        else
+            applyCameraContrast(bgrFrame, settings.contrast);
     }
     return retrieved;
 }

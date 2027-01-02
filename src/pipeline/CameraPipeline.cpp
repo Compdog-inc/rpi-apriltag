@@ -10,8 +10,8 @@
 using namespace std::chrono_literals;
 
 CameraPipeline::CameraPipeline(CameraData camera, MJPEGWriter& stream,
-                               RobotPoseTracker& poseTracker)
-    : stream(stream), poseTracker(poseTracker), settings(std::move(camera)) {
+                               RobotPoseTracker& poseTracker, ApriltagFieldLayout layout)
+    : stream(stream), poseTracker(poseTracker), settings(std::move(camera)), fieldLayout(std::move(layout)) {
     lastSnapshot = makeSnapshot(false, 0, 0, 0.0, 0.0, 0, nlohmann::json::array());
 }
 
@@ -50,6 +50,11 @@ void CameraPipeline::setDisplayName(std::string name) {
     std::lock_guard lock(mutex);
     settings.displayName = std::move(name);
     if (lastSnapshot.is_object()) lastSnapshot["displayName"] = settings.displayName;
+}
+
+void CameraPipeline::setFieldLayout(ApriltagFieldLayout layout) {
+    std::lock_guard lock(mutex);
+    fieldLayout = std::move(layout);
 }
 
 CameraSettings CameraPipeline::getCameraSettings() const {
@@ -105,12 +110,12 @@ void CameraPipeline::publishDisconnected(RunState& state) {
 
 void CameraPipeline::run(std::stop_token stopToken) {
     auto logger = Logger::get("CameraPipeline");
-    const ApriltagFieldLayout fieldLayout = ApriltagFieldLayout::create2027OverrideFieldLayout();
-    ApriltagPoseEstimator poseEstimator(fieldLayout);
     RunState state;
 
     while (!stopToken.stop_requested()) {
         CameraData desired = readDesiredSettings();
+        ApriltagFieldLayout layout = [&] { std::lock_guard lock(mutex); return fieldLayout; }();
+        ApriltagPoseEstimator poseEstimator(layout);
 
         if (desired.device.supportedModes.empty()) {
             stream.setDisconnected(desired.device.id, desired.device.name);
@@ -120,7 +125,7 @@ void CameraPipeline::run(std::stop_token stopToken) {
         }
 
         try {
-            runCameraSession(desired, stopToken, poseEstimator, fieldLayout, state);
+            runCameraSession(desired, stopToken, poseEstimator, layout, state);
         } catch (const std::exception& error) {
             logger->error("Camera pipeline '{}' stopped: {}", desired.device.id, error.what());
             stream.setDisconnected(desired.device.id, desired.device.name);

@@ -64,9 +64,9 @@ struct RobotLinkTest {
              .timestamp = 0_s,
              .usedTags = {},
              .averageTagDistance = 4_m},
-            "camera"};
+            "camera", Pose3d(4_m, 5_m, 6_m, Rotation3d(0_rad, 0_rad, 0_rad))};
         if (RobotLink::visionMessage(measurement, 123) !=
-            nlohmann::json::array({2, 123, 1.0, 2.0, 0.0, 4.0}))
+            nlohmann::json::array({2, 123, 1.0, 2.0, 0.0, 4.0, 4.0, 5.0, 0.0}))
             return false;
         link.syncSequence = 1;
         link.syncSent = 9900000;

@@ -19,6 +19,7 @@ struct RobotPoseMeasurement {
     PoseKalmanFilter::TimePoint captureTime;
     EstimatedRobotPose estimate;
     std::string cameraId;
+    Pose3d rawPose;
 };
 
 class RobotPoseTracker {

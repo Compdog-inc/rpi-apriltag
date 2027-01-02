@@ -48,6 +48,7 @@ export const CameraSettingsSchema = z.object({
     exposure: z.number(),
     brightness: z.number(),
     gain: z.number(),
+    contrast: z.number().min(0).max(7),
     backlightCompensation: z.number(),
     streamOrientation: z.number(),
     streamResolutionDivisor: z.number(),
@@ -108,6 +109,7 @@ export const RobotPoseSchema = z.object({
     usedTags: z.array(z.object({ id: z.number(), discriminator: z.number() })),
 });
 export const FieldLayoutSchema = z.object({
+    name: z.string(),
     tags: z.array(Tag3DSchema),
     tagSizeMeters: z.number(),
 });
@@ -143,6 +145,7 @@ export const StateSchema = z.object({
     keepRadioEnabled: z.boolean().optional(),
     robotSerialPort: z.string().optional(),
     availableRobotSerialPorts: z.array(z.string()).optional(),
+    availableFieldLayouts: z.array(z.string()).optional(),
     robotPose: RobotPoseSchema.nullable().optional(),
     lastContributingCameraId: z.string().nullable().optional(),
 });
@@ -295,6 +298,7 @@ export const ClientMessageDraftSchema = z.discriminatedUnion("type", [
         settings: z.object({
             keepRadioEnabled: z.boolean().optional(),
             robotSerialPort: z.string().optional(),
+            fieldLayout: z.string().optional(),
         }),
     }),
     z.object({

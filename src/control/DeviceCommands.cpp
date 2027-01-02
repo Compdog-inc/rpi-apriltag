@@ -86,6 +86,7 @@ DeviceMaintenanceAction DeviceController::processCommands(
             case ClientMessageType::UPDATE_GLOBAL_SETTINGS: {
                 const auto& settings = message.payload.at("settings");
                 globalSettings->import(settings);
+                syncFieldLayout();
                 message.respond(true);
                 webSocket.broadcastState(snapshot());
             } break;

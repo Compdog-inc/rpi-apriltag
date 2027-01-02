@@ -4,6 +4,7 @@
 #include <mutex>
 #include <stdexcept>
 
+#include "apriltag/FieldLayoutNames.h"
 #include "control/SerialPort.h"
 #include "logger.h"
 
@@ -29,13 +30,28 @@ GlobalSettings::GlobalSettings(std::filesystem::path path) : path(std::move(path
                 throw std::invalid_argument("Invalid robot serial port");
             robotPort = value.at("robotSerialPort").get<std::string>();
         }
+        if (value.contains("fieldLayout")) {
+            if (!value.at("fieldLayout").is_string())
+                throw std::invalid_argument("Invalid field layout");
+            const auto name = value.at("fieldLayout").get<std::string>();
+            if (name != field_layout::field2027Override)
+                throw std::invalid_argument("Unknown field layout");
+            fieldLayoutName = name;
+        }
     } catch (const std::exception& error) {
         Logger::get("GlobalSettings")->error("Unable to load global settings: {}", error.what());
     }
 }
 
 nlohmann::json GlobalSettings::json() const {
-    return {{"keepRadioEnabled", keepRadioEnabled()}, {"robotSerialPort", robotSerialPort()}};
+    return {{"keepRadioEnabled", keepRadioEnabled()},
+            {"robotSerialPort", robotSerialPort()},
+            {"fieldLayout", fieldLayout()}};
+}
+
+std::string GlobalSettings::fieldLayout() const {
+    std::lock_guard lock(settingsMutex);
+    return fieldLayoutName;
 }
 
 std::string GlobalSettings::robotSerialPort() const {
@@ -56,6 +72,20 @@ void GlobalSettings::import(const nlohmann::json& value) {
         const auto port = value.at("robotSerialPort").get<std::string>();
         setRobotSerialPort(port);
     }
+    if (value.contains("fieldLayout")) {
+        if (!value.at("fieldLayout").is_string())
+            throw std::invalid_argument("fieldLayout must be a string");
+        setFieldLayout(value.at("fieldLayout").get<std::string>());
+    }
+}
+
+void GlobalSettings::setFieldLayout(const std::string& value) {
+    if (value != field_layout::field2027Override)
+        throw std::invalid_argument("Unknown field layout");
+    std::lock_guard lock(settingsMutex);
+    if (fieldLayoutName == value) return;
+    fieldLayoutName = value;
+    persistence.mark();
 }
 
 void GlobalSettings::setKeepRadioEnabled(bool value) {
@@ -80,6 +110,7 @@ void GlobalSettings::reset() {
     if (error) throw std::runtime_error("Unable to remove global settings: " + error.message());
     keepRadio = true;
     robotPort.clear();
+    fieldLayoutName = field_layout::field2027Override;
     persistence.clear();
 }
 
@@ -92,10 +123,16 @@ void GlobalSettings::flush() {
 
 void GlobalSettings::flushIfDue() {
     bool due;
-    { std::lock_guard lock(settingsMutex); due = persistence.due(); }
+    {
+        std::lock_guard lock(settingsMutex);
+        due = persistence.due();
+    }
     if (due) {
-        try { flush(); }
-        catch (const std::exception& error) { Logger::get("GlobalSettings")->error("{}", error.what()); }
+        try {
+            flush();
+        } catch (const std::exception& error) {
+            Logger::get("GlobalSettings")->error("{}", error.what());
+        }
     }
 }
 
@@ -105,7 +142,8 @@ void GlobalSettings::save() {
     {
         std::ofstream file(temporary, std::ios::trunc);
         if (!file || !(file << nlohmann::json{{"keepRadioEnabled", keepRadio.load()},
-                                              {"robotSerialPort", robotPort}}
+                                              {"robotSerialPort", robotPort},
+                                              {"fieldLayout", fieldLayoutName}}
                                    .dump(2)))
             throw std::runtime_error("Unable to save global settings");
         file.flush();

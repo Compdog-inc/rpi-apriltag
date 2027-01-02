@@ -105,7 +105,7 @@ TrackedRobotPose RobotPoseTracker::update(const std::string& cameraId,
         if (const auto filtered = filter.poseAt(timestamp)) {
             auto measurement = *result.raw;
             measurement.pose = *filtered;
-            pendingMeasurement = RobotPoseMeasurement{timestamp, std::move(measurement), cameraId};
+            pendingMeasurement = RobotPoseMeasurement{timestamp, std::move(measurement), cameraId, result.raw->pose};
         }
     }
     matcher.commit(std::move(match));

@@ -44,6 +44,7 @@ private:
     void ensurePipeline(const std::string& id);
     void persist() const;
     void flushPreferences() const;
+    void syncFieldLayout();
     void resetSettings();
     std::vector<uint8_t> exportArchive() const;
     void importArchive(const std::vector<uint8_t>& archive);

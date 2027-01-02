@@ -19,11 +19,15 @@ Keep radio enabled defaults to **on** and overrides the GPIO kill switch. Turn i
 
 View Logs opens a live, paged viewer with search and level filters. Download Logs downloads the current file; both show page progress.
 
-Import and Export Settings exchange a ZIP containing `cameras.json`, `robot.json` and `global.json`. Missing files preserve existing settings. Factory Reset removes camera and robot serial settings and restores global defaults, including Keep radio enabled; it does not delete logs.
+Import and Export Settings exchange a ZIP containing `cameras.json` and `global.json`; the robot serial port is stored with global settings. Missing files preserve existing settings. Factory Reset removes camera and robot serial settings and restores global defaults, including Keep radio enabled; it does not delete logs.
 
 ## Robot serial connection
 
 Select a discovered Linux device or Windows COM port. The UI shows connection, robot time, recent pose availability and external pose mode. The selected port remains saved when unplugged.
+
+## Field layout
+
+The Field layout dropdown selects the field used for tag positions and robot pose. The available option is currently **Override 2027**. The selected name is saved in global settings.
 
 ## Radio safety in practice
 

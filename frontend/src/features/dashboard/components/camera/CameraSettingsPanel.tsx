@@ -140,6 +140,17 @@ export function CameraSettingsPanel() {
                             )
                         }
                     />
+                    <RangeSetting
+                        label="Contrast"
+                        value={state.selectedCamera.cameraSettings.contrast}
+                        min={0}
+                        max={7}
+                        step={0.1}
+                        disabled={!state.connected || !state.selectedCamera.active}
+                        format={(value) => value.toFixed(1)}
+                        onChange={(value) => state.selectedCamera?.active &&
+                            state.updateCameraSettings(state.selectedCamera.id, { contrast: value })}
+                    />
                     <SettingRow label="Backlight compensation">
                         <select
                             aria-label="Backlight compensation"

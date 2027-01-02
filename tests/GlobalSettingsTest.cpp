@@ -20,6 +20,8 @@ int main() {
         "global.json";
     GlobalSettings settings(path);
     assert(settings.keepRadioEnabled());
+    assert(settings.fieldLayout() == "Override 2027");
+    settings.setFieldLayout("Override 2027");
     settings.setKeepRadioEnabled(false);
     const std::string port =
 #ifdef _WIN32

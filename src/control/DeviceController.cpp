@@ -26,7 +26,7 @@ DeviceController::DeviceController(CameraPreferencesMap preferences,
                                     : std::make_shared<GlobalSettings>(
                                           this->configFile.parent_path() / "global.json")),
       robotLink(this->globalSettings),
-      fieldLayout(ApriltagFieldLayout::create2027OverrideFieldLayout()),
+      fieldLayout(ApriltagFieldLayout::createFieldLayout(this->globalSettings->fieldLayout())),
       fieldTags(nlohmann::json::array()) {
     for (const ApriltagFieldPosition& tag : fieldLayout.getAllTags()) {
         fieldTags.push_back({
@@ -49,7 +49,7 @@ void DeviceController::ensurePipeline(const std::string& id) {
     if (!saved.device.active || pipelines.find(id) != pipelines.end()) return;
     CameraSettings settings = camera_preferences::makeCameraSettings(saved);
     saved.cameraSettings = settings;
-    auto pipeline = std::make_shared<CameraPipeline>(saved, stream, poseTracker);
+    auto pipeline = std::make_shared<CameraPipeline>(saved, stream, poseTracker, fieldLayout);
     saved.detectionSettings.enablePoseEstimation =
         saved.detectionSettings.enablePoseEstimation && saved.calibrations.size() > 0;
     pipeline->setDetectionSettings(saved.detectionSettings);
@@ -62,6 +62,18 @@ void DeviceController::ensurePipeline(const std::string& id) {
 
 void DeviceController::persist() const {
     preferencesPersistence.mark();
+}
+
+void DeviceController::syncFieldLayout() {
+    const auto name = globalSettings->fieldLayout();
+    if (fieldLayout.getName() == name) return;
+    fieldLayout = ApriltagFieldLayout::createFieldLayout(name);
+    fieldTags = nlohmann::json::array();
+    for (const auto& tag : fieldLayout.getAllTags())
+        fieldTags.push_back({{"id", tag.id}, {"discriminator", tag.discriminator},
+                             {"pose", camera_preferences::poseToJson(tag.pose)}});
+    for (auto& [id, pipeline] : pipelines)
+        dynamic_cast<CameraPipeline&>(*pipeline).setFieldLayout(fieldLayout);
 }
 
 void DeviceController::flushPreferences() const {
@@ -79,6 +91,7 @@ nlohmann::json DeviceController::snapshot() const {
     state["availableRobotSerialPorts"] = serialDevices;
     state["robotConnection"] = robot;
     state["keepRadioEnabled"] = globalSettings->keepRadioEnabled();
+    state["availableFieldLayouts"] = ApriltagFieldLayout::availableFieldLayouts();
     return state;
 }
 

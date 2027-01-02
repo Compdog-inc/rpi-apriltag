@@ -9,6 +9,7 @@
 #include <unordered_set>
 
 #include "apriltag/ApriltagPoseEstimate.h"
+#include "apriltag/ApriltagFieldLayout.h"
 #include "control/CameraPreferences.h"
 #include "math/geometry/Transform3d.h"
 #include "mjpeg/MJPEGWriter.h"
@@ -23,7 +24,8 @@ struct CameraDetectionUpdate;
 
 class CameraPipeline final : public Pipeline {
 public:
-    CameraPipeline(CameraData camera, MJPEGWriter& stream, RobotPoseTracker& poseTracker);
+    CameraPipeline(CameraData camera, MJPEGWriter& stream, RobotPoseTracker& poseTracker,
+                   ApriltagFieldLayout layout = ApriltagFieldLayout::create2027OverrideFieldLayout());
     ~CameraPipeline() override;
 
     const std::string& getId() const override {
@@ -35,6 +37,7 @@ public:
 
     void updateDevice(CameraDevice device);
     void setDisplayName(std::string name);
+    void setFieldLayout(ApriltagFieldLayout layout);
     CameraSettings getCameraSettings() const;
     void setCameraSettings(CameraSettings settings);
     void setRobotToCamera(Transform3d robotToCamera);
@@ -80,4 +83,5 @@ private:
     CameraData settings;
     std::jthread worker;
     nlohmann::json lastSnapshot;
+    ApriltagFieldLayout fieldLayout;
 };

@@ -18,6 +18,7 @@ Duplicate camera names remain separate selectable entries. Rename changes only t
 - Capture mode sets resolution, format and advertised frame rate.
 - Exposure, brightness, gain and backlight compensation use discovered hardware ranges when available. Ranges are saved for offline use.
 - Auto exposure is reapplied after the first frame. Manual exposure is disabled while auto exposure is enabled.
+- Contrast is a software control below camera gain. Its neutral value is 1.0; lower values move pixels toward middle gray (0 produces a flat mid-gray frame), and higher values increase the difference from middle gray. It adjusts the frame before detection and is also visible in the processed stream.
 
 ## Stream controls
 

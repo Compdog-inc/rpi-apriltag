@@ -53,6 +53,7 @@ nlohmann::json CameraPipeline::makeSnapshot(bool connected, int width, int heigh
           {"exposure", settings.cameraSettings.exposure},
           {"brightness", settings.cameraSettings.brightness},
           {"gain", settings.cameraSettings.gain},
+          {"contrast", settings.cameraSettings.contrast},
           {"backlightCompensation",
            static_cast<uint8_t>(settings.cameraSettings.backlightCompensation)},
           {"streamOrientation", settings.cameraSettings.streamOrientation},

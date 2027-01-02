@@ -66,6 +66,7 @@ namespace camera_preferences {
                 {"exposure", settings.exposure},
                 {"brightness", settings.brightness},
                 {"gain", settings.gain},
+                {"contrast", settings.contrast},
                 {"backlightCompensation", static_cast<int>(settings.backlightCompensation)},
                 {"streamOrientation", static_cast<int>(settings.streamOrientation)},
                 {"streamResolutionDivisor", settings.streamResolutionDivisor},
@@ -333,6 +334,7 @@ namespace camera_preferences {
         value.gain =
             readInteger(settings, "gain", value.gain, ranges.gain ? ranges.gain->minimum : -32768,
                         ranges.gain ? ranges.gain->maximum : 32767);
+        value.contrast = readNumber(settings, "contrast", value.contrast, 0.0, 7.0);
         value.backlightCompensation = static_cast<BacklightCompensation>(readInteger(
             settings, "backlightCompensation", static_cast<int>(value.backlightCompensation),
             ranges.backlightCompensation ? ranges.backlightCompensation->minimum : 0,

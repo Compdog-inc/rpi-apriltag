@@ -42,6 +42,9 @@ export default function SettingsPage() {
         robotSettings,
         robotSerialPort,
         availableRobotSerialPorts,
+        fieldLayout,
+        availableFieldLayouts,
+        setFieldLayout,
     } = useWorkspaceStore(
         useShallow((store) => {
             return {
@@ -52,6 +55,9 @@ export default function SettingsPage() {
                 keepRadioEnabled: store.keepRadioEnabled,
                 robotSerialPort: store.robotSerialPort,
                 availableRobotSerialPorts: store.availableRobotSerialPorts,
+                fieldLayout: store.fieldLayout,
+                availableFieldLayouts: store.availableFieldLayouts,
+                setFieldLayout: store.setFieldLayout,
                 setKeepRadioEnabled: store.setKeepRadioEnabled,
                 restartSoftware: store.restartSoftware,
                 rebootDevice: store.rebootDevice,
@@ -515,6 +521,13 @@ export default function SettingsPage() {
             >
                 {state ? (
                     <div className={styles.settingsList}>
+                        <SettingRow label="Field layout" description="Select the field used for tag locations and robot pose.">
+                            <select aria-label="Field layout" value={fieldLayout.name} disabled={!connected}
+                                onChange={(event) => void setFieldLayout(event.currentTarget.value)}>
+                                {!fieldLayout.name && <option value="">Select a field layout</option>}
+                                {availableFieldLayouts.map((name) => <option key={name} value={name}>{name}</option>)}
+                            </select>
+                        </SettingRow>
                         <SettingRow
                             label="Keep radio enabled"
                             description="Overrides the GPIO kill switch. Make sure to disable before competition."

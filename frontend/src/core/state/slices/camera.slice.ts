@@ -36,6 +36,7 @@ export interface CameraSettings {
     exposure: number;
     brightness: number;
     gain: number;
+    contrast: number;
     backlightCompensation: number;
     streamOrientation: StreamOrientation;
     streamResolutionDivisor: number;

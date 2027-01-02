@@ -86,7 +86,7 @@ nlohmann::json makeDeviceState(const CameraPreferencesMap& preferences,
         {"robotPose", std::move(robotPose)},
         {"lastContributingCameraId", std::move(lastCamera)},
         {"fieldLayout",
-         {{"tags", fieldTags}, {"tagSizeMeters", fieldLayout.getTagSize().to<double>()}}},
+         {{"name", fieldLayout.getName()}, {"tags", fieldTags}, {"tagSizeMeters", fieldLayout.getTagSize().to<double>()}}},
         {"deviceMetrics",
          {
              {"cpuUsagePercent", systemTelemetry.cpuUsagePercent

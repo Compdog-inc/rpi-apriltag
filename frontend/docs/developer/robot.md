@@ -14,7 +14,7 @@ order: 7
 ```text
 [0, sequence, t0]
 [1, sequence, t0, t1, t2]
-[2, timestamp, x, y, yaw, averageTagDistance]
+[2, timestamp, x, y, yaw, averageTagDistance, rawX, rawY, rawYaw]
 [3, timestamp, x, y, yaw, forwardVelocity, leftVelocity, angularVelocity]
 [4, mode]
 ```
@@ -22,6 +22,7 @@ order: 7
 ## Clock and feedback
 
 GoatVision synchronizes clocks using round-trip time and converts capture timestamps to robot time. The robot returns its filtered pose and robot-relative velocities.
+Vision messages include both the filtered planar pose and the raw planar pose from the same contributing camera and frame.
 
 `INTERNAL_ONLY` ignores feedback; `FILTERED` fuses it; `EXTERNAL_ONLY` anchors pose and replays later motion. Distance-heading trig requires recent feedback. Pose messages are sent only when the contributing camera’s latest frame still contains tags.
 

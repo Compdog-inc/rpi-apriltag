@@ -31,6 +31,11 @@ test("protocol validates request/response correlation and state telemetry indepe
     assert.equal(protocol.ClientMessageSchema.safeParse({ type: C.UPDATE_CAMERA_SETTINGS, cameraId: "camera", settings: { exposure: "bad" }, id }).success, false);
     assert.equal(protocol.ClientMessageSchema.parse({ type: C.UPDATE_GLOBAL_SETTINGS, settings: { robotSerialPort: "COM3" }, id }).settings.robotSerialPort, "COM3");
     assert.equal(protocol.ClientMessageType.SET_ROBOT_SERIAL_PORT, undefined);
+    assert.equal(protocol.FieldLayoutSchema.parse({ name: "Override 2027", tags: [], tagSizeMeters: 0.018 }).name, "Override 2027");
+    assert.equal(protocol.ClientMessageSchema.parse({ type: C.UPDATE_GLOBAL_SETTINGS, settings: { fieldLayout: "Override 2027" }, id }).settings.fieldLayout, "Override 2027");
+    assert.equal(protocol.ClientMessageSchema.parse({ type: C.UPDATE_CAMERA_SETTINGS, cameraId: "camera", settings: { contrast: 1.5 }, id }).settings.contrast, 1.5);
+    assert.equal(protocol.ClientMessageSchema.parse({ type: C.UPDATE_CAMERA_SETTINGS, cameraId: "camera", settings: { contrast: 7 }, id }).settings.contrast, 7);
+    assert.equal(protocol.ClientMessageSchema.safeParse({ type: C.UPDATE_CAMERA_SETTINGS, cameraId: "camera", settings: { contrast: 7.1 }, id }).success, false);
     assert.equal(protocol.ServerMessageSchema.parse({ type: S.LOG_PAGE, id, generation: "", reset: false, lines: [], cursor: 0, end: 0, hasMore: false, totalPages: 0 }).requestId, undefined);
 });
 

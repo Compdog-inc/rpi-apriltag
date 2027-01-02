@@ -52,6 +52,7 @@ void CameraPipeline::runCameraSession(CameraData& desired, std::stop_token stopT
             latestCamera.exposure != desired.cameraSettings.exposure ||
             latestCamera.brightness != desired.cameraSettings.brightness ||
             latestCamera.gain != desired.cameraSettings.gain ||
+            latestCamera.contrast != desired.cameraSettings.contrast ||
             latestCamera.backlightCompensation != desired.cameraSettings.backlightCompensation;
         if (cameraChanged) {
             if (!calibratedCamera.setCameraSettings(latestCamera)) {
@@ -111,12 +112,17 @@ void CameraPipeline::runCameraSession(CameraData& desired, std::stop_token stopT
         }
 
         std::lock_guard lock(mutex);
+        if (fieldLayout.getName() != this->fieldLayout.getName()) break;
         lastSnapshot = makeSnapshot(true, calibratedCamera.getWidth(), calibratedCamera.getHeight(),
                                     state.fps, latencyMs, state.framesProcessed, state.targets,
                                     state.robotPose, state.rawRobotPose);
     }
 
     if (!stopToken.stop_requested()) {
+        {
+            std::lock_guard lock(mutex);
+            if (fieldLayout.getName() != this->fieldLayout.getName()) return;
+        }
         stream.setDisconnected(desired.device.id, desired.device.name);
         publishDisconnected(state);
     }

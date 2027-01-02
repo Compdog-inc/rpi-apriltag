@@ -78,8 +78,9 @@ bool RobotLink::queue(const nlohmann::json& message) {
 nlohmann::json RobotLink::visionMessage(const RobotPoseMeasurement& measurement,
                                         int64_t robotTimestamp) {
     const auto pose = pose_math::components(measurement.estimate.pose);
+    const auto raw = pose_math::components(measurement.rawPose);
     return nlohmann::json::array({2, robotTimestamp, pose[0], pose[1], pose[5],
-                                  measurement.estimate.averageTagDistance.value()});
+                                  measurement.estimate.averageTagDistance.value(), raw[0], raw[1], raw[5]});
 }
 
 void RobotLink::warnInvalid(const char* reason, Clock::time_point now) {

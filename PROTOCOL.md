@@ -60,7 +60,7 @@ timestamp error. Asymmetric serial latency cannot be measured by this exchange.
 ## Vision pose: GoatVision to robot
 
 ```
-[2, timestamp, x, y, yaw, averageTagDistance]
+[2, timestamp, x, y, yaw, averageTagDistance, rawX, rawY, rawYaw]
 ```
 
 The timestamp is the contributing camera frame's capture time converted to
@@ -71,6 +71,8 @@ mean camera-to-tag distance of the tags used in that estimate. GoatVision
 sends the latest accepted filtered measurement only if its camera's latest
 frame still contains the contributing tags, and only while clocks are
 synchronized. Old camera frames and pending measurements are discarded.
+`rawX`, `rawY`, and `rawYaw` are the unfiltered planar pose from the same
+contributing camera and capture frame, in the same field coordinate system.
 
 ## External pose mode: robot to GoatVision
 

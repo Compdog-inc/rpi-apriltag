@@ -12,6 +12,7 @@ export interface Tag3d {
 }
 
 export interface FieldLayout {
+    name: string;
     tags: Tag3d[];
     tagSizeMeters: number;
 }
@@ -20,11 +21,13 @@ export interface GlobalSettingsSlice {
     keepRadioEnabled: boolean;
     robotSerialPort: string;
     availableRobotSerialPorts: string[];
+    availableFieldLayouts: string[];
     fieldLayout: FieldLayout;
     setKeepRadioEnabled: (keep: boolean) => Promise<boolean>;
     requestSettingsExport: () => Promise<Uint8Array | null>;
     requestSettingsImport: (archive: Uint8Array) => Promise<boolean>;
     setRobotSerialPort: (port: string) => Promise<boolean>;
+    setFieldLayout: (name: string) => Promise<boolean>;
 }
 
 export const createGlobalSettingsSlice =
@@ -40,7 +43,9 @@ export const createGlobalSettingsSlice =
         keepRadioEnabled: false,
         robotSerialPort: "",
         availableRobotSerialPorts: [],
+        availableFieldLayouts: [],
         fieldLayout: {
+            name: "",
             tags: [],
             tagSizeMeters: 0,
         },
@@ -59,6 +64,10 @@ export const createGlobalSettingsSlice =
         setRobotSerialPort: async (port) => {
             const response = await ws.sendAsync({ type: ClientMessageType.UPDATE_GLOBAL_SETTINGS, settings: { robotSerialPort: port } });
             if (response.success) set((state) => { state.robotSerialPort = port; });
+            return response.success;
+        },
+        setFieldLayout: async (name) => {
+            const response = await ws.sendAsync({ type: ClientMessageType.UPDATE_GLOBAL_SETTINGS, settings: { fieldLayout: name } });
             return response.success;
         },
     });

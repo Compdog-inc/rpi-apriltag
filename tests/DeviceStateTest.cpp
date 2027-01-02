@@ -119,6 +119,7 @@ int main() {
     const auto empty = makeDeviceState({}, {}, {}, layout, nlohmann::json::array(), now);
     assert(empty["availableCameras"].empty());
     assert(empty["fieldLayout"]["tags"].empty());
+    assert(empty["fieldLayout"]["name"] == "Override 2027");
 
     PipelineMap pipelines{{"b", std::make_shared<TestPipeline>()}};
     const auto state =
