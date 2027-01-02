@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <mutex>
 #include <opencv2/opencv.hpp>
 #include <optional>
 #include <string>
@@ -101,6 +102,8 @@ private:
         cv::VideoCapture cap;
         CameraFrameGrabber frames;
         std::thread worker;
+        std::mutex frameMutex;
+        cv::Mat frame;
     };
     void start();
     bool stop();
@@ -115,8 +118,5 @@ private:
     uint16_t height;
 
     bool retrieved = false;
-    bool initialSettingsApplied = false;
-    bool initialSettingsWarned = false;
-
     std::shared_ptr<spdlog::logger> logger = Logger::get("Camera");
 };

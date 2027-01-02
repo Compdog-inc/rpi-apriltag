@@ -1,6 +1,8 @@
 #include <atomic>
 #include <cassert>
 #include <chrono>
+#include <condition_variable>
+#include <mutex>
 #include <thread>
 
 #include "device/CameraFrameGrabber.h"
@@ -8,6 +10,36 @@
 using namespace std::chrono_literals;
 
 int main() {
+    {
+        CameraFrameGrabber frames;
+        std::mutex mutex;
+        std::condition_variable published;
+        int sequence = 0;
+        int visible = 0;
+        std::thread worker([&] {
+            int pending = 0;
+            frames.run([&] {
+                std::this_thread::sleep_for(150ms);
+                pending = ++sequence;
+                return true;
+            }, [&] {
+                std::lock_guard lock(mutex);
+                visible = pending;
+                published.notify_all();
+            });
+        });
+        const auto first = frames.getNewFrame(1500ms, [] { return true; });
+        assert(first && first->sequence == 1 && first->grabMs >= 100);
+        {
+            std::unique_lock lock(mutex);
+            assert(published.wait_for(lock, 1500ms, [&] { return visible == 2; }));
+        }
+        const auto start = std::chrono::steady_clock::now();
+        const auto second = frames.getNewFrame(5ms, [] { return true; });
+        assert(second && second->sequence == 2);
+        assert(std::chrono::steady_clock::now() - start < 75ms);
+        assert(frames.stop(worker));
+    }
     {
         CameraFrameGrabber frames;
         std::atomic_int grabs{0}, retrieves{0};

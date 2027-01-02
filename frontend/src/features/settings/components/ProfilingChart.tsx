@@ -2,7 +2,7 @@ import type { DeviceMetrics } from "@/core/state/slices/deviceStatus.slice";
 import styles from "./SettingsPage.module.css";
 
 const stages = [
-    { key: "capture", label: "Camera wait / retrieve", color: "#60a5fa" },
+    { key: "capture", label: "Camera wait / copy", color: "#60a5fa" },
     { key: "detection", label: "Detection", color: "#a78bfa" },
     { key: "pose", label: "Pose / tracking / drawing", color: "#f472b6" },
     { key: "stream", label: "Stream processing", color: "#fbbf24" },
@@ -35,10 +35,10 @@ export function ProfilingChart({ profiling }: { profiling?: DeviceMetrics["profi
                 ))}
             </div>
             <div className={styles.profilingParallel}>
-                <span>Hardware camera grab (parallel)</span>
+                <span>Hardware frame grab / wait (parallel)</span>
                 <strong>{profiling ? `${profiling.grab.toFixed(2)} ms` : "—"}</strong>
             </div>
-            <p>Average per frame across active cameras since the last update. Camera wait includes retrieval. Hardware grabbing overlaps the pipeline and is excluded from the total; server work also overlaps but is included for visibility.</p>
+            <p>Average per frame across active cameras since the last update. Hardware grabbing includes backend frame retrieval and waiting; it overlaps the pipeline and is excluded from the total. Server work also overlaps but is included for visibility.</p>
         </section>
     );
 }

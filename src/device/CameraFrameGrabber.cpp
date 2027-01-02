@@ -11,7 +11,7 @@ void CameraFrameGrabber::reset() {
     grabMs = 0.0;
 }
 
-void CameraFrameGrabber::run(const Grab& grab) {
+void CameraFrameGrabber::run(const Grab& grab, const Publish& publish) {
     struct Completion {
         CameraFrameGrabber& owner;
         ~Completion() {
@@ -28,15 +28,12 @@ void CameraFrameGrabber::run(const Grab& grab) {
         bool success = false;
         double elapsed = 0.0;
         {
-            std::lock_guard lock(captureMutex);
-            {
-                std::lock_guard state(mutex);
-                if (stopping) return;
-            }
-            const auto start = Clock::now();
-            success = grab();
-            elapsed = std::chrono::duration<double, std::milli>(Clock::now() - start).count();
+            std::lock_guard state(mutex);
+            if (stopping) return;
         }
+        const auto start = Clock::now();
+        success = grab();
+        elapsed = std::chrono::duration<double, std::milli>(Clock::now() - start).count();
         {
             std::lock_guard lock(mutex);
             if (stopping) return;
@@ -46,6 +43,7 @@ void CameraFrameGrabber::run(const Grab& grab) {
                 handoff.notify_all();
                 return;
             }
+            if (publish) publish();
             timestamp = Clock::now();
             grabMs = elapsed;
             ++latest;
@@ -71,17 +69,6 @@ std::optional<CameraFrame> CameraFrameGrabber::getNewFrame(std::chrono::millisec
         handoff.notify_all();
         return std::nullopt;
     }
-    lock.unlock();
-
-    std::unique_lock capture(captureMutex, std::defer_lock);
-    const auto captureDeadline = std::max(deadline, Clock::now() + std::chrono::milliseconds(100));
-    if (!capture.try_lock_until(captureDeadline)) {
-        lock.lock();
-        waiting = false;
-        handoff.notify_all();
-        return std::nullopt;
-    }
-    lock.lock();
     if (stopping || failed || latest == delivered) {
         waiting = false;
         handoff.notify_all();

@@ -18,8 +18,9 @@ public:
     using Clock = std::chrono::steady_clock;
     using Grab = std::function<bool()>;
     using Retrieve = std::function<bool()>;
+    using Publish = std::function<void()>;
 
-    void run(const Grab& grab);
+    void run(const Grab& grab, const Publish& publish = {});
     std::optional<CameraFrame> getNewFrame(std::chrono::milliseconds timeout,
                                            const Retrieve& retrieve);
     bool stop(std::thread& worker);
@@ -27,7 +28,6 @@ public:
 
 private:
     std::mutex mutex;
-    std::timed_mutex captureMutex;
     std::condition_variable changed;
     std::condition_variable handoff;
     std::condition_variable finished;

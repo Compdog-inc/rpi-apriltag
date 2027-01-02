@@ -11,7 +11,7 @@ order: 3
 
 Settings shows version, platform, hardware, IP, uptime and disk usage. CPU, memory, temperature and network metrics retain a 60-second history. Unavailable sensors are displayed as unavailable.
 
-The Device Metrics panel also shows pipeline timing averaged per frame across active cameras since the last one-second state update. The stacked chart breaks down camera waiting and retrieval, detection, pose/tracking, stream processing, MJPEG server work, replay recording, WebSocket work, and other pipeline overhead. Hardware camera grabbing is shown separately because it runs in parallel; server work also overlaps the camera pipeline but is included in the displayed total for visibility. The frame count indicates when no new camera frames were processed.
+The Device Metrics panel also shows pipeline timing averaged per frame across active cameras since the last one-second state update. The stacked chart breaks down camera waiting and frame copying, detection, pose/tracking, stream processing, MJPEG server work, replay recording, WebSocket work, and other pipeline overhead. Hardware frame grabbing is shown separately because it runs in parallel and includes the backend wait for a fresh frame; server work also overlaps the camera pipeline but is included in the displayed total for visibility. The frame count indicates when no new camera frames were processed.
 
 ## Radio and competition
 

@@ -72,13 +72,27 @@ void Camera::start() {
     if (!capture || !capture->cap.isOpened()) return;
     auto state = capture;
     state->frames.reset();
-    initialSettingsApplied = false;
-    initialSettingsWarned = false;
-    state->worker = std::thread([state, logger = logger] {
-        state->frames.run([state, logger] {
+    const auto autoExposure = settings.autoExposure;
+    const auto exposure = settings.exposure;
+    const auto cameraName = settings.device.name;
+    state->worker = std::thread([state, logger = logger, autoExposure, exposure, cameraName] {
+        bool initialSettingsApplied = false;
+        bool initialSettingsWarned = false;
+        cv::Mat pendingFrame;
+        state->frames.run([&] {
             for (int attempt = 0; attempt < 3; ++attempt) {
                 try {
-                    if (state->cap.grab()) return true;
+                    if (state->cap.grab()) {
+                        if (!state->cap.retrieve(pendingFrame) || pendingFrame.empty()) return false;
+                        if (!initialSettingsApplied) {
+                            initialSettingsApplied = platform::applyAutoExposure(state->cap, autoExposure, exposure);
+                            if (!initialSettingsApplied && !initialSettingsWarned) {
+                                logger->warn("Could not reapply auto exposure after the first frame for camera '{}'", cameraName);
+                                initialSettingsWarned = true;
+                            }
+                        }
+                        return true;
+                    }
                 } catch (const cv::Exception& error) {
                     logger->warn("Camera grab attempt {} failed: {}", attempt + 1, error.what());
                 }
@@ -86,6 +100,9 @@ void Camera::start() {
             }
             logger->error("Camera grab failed after three attempts");
             return false;
+        }, [&] {
+            std::lock_guard lock(state->frameMutex);
+            state->frame = std::move(pendingFrame);
         });
     });
 }
@@ -100,16 +117,6 @@ std::optional<CameraFrame> Camera::getNewFrame(std::chrono::milliseconds timeout
         retrieved = false;
         try {
             if (!retrieve()) return false;
-            if (!initialSettingsApplied) {
-                initialSettingsApplied = platform::applyAutoExposure(
-                    capture->cap, settings.autoExposure, settings.exposure);
-                if (!initialSettingsApplied && !initialSettingsWarned) {
-                    logger->warn(
-                        "Could not reapply auto exposure after the first frame for camera '{}'",
-                        settings.device.name);
-                    initialSettingsWarned = true;
-                }
-            }
             return true;
         } catch (const cv::Exception& error) {
             logger->error("Camera frame retrieval failed: {}", error.what());
@@ -120,19 +127,20 @@ std::optional<CameraFrame> Camera::getNewFrame(std::chrono::milliseconds timeout
 
 bool Camera::retrieve() {
     if (retrieved) return true;
-    auto& cap = capture->cap;
+    std::lock_guard lock(capture->frameMutex);
     switch (settings.getMode().encoding) {
     case CameraEncoding::GRAY:
-        retrieved = cap.retrieve(grayFrame);
-        retrieved = retrieved && !grayFrame.empty();
+        if (capture->frame.empty()) return false;
+        capture->frame.copyTo(grayFrame);
         break;
     case CameraEncoding::BGR:
-        retrieved = cap.retrieve(bgrFrame);
-        retrieved = retrieved && !bgrFrame.empty();
+        if (capture->frame.empty()) return false;
+        capture->frame.copyTo(bgrFrame);
         break;
     default:
         throw std::runtime_error("Unsupported camera encoding");
     }
+    retrieved = true;
     if (retrieved) {
         if (settings.getMode().encoding == CameraEncoding::GRAY)
             applyCameraContrast(grayFrame, settings.contrast);
