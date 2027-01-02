@@ -9,6 +9,7 @@ export function routeMessage(
         case ServerMessageType.STATE_UPDATE:
             store.setState((state) => {
                 if (message.availableCameras) {
+                    const selectedId = state.selectedCamera?.id;
                     state.availableCameras = message.availableCameras.map(
                         (camera) => {
                             const previous = state.availableCameras.find(
@@ -21,7 +22,7 @@ export function routeMessage(
                     );
                     state.selectedCamera =
                         state.availableCameras.find(
-                            (camera) => camera.id === state.selectedCamera?.id,
+                            (camera) => camera.id === selectedId,
                         ) ??
                         state.availableCameras.find(
                             (camera) => camera.active,

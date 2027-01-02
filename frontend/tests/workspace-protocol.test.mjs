@@ -48,6 +48,19 @@ test("router preserves selection and updates camera telemetry without replacing 
     assert.equal(state.availableCameras[0].currentFramerate, 10);
 });
 
+test("an automatically selected camera can subscribe without changing selection", async () => {
+    const requests = [];
+    const slice = load("core/state/slices/camera.slice.ts", { "@/core/websocket/protocol": protocol });
+    const camera = { id: "camera", name: "Camera", active: true };
+    const state = { availableCameras: [camera], selectedCamera: camera };
+    const store = slice.createCameraSlice({ sendAsync: async (request) => { requests.push(request); return { success: true }; } })((fn) => fn(state), () => state);
+    assert.equal(await store.setSelectedCamera("camera"), true);
+    assert.equal(await store.setSelectedCamera("camera"), true);
+    assert.equal(await store.setSelectedCamera(""), true);
+    assert.deepEqual(requests.map((request) => [request.type, request.cameraId]), [[C.SUBSCRIBE_CAMERA, "camera"], [C.SUBSCRIBE_CAMERA, "camera"], [C.SUBSCRIBE_CAMERA, ""]]);
+    assert.equal(state.selectedCamera, camera);
+});
+
 test("slider sends at most once per 100ms while dragging and flushes release immediately", () => {
     let now = 0;
     let callback;

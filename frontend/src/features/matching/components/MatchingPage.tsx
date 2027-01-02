@@ -14,21 +14,16 @@ import CameraStream from "@/shared/components/CameraStream";
 
 export default function MatchingPage() {
     const router = useRouter();
-    const {
-        cameras,
-        connected,
-        activateCamera,
-        deactivateCamera,
-        setSelectedCamera,
-    } = useWorkspaceStore(
-        useShallow((state) => ({
-            cameras: state.availableCameras,
-            connected: state.connectionStatus === ConnectionStatus.Connected,
-            activateCamera: state.activateCamera,
-            deactivateCamera: state.deactivateCamera,
-            setSelectedCamera: state.setSelectedCamera,
-        })),
-    );
+    const { cameras, connected, activateCamera, deactivateCamera } =
+        useWorkspaceStore(
+            useShallow((state) => ({
+                cameras: state.availableCameras,
+                connected:
+                    state.connectionStatus === ConnectionStatus.Connected,
+                activateCamera: state.activateCamera,
+                deactivateCamera: state.deactivateCamera,
+            })),
+        );
     const [pendingCameraId, setPendingCameraId] = useState<string | null>(null);
     const [actionError, setActionError] = useState<string | null>(null);
     const sortedCameras = [...cameras].sort(
@@ -123,7 +118,6 @@ export default function MatchingPage() {
                     type="button"
                     className={styles.detailsAction}
                     onClick={() => {
-                        void setSelectedCamera(camera.id);
                         router.push(
                             `/dashboard?camera=${encodeURIComponent(camera.id)}`,
                         );

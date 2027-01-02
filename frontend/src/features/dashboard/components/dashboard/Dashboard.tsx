@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import panelStyles from "@/shared/components/Panel.module.css";
 import dashboardLayoutStyles from "./DashboardLayout.module.css";
 import cameraHeaderStyles from "../camera/CameraHeader.module.css";
@@ -33,25 +33,35 @@ export default function Dashboard() {
     const requestedCamera = searchParams.get("camera");
     const { availableCameras, selectedCamera, connected, setSelectedCamera } =
         state;
-
+    const selectedCameraId = selectedCamera?.id;
+    const requestedId = availableCameras.find(
+        (camera) => camera.id === requestedCamera && camera.active,
+    )?.id;
+    const fallbackId = availableCameras.find((camera) => camera.active)?.id;
+    const cameraId =
+        requestedId ??
+        (selectedCamera?.active ? selectedCameraId : undefined) ??
+        fallbackId;
+    const subscribedCamera = useRef<string | null>(null);
     useEffect(() => {
-        if (!connected) return;
-        const camera =
-            availableCameras.find(
-                (camera) => camera.id === requestedCamera && camera.active,
-            ) ??
-            (selectedCamera?.active ? selectedCamera : undefined) ??
-            availableCameras.find((camera) => camera.active);
-        if (camera && camera.id !== selectedCamera?.id) {
-            void setSelectedCamera(camera.id);
+        if (!connected) {
+            subscribedCamera.current = null;
+            return;
         }
-    }, [
-        requestedCamera,
-        availableCameras,
-        selectedCamera,
-        connected,
-        setSelectedCamera,
-    ]);
+        if (!cameraId || subscribedCamera.current === cameraId) return;
+        subscribedCamera.current = cameraId;
+        void setSelectedCamera(cameraId);
+    }, [cameraId, connected, setSelectedCamera]);
+
+    useEffect(
+        () => () => {
+            if (subscribedCamera.current) {
+                subscribedCamera.current = null;
+                void setSelectedCamera("");
+            }
+        },
+        [setSelectedCamera],
+    );
 
     const [renamingCamera, setRenamingCamera] = useState<CameraState | null>(
         null,

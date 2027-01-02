@@ -182,17 +182,17 @@ export const createCameraSlice =
             return response.success;
         },
         setSelectedCamera: async (cameraId: string) => {
+            if (cameraId)
+                set((state) => {
+                    const selected = state.availableCameras.find(
+                        (camera) => camera.id === cameraId,
+                    );
+                    if (selected) state.selectedCamera = selected;
+                });
             const response = await ws.sendAsync({
                 type: ClientMessageType.SUBSCRIBE_CAMERA,
                 cameraId,
             });
-            if (response.success)
-                set((state) => {
-                    state.selectedCamera =
-                        get().availableCameras.find(
-                            (cam) => cam.id === cameraId,
-                        ) ?? null;
-                });
             return response.success;
         },
         updateCameraCalibration: async (
