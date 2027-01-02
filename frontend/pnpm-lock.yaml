@@ -191,6 +191,9 @@ importers:
       '@redux-devtools/extension':
         specifier: ^4.0.1
         version: 4.0.1(redux@5.0.1)
+      fflate:
+        specifier: ^0.8.4
+        version: 0.8.4
       gray-matter:
         specifier: ^4.0.3
         version: 4.0.3

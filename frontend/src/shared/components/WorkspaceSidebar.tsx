@@ -10,7 +10,7 @@ import { useWorkspaceStore } from "@/core/providers/WorkspaceStoreProvider";
 import { useShallow } from "zustand/react/shallow";
 import { ConnectionStatus } from "@/core/state/slices/connection.slice";
 
-type Tab = "dashboard" | "settings" | "matching" | "documentation";
+type Tab = "dashboard" | "settings" | "matching" | "replays" | "documentation";
 
 export const navigation: {
     id: Tab;
@@ -26,6 +26,7 @@ export const navigation: {
         label: "Camera matching",
         icon: "target",
     },
+    { id: "replays", href: "/replays", label: "Replays", icon: "replay" },
     {
         id: "documentation",
         href: "/documentation",

@@ -75,6 +75,10 @@ bool RobotLink::queue(const nlohmann::json& message) {
     return true;
 }
 
+void RobotLink::setReplayCallback(std::function<void(double)> callback) {
+    replayCallback = std::move(callback);
+}
+
 nlohmann::json RobotLink::visionMessage(const RobotPoseMeasurement& measurement,
                                         int64_t robotTimestamp) {
     const auto pose = pose_math::components(measurement.estimate.pose);
@@ -97,7 +101,14 @@ void RobotLink::processMessage(const nlohmann::json& message, RobotPoseTracker& 
         return;
     }
     const int64_t type = message[0].get<int64_t>();
-    if (type == 1 && message.size() == 5 && integer(message[1]) && integer(message[2]) &&
+    if (type == 5 && message.size() == 2 && message[1].is_number()) {
+        const double seconds = message[1].get<double>();
+        if (!std::isfinite(seconds) || seconds <= 0 || seconds > 3600) {
+            warnInvalid("invalid replay duration", now);
+            return;
+        }
+        if (replayCallback) replayCallback(seconds);
+    } else if (type == 1 && message.size() == 5 && integer(message[1]) && integer(message[2]) &&
         integer(message[3]) && integer(message[4])) {
         const int64_t sequence = message[1].get<int64_t>();
         const int64_t sent = message[2].get<int64_t>();

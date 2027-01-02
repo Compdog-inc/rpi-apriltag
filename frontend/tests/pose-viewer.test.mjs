@@ -235,6 +235,24 @@ test("field pole stays vertical at floor level under a tilted robot", () => {
     assert.ok(top.distanceTo(new THREE.Vector3(1.2, 0.4, 0.7)) < 1e-12);
 });
 
+test("replay field renders separate color-coded raw camera markers", () => {
+    const origin = { x: 0, y: 0, z: 0, roll: 0, pitch: 0, yaw: 0 };
+    const state = { scene: new THREE.Scene(), content: new THREE.Group(), atlas: new THREE.Texture(), fieldTexture: new THREE.Texture(), view: null, camera: new THREE.PerspectiveCamera(), controls: { target: new THREE.Vector3(), update() {} } };
+    const source = fs.readFileSync(new URL("../src/features/dashboard/components/pose/PoseViewer3DScene.ts", import.meta.url), "utf8");
+    const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
+    const sceneModule = {};
+    vm.runInNewContext(compiled, { exports: sceneModule, require: (name) => name === "three" ? THREE : name === "./circle21h7" ? { CIRCLE21H7_BORDER: 5, CIRCLE21H7_COUNT: 38, CIRCLE21H7_PIXELS: 13 } : require(name) });
+    sceneModule.updateScene(state, "Robot Pose in Field Space", [], { name: "Override 2027", tags: [], tagSizeMeters: 0.018 }, origin, null, null, undefined, [
+        { id: "a", pose: { ...origin, x: 1 }, color: "#ff0000" },
+        { id: "b", pose: { ...origin, y: 2 }, color: "#00ff00" },
+    ]);
+    const a = state.content.getObjectByName("raw-camera-a"), b = state.content.getObjectByName("raw-camera-b");
+    assert.equal(a.material.color.getHexString(), "ff0000");
+    assert.equal(b.material.color.getHexString(), "00ff00");
+    assert.equal(a.position.x, 1);
+    assert.equal(b.position.z, -2);
+});
+
 test("field renders raw and filtered poses independently with floor-snapped markers", () => {
     const robotPose = { x: 1.2, y: -0.7, z: 0.6, roll: 0.4, pitch: -0.3, yaw: 0.8 };
     const rawRobotPose = { x: -0.4, y: 0.9, z: -2, roll: -0.7, pitch: 0.4, yaw: 1 };

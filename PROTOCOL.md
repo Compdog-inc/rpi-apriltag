@@ -80,6 +80,17 @@ contributing camera and capture frame, in the same field coordinate system.
 [4, mode]
 ```
 
+## Replay recording: robot to GoatVision
+
+```
+[5, seconds]
+```
+
+`seconds` is a positive finite number, up to 3600. GoatVision saves the
+available trailing interval for every active camera. The recording can be
+requested without changing external pose mode. Replay files are stored in
+the `replay` folder next to the settings.
+
 The robot may send this at any time after synchronization and need only resend
 it when changing modes or after reconnection. Mode persists for that connection:
 

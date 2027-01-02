@@ -29,6 +29,8 @@ enum class ServerMessageType {
     CAMERA_TELEMETRY,
     LOG_PAGE,
     LOG_LIVE,
+    REPLAYS,
+    REPLAY_DATA,
 };
 
 enum class ClientMessageType {
@@ -50,6 +52,10 @@ enum class ClientMessageType {
     FACTORY_RESET,
     UPDATE_CAMERA_CALIBRATION,
     SET_ROBOT_TO_CAMERA,
+    LIST_REPLAYS,
+    RECORD_REPLAY,
+    GET_REPLAY,
+    DELETE_REPLAY,
 };
 
 class DeviceWebSocket {
@@ -74,6 +80,8 @@ public:
 
         void respond(bool success, const std::optional<std::string>& error = std::nullopt) const;
         void respondSuccessAndSend(const nlohmann::json& message) const;
+        void send(const nlohmann::json& message) const;
+        void respondReplay(const nlohmann::json& replay) const;
 
     private:
         friend class DeviceWebSocket;

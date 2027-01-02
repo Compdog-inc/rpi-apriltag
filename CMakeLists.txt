@@ -123,6 +123,13 @@ target_compile_options(settings_archive_test PRIVATE
     $<$<CXX_COMPILER_ID:MSVC>:/UNDEBUG>
     $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-UNDEBUG>
 )
+add_executable(replay_recorder_test EXCLUDE_FROM_ALL tests/ReplayRecorderTest.cpp src/control/ReplayRecorder.cpp)
+target_include_directories(replay_recorder_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_link_libraries(replay_recorder_test PRIVATE goatvision_miniz nlohmann_json::nlohmann_json ${OPENCV_MODULES_BUILD})
+target_compile_options(replay_recorder_test PRIVATE
+    $<$<CXX_COMPILER_ID:MSVC>:/UNDEBUG>
+    $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-UNDEBUG>
+)
 add_executable(log_service_test EXCLUDE_FROM_ALL tests/LogServiceTest.cpp src/control/LogService.cpp)
 target_include_directories(log_service_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_link_libraries(log_service_test PRIVATE nlohmann_json::nlohmann_json)

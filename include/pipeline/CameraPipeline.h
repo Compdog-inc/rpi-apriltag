@@ -4,6 +4,7 @@
 #include <mutex>
 #include <nlohmann/json.hpp>
 #include <optional>
+#include <memory>
 #include <string>
 #include <thread>
 #include <unordered_set>
@@ -21,6 +22,7 @@ class ApriltagPoseEstimator;
 class ApriltagFieldLayout;
 class RobotPoseTracker;
 struct CameraDetectionUpdate;
+class ReplayRecorder;
 
 class CameraPipeline final : public Pipeline {
 public:
@@ -44,6 +46,7 @@ public:
     void setCalibrations(std::unordered_set<CameraCalibration, CameraCalibrationHash> calibrations);
     ApriltagDetectorSettings getDetectionSettings() const;
     void setDetectionSettings(ApriltagDetectorSettings settings);
+    void setReplayRecorder(std::shared_ptr<ReplayRecorder> recorder);
 
 private:
     struct RunState {
@@ -84,4 +87,5 @@ private:
     std::jthread worker;
     nlohmann::json lastSnapshot;
     ApriltagFieldLayout fieldLayout;
+    std::shared_ptr<ReplayRecorder> replayRecorder;
 };

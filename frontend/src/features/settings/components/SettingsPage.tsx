@@ -45,6 +45,8 @@ export default function SettingsPage() {
         fieldLayout,
         availableFieldLayouts,
         setFieldLayout,
+        replayMemoryLimit,
+        setReplayMemoryLimit,
     } = useWorkspaceStore(
         useShallow((store) => {
             return {
@@ -58,6 +60,8 @@ export default function SettingsPage() {
                 fieldLayout: store.fieldLayout,
                 availableFieldLayouts: store.availableFieldLayouts,
                 setFieldLayout: store.setFieldLayout,
+                replayMemoryLimit: store.replayMemoryLimit,
+                setReplayMemoryLimit: store.setReplayMemoryLimit,
                 setKeepRadioEnabled: store.setKeepRadioEnabled,
                 restartSoftware: store.restartSoftware,
                 rebootDevice: store.rebootDevice,
@@ -521,6 +525,10 @@ export default function SettingsPage() {
             >
                 {state ? (
                     <div className={styles.settingsList}>
+                        <SettingRow label="Replay memory per camera" description="Maximum buffered replay memory per active camera (MB).">
+                            <input aria-label="Replay memory per camera" type="number" min={1} max={4096} value={replayMemoryLimit} disabled={!connected}
+                                onChange={(event) => { const value = event.currentTarget.valueAsNumber; if (Number.isFinite(value) && value >= 1 && value <= 4096) void setReplayMemoryLimit(value); }} />
+                        </SettingRow>
                         <SettingRow label="Field layout" description="Select the field used for tag locations and robot pose.">
                             <select aria-label="Field layout" value={fieldLayout.name} disabled={!connected}
                                 onChange={(event) => void setFieldLayout(event.currentTarget.value)}>

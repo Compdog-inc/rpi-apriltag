@@ -46,7 +46,7 @@ uWS::HttpResponse<SSL>* serveFile(uWS::HttpResponse<SSL>* res, uWS::HttpRequest*
         res->writeHeader("Content-Type", "image/x-icon");
     } else {
         const auto url = req->getUrl();
-        if (url == "/" || url == "/dashboard" || url == "/settings" || url == "/matching" ||
+        if (url == "/" || url == "/dashboard" || url == "/settings" || url == "/matching" || url == "/replays" ||
             url == "/documentation" || url.rfind("/documentation/", 0) == 0)
             res->writeHeader("Content-Type", "text/html");
         else

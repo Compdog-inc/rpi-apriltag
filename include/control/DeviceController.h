@@ -3,6 +3,7 @@
 #include <atomic>
 #include <chrono>
 #include <filesystem>
+#include <future>
 #include <memory>
 #include <string>
 #include <unordered_set>
@@ -14,6 +15,7 @@
 #include "control/GlobalSettings.h"
 #include "control/SettingsPersistence.h"
 #include "control/RobotLink.h"
+#include "control/ReplayRecorder.h"
 #include "pipeline/RobotPoseTracker.h"
 
 class MJPEGWriter;
@@ -45,6 +47,8 @@ private:
     void persist() const;
     void flushPreferences() const;
     void syncFieldLayout();
+    void pollReplayJobs();
+    void refreshReplayList();
     void resetSettings();
     std::vector<uint8_t> exportArchive() const;
     void importArchive(const std::vector<uint8_t>& archive);
@@ -74,4 +78,14 @@ private:
     ApriltagFieldLayout fieldLayout;
     nlohmann::json fieldTags;
     mutable SettingsPersistence preferencesPersistence;
+    std::shared_ptr<ReplayRecorder> replayRecorder;
+    mutable std::mutex replayStateMutex;
+    mutable nlohmann::json replayDeviceState = nullptr;
+    struct ReplayJob {
+        DeviceWebSocket::ClientMessage message;
+        std::future<nlohmann::json> result;
+    };
+    std::vector<ReplayJob> replayJobs;
+    std::vector<std::future<nlohmann::json>> robotReplayJobs;
+    nlohmann::json replayList = nlohmann::json::array();
 };

@@ -22,12 +22,14 @@ export interface GlobalSettingsSlice {
     robotSerialPort: string;
     availableRobotSerialPorts: string[];
     availableFieldLayouts: string[];
+    replayMemoryLimit: number;
     fieldLayout: FieldLayout;
     setKeepRadioEnabled: (keep: boolean) => Promise<boolean>;
     requestSettingsExport: () => Promise<Uint8Array | null>;
     requestSettingsImport: (archive: Uint8Array) => Promise<boolean>;
     setRobotSerialPort: (port: string) => Promise<boolean>;
     setFieldLayout: (name: string) => Promise<boolean>;
+    setReplayMemoryLimit: (mb: number) => Promise<boolean>;
 }
 
 export const createGlobalSettingsSlice =
@@ -44,6 +46,7 @@ export const createGlobalSettingsSlice =
         robotSerialPort: "",
         availableRobotSerialPorts: [],
         availableFieldLayouts: [],
+        replayMemoryLimit: 512,
         fieldLayout: {
             name: "",
             tags: [],
@@ -68,6 +71,11 @@ export const createGlobalSettingsSlice =
         },
         setFieldLayout: async (name) => {
             const response = await ws.sendAsync({ type: ClientMessageType.UPDATE_GLOBAL_SETTINGS, settings: { fieldLayout: name } });
+            return response.success;
+        },
+        setReplayMemoryLimit: async (mb) => {
+            const response = await ws.sendAsync({ type: ClientMessageType.UPDATE_GLOBAL_SETTINGS, settings: { replayMemoryLimit: mb } });
+            if (response.success) set((state) => { state.replayMemoryLimit = mb; });
             return response.success;
         },
     });

@@ -93,6 +93,7 @@ void DeviceController::applyImportedPreferences(const std::string& id, const Cam
         pipelines.erase(pipeline);
         stream.unregisterCamera(id);
     }
+    if (!saved.device.active) replayRecorder->deactivate(id);
 
     else if (saved.device.active && pipeline == pipelines.end())
         ensurePipeline(id);
@@ -146,6 +147,7 @@ void DeviceController::importArchive(const std::vector<uint8_t>& archive) {
     }
     if (files.contains("global.json")) {
         globalSettings->import(files.at("global.json"));
+        replayRecorder->setMemoryLimitMb(globalSettings->replayMemoryLimit());
         syncFieldLayout();
     }
 }

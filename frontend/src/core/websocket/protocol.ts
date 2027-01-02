@@ -146,6 +146,8 @@ export const StateSchema = z.object({
     robotSerialPort: z.string().optional(),
     availableRobotSerialPorts: z.array(z.string()).optional(),
     availableFieldLayouts: z.array(z.string()).optional(),
+    replayMemoryLimit: z.number().optional(),
+    replays: z.array(z.object({ name: z.string(), size: z.number(), createdAt: z.number() })).optional(),
     robotPose: RobotPoseSchema.nullable().optional(),
     lastContributingCameraId: z.string().nullable().optional(),
 });
@@ -189,6 +191,8 @@ export enum ServerMessageType {
     CAMERA_TELEMETRY,
     LOG_PAGE,
     LOG_LIVE,
+    REPLAYS,
+    REPLAY_DATA,
 }
 
 export const ServerMessageDraftSchema = z.discriminatedUnion("type", [
@@ -221,6 +225,8 @@ export const ServerMessageDraftSchema = z.discriminatedUnion("type", [
     }),
     LogPageSchema.extend({ type: z.literal(ServerMessageType.LOG_PAGE) }),
     LogLiveSchema.extend({ type: z.literal(ServerMessageType.LOG_LIVE) }),
+    z.object({ type: z.literal(ServerMessageType.REPLAYS), replays: z.array(z.object({ name: z.string(), size: z.number(), createdAt: z.number() })) }),
+    z.object({ type: z.literal(ServerMessageType.REPLAY_DATA), name: z.string(), index: z.number(), total: z.number(), data: bytes }),
 ]);
 
 export const ServerMessageSchema = withMessageId(ServerMessageDraftSchema);
@@ -244,6 +250,10 @@ export enum ClientMessageType {
     FACTORY_RESET,
     UPDATE_CAMERA_CALIBRATION,
     SET_ROBOT_TO_CAMERA,
+    LIST_REPLAYS,
+    RECORD_REPLAY,
+    GET_REPLAY,
+    DELETE_REPLAY,
 }
 
 export const ClientMessageDraftSchema = z.discriminatedUnion("type", [
@@ -299,6 +309,7 @@ export const ClientMessageDraftSchema = z.discriminatedUnion("type", [
             keepRadioEnabled: z.boolean().optional(),
             robotSerialPort: z.string().optional(),
             fieldLayout: z.string().optional(),
+            replayMemoryLimit: z.number().min(1).max(4096).optional(),
         }),
     }),
     z.object({
@@ -325,6 +336,10 @@ export const ClientMessageDraftSchema = z.discriminatedUnion("type", [
         cameraId: z.string(),
         robotToCamera: PoseSchema,
     }),
+    z.object({ type: z.literal(ClientMessageType.LIST_REPLAYS) }),
+    z.object({ type: z.literal(ClientMessageType.RECORD_REPLAY), seconds: z.number().min(0.1).max(3600) }),
+    z.object({ type: z.literal(ClientMessageType.GET_REPLAY), name: z.string() }),
+    z.object({ type: z.literal(ClientMessageType.DELETE_REPLAY), name: z.string() }),
 ]);
 
 export const ClientMessageSchema = withMessageId(ClientMessageDraftSchema);

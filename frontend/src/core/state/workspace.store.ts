@@ -18,12 +18,13 @@ import {
 } from "./slices/globalSettings.slice";
 import { createLogsSlice, LogsSlice } from "./slices/logs.slice";
 import { createCameraSlice, CameraSlice } from "./slices/camera.slice";
+import { createReplaysSlice, ReplaysSlice } from "./slices/replays.slice";
 
 export type WorkspaceStore = ConnectionSlice &
     DeviceStatusSlice &
     GlobalSettingsSlice &
     LogsSlice &
-    CameraSlice;
+    CameraSlice & ReplaysSlice;
 
 export const createWorkspaceStore = (ws: WebSocketManager) => {
     return createStore<WorkspaceStore>()(
@@ -34,6 +35,7 @@ export const createWorkspaceStore = (ws: WebSocketManager) => {
                 ...createGlobalSettingsSlice(ws)(...a),
                 ...createLogsSlice(ws)(...a),
                 ...createCameraSlice(ws)(...a),
+                ...createReplaysSlice(ws)(...a),
             })),
         ),
     );

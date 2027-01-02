@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <optional>
@@ -25,6 +26,7 @@ public:
 
     void tick(RobotPoseTracker& tracker);
     nlohmann::json snapshot() const;
+    void setReplayCallback(std::function<void(double)> callback);
 
 private:
     friend struct RobotLinkTest;
@@ -52,4 +54,5 @@ private:
     uint64_t syncSequence = 0;
     int externalMode = 0;
     std::optional<double> robotOffsetMicros;
+    std::function<void(double)> replayCallback;
 };

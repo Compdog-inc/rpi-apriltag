@@ -17,9 +17,11 @@ public:
     }
     std::string robotSerialPort() const;
     std::string fieldLayout() const;
+    size_t replayMemoryLimit() const;
     void setKeepRadioEnabled(bool value);
     void setRobotSerialPort(const std::string& value);
     void setFieldLayout(const std::string& value);
+    void setReplayMemoryLimit(size_t value);
     void reset();
     nlohmann::json json() const;
     void import(const nlohmann::json& value);
@@ -33,5 +35,6 @@ private:
     std::atomic_bool keepRadio{true};
     std::string robotPort;
     std::string fieldLayoutName = field_layout::field2027Override;
+    size_t replayMemoryMb = 512;
     SettingsPersistence persistence;
 };

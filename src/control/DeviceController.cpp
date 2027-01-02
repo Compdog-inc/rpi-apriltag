@@ -5,6 +5,7 @@
 
 #include "control/DeviceWebSocket.h"
 #include "control/RealtimeTelemetryPublisher.h"
+#include "control/ReplayRecorder.h"
 #include "logger.h"
 #include "mjpeg/MJPEGWriter.h"
 #include "pipeline/CameraPipeline.h"
@@ -27,7 +28,19 @@ DeviceController::DeviceController(CameraPreferencesMap preferences,
                                           this->configFile.parent_path() / "global.json")),
       robotLink(this->globalSettings),
       fieldLayout(ApriltagFieldLayout::createFieldLayout(this->globalSettings->fieldLayout())),
-      fieldTags(nlohmann::json::array()) {
+      fieldTags(nlohmann::json::array()),
+      replayRecorder(std::make_shared<ReplayRecorder>(this->configFile.parent_path() / "replay",
+                                                      Logger::logFilePath())) {
+    refreshReplayList();
+    replayRecorder->setMemoryLimitMb(this->globalSettings->replayMemoryLimit());
+    replayRecorder->setStateProvider([this] {
+        std::lock_guard lock(replayStateMutex);
+        return replayDeviceState;
+    });
+    robotLink.setReplayCallback([this](double seconds) {
+        auto recorder = replayRecorder;
+        robotReplayJobs.push_back(std::async(std::launch::async, [recorder, seconds] { return recorder->record(seconds); }));
+    });
     for (const ApriltagFieldPosition& tag : fieldLayout.getAllTags()) {
         fieldTags.push_back({
             {"id", tag.id},
@@ -50,6 +63,8 @@ void DeviceController::ensurePipeline(const std::string& id) {
     CameraSettings settings = camera_preferences::makeCameraSettings(saved);
     saved.cameraSettings = settings;
     auto pipeline = std::make_shared<CameraPipeline>(saved, stream, poseTracker, fieldLayout);
+    replayRecorder->activate(id);
+    pipeline->setReplayRecorder(replayRecorder);
     saved.detectionSettings.enablePoseEstimation =
         saved.detectionSettings.enablePoseEstimation && saved.calibrations.size() > 0;
     pipeline->setDetectionSettings(saved.detectionSettings);
@@ -92,10 +107,22 @@ nlohmann::json DeviceController::snapshot() const {
     state["robotConnection"] = robot;
     state["keepRadioEnabled"] = globalSettings->keepRadioEnabled();
     state["availableFieldLayouts"] = ApriltagFieldLayout::availableFieldLayouts();
+    state["replayMemoryLimit"] = globalSettings->replayMemoryLimit();
+    state["replays"] = replayList;
+    {
+        auto device = state;
+        device.erase("availableCameras");
+        device.erase("replays");
+        std::lock_guard lock(replayStateMutex);
+        replayDeviceState = std::move(device);
+    }
     return state;
 }
 
 void DeviceController::stop() {
+    for (auto& job : replayJobs) job.result.wait();
+    for (auto& job : robotReplayJobs) job.wait();
+    pollReplayJobs();
     globalSettings->flush();
     flushPreferences();
     for (auto& [id, pipeline] : pipelines) {
@@ -104,17 +131,64 @@ void DeviceController::stop() {
     }
 }
 
+void DeviceController::pollReplayJobs() {
+    for (auto it = robotReplayJobs.begin(); it != robotReplayJobs.end();) {
+        if (it->wait_for(std::chrono::milliseconds(0)) != std::future_status::ready) { ++it; continue; }
+        auto job = std::move(*it);
+        it = robotReplayJobs.erase(it);
+        try { job.get(); refreshReplayList(); webSocket.broadcastState(snapshot()); }
+        catch (const std::exception& error) { logger->error("Unable to record replay: {}", error.what()); }
+    }
+    for (auto it = replayJobs.begin(); it != replayJobs.end();) {
+        if (it->result.wait_for(std::chrono::milliseconds(0)) != std::future_status::ready) {
+            ++it;
+            continue;
+        }
+        auto job = std::move(*it);
+        it = replayJobs.erase(it);
+        try {
+            auto result = job.result.get();
+            if (job.message.type == ClientMessageType::RECORD_REPLAY) {
+                refreshReplayList();
+                job.message.respondReplay(result);
+                webSocket.broadcastState(snapshot());
+            } else {
+                const auto data = result.get_binary();
+                const auto name = job.message.payload.at("name").get<std::string>();
+                const size_t total = std::max<size_t>(1, (data.size() + ReplayRecorder::chunkSize - 1) / ReplayRecorder::chunkSize);
+                for (size_t index = 0; index < total; ++index) {
+                    const size_t start = index * ReplayRecorder::chunkSize;
+                    const size_t size = std::min(ReplayRecorder::chunkSize, data.size() - start);
+                    std::vector<uint8_t> chunk(data.begin() + start, data.begin() + start + size);
+                    job.message.send({{"type", ServerMessageType::REPLAY_DATA}, {"id", job.message.id},
+                        {"name", name}, {"index", index}, {"total", total},
+                        {"data", nlohmann::json::binary(std::move(chunk))}});
+                }
+                job.message.respond(true);
+            }
+        } catch (const std::exception& error) {
+            job.message.respond(false, error.what());
+        }
+    }
+}
+
+void DeviceController::refreshReplayList() {
+    replayList = replayRecorder->list();
+}
+
 void DeviceController::resetSettings() {
     realtimeTelemetry.clear();
     for (auto& [id, pipeline] : pipelines) {
         pipeline->stop();
         stream.unregisterCamera(id);
+        replayRecorder->deactivate(id);
     }
     pipelines.clear();
     preferences.clear();
     connectedDevices.clear();
     lastDiscoveredIdentities.clear();
     globalSettings->reset();
+    replayRecorder->setMemoryLimitMb(globalSettings->replayMemoryLimit());
     robotLink.tick(poseTracker);
     poseTracker.reset();
     std::error_code error;

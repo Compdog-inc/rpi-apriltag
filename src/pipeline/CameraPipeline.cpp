@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "apriltag/ApriltagPoseEstimator.h"
+#include "control/ReplayRecorder.h"
 #include "pipeline/RobotPoseTracker.h"
 
 using namespace std::chrono_literals;
@@ -86,6 +87,11 @@ ApriltagDetectorSettings CameraPipeline::getDetectionSettings() const {
 void CameraPipeline::setDetectionSettings(ApriltagDetectorSettings settings) {
     std::lock_guard lock(mutex);
     this->settings.detectionSettings = std::move(settings);
+}
+
+void CameraPipeline::setReplayRecorder(std::shared_ptr<ReplayRecorder> recorder) {
+    std::lock_guard lock(mutex);
+    replayRecorder = std::move(recorder);
 }
 
 nlohmann::json CameraPipeline::snapshot() const {

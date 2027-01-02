@@ -317,6 +317,8 @@ export type SceneState = {
     view: View | null;
 };
 
+export interface RawPoseMarker { id: string; pose: Pose3d; color: string }
+
 export function updateScene(
     state: SceneState,
     view: View,
@@ -326,6 +328,7 @@ export function updateScene(
     robotPose?: RobotPoseEstimate | null,
     rawRobotPose?: Pose3d | null,
     sightLineCamera?: Pose3d | null,
+    rawPoseMarkers: RawPoseMarker[] = [],
 ) {
     state.scene.remove(state.content);
     disposeTree(state.content);
@@ -367,6 +370,16 @@ export function updateScene(
             );
             rawPole.position.set(rawRobotPose.x, 0.1, -rawRobotPose.y);
             content.add(rawPole);
+        }
+        for (const marker of rawPoseMarkers) {
+            if (!isPose(marker.pose)) continue;
+            const pole = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.024, 0.024, 0.2, 16),
+                new THREE.MeshStandardMaterial({ color: marker.color, roughness: 0.5 }),
+            );
+            pole.name = `raw-camera-${marker.id}`;
+            pole.position.set(marker.pose.x, 0.1, -marker.pose.y);
+            content.add(pole);
         }
         if (robotPose && isPose(robotPose.pose) && cameraTransform) {
             const robotTransform = poseMatrix(robotPose.pose);

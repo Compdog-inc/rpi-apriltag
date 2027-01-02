@@ -202,7 +202,7 @@ void DeviceWebSocket::run(std::stop_token stopToken) {
                                !message["type"].is_number_integer() ||
                                message["type"].get<int>() < 0 ||
                                message["type"].get<int>() >
-                                   static_cast<int>(ClientMessageType::SET_ROBOT_TO_CAMERA)) {
+                                   static_cast<int>(ClientMessageType::DELETE_REPLAY)) {
                                sendParseError(socket, "Invalid message type.");
                                return;
                            }
@@ -368,6 +368,20 @@ void DeviceWebSocket::ClientMessage::respondSuccessAndSend(const nlohmann::json&
     if (socket) {
         respond(true);
         parent->sendToClient(socket, alive, message);
+    }
+}
+
+void DeviceWebSocket::ClientMessage::send(const nlohmann::json& message) const {
+    if (socket) parent->sendToClient(socket, alive, message);
+}
+
+void DeviceWebSocket::ClientMessage::respondReplay(const nlohmann::json& replay) const {
+    if (socket) {
+        auto message = replay;
+        message["type"] = ServerMessageType::ACK;
+        message["id"] = id;
+        message["success"] = true;
+        parent->sendToClient(socket, alive, std::move(message));
     }
 }
 

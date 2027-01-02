@@ -1,5 +1,7 @@
+#include <algorithm>
 #include <stdexcept>
 #include <utility>
+#include <future>
 
 #include "control/CameraIdentityPersistence.h"
 #include "control/DeviceController.h"
@@ -22,6 +24,7 @@ DeviceMaintenanceAction DeviceController::processCommands(
         catch (const std::exception& error) { logger->error("{}", error.what()); }
     }
     globalSettings->flushIfDue();
+    pollReplayJobs();
     for (const DeviceWebSocket::ClientMessage& message : webSocket.takeClientMessages()) {
         try {
             switch (message.type) {
@@ -86,7 +89,34 @@ DeviceMaintenanceAction DeviceController::processCommands(
             case ClientMessageType::UPDATE_GLOBAL_SETTINGS: {
                 const auto& settings = message.payload.at("settings");
                 globalSettings->import(settings);
+                replayRecorder->setMemoryLimitMb(globalSettings->replayMemoryLimit());
                 syncFieldLayout();
+                message.respond(true);
+                webSocket.broadcastState(snapshot());
+            } break;
+            case ClientMessageType::LIST_REPLAYS: {
+                refreshReplayList();
+                message.send({{"type", ServerMessageType::REPLAYS}, {"id", message.id},
+                              {"replays", replayList}});
+                message.respond(true);
+            } break;
+            case ClientMessageType::RECORD_REPLAY: {
+                const auto seconds = message.payload.value("seconds", 10.0);
+                if (!std::isfinite(seconds) || seconds <= 0 || seconds > 3600)
+                    throw std::invalid_argument("Replay duration must be between 0 and 3600 seconds");
+                auto recorder = replayRecorder;
+                replayJobs.push_back({message, std::async(std::launch::async, [recorder, seconds] { return recorder->record(seconds); })});
+            } break;
+            case ClientMessageType::GET_REPLAY: {
+                const auto name = message.payload.at("name").get<std::string>();
+                auto recorder = replayRecorder;
+                replayJobs.push_back({message, std::async(std::launch::async, [recorder, name] {
+                    return nlohmann::json::binary(recorder->read(name));
+                })});
+            } break;
+            case ClientMessageType::DELETE_REPLAY: {
+                replayRecorder->remove(message.payload.at("name").get<std::string>());
+                refreshReplayList();
                 message.respond(true);
                 webSocket.broadcastState(snapshot());
             } break;
@@ -125,6 +155,7 @@ void DeviceController::processCameraCommand(const DeviceWebSocket::ClientMessage
             pipeline->second->stop();
             pipelines.erase(pipeline);
         }
+        replayRecorder->deactivate(cameraId);
         stream.unregisterCamera(cameraId);
         CameraData inactive;
         inactive.device = saved.device;

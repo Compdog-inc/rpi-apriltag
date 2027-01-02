@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "pipeline/CameraPipeline.h"
+#include "control/ReplayRecorder.h"
 
 void CameraPipeline::runCameraSession(CameraData& desired, std::stop_token stopToken,
                                       ApriltagPoseEstimator& poseEstimator,
@@ -111,11 +112,26 @@ void CameraPipeline::runCameraSession(CameraData& desired, std::stop_token stopT
             state.fpsWindowStart = now;
         }
 
-        std::lock_guard lock(mutex);
-        if (fieldLayout.getName() != this->fieldLayout.getName()) break;
-        lastSnapshot = makeSnapshot(true, calibratedCamera.getWidth(), calibratedCamera.getHeight(),
-                                    state.fps, latencyMs, state.framesProcessed, state.targets,
-                                    state.robotPose, state.rawRobotPose);
+        nlohmann::json cameraSnapshot;
+        {
+            std::lock_guard lock(mutex);
+            if (fieldLayout.getName() != this->fieldLayout.getName()) break;
+            lastSnapshot = makeSnapshot(true, calibratedCamera.getWidth(), calibratedCamera.getHeight(),
+                                        state.fps, latencyMs, state.framesProcessed, state.targets,
+                                        state.robotPose, state.rawRobotPose);
+            cameraSnapshot = lastSnapshot;
+        }
+        if (replayRecorder) {
+            nlohmann::json field = {{"name", fieldLayout.getName()}, {"tags", nlohmann::json::array()},
+                                    {"tagSizeMeters", fieldLayout.getTagSize().to<double>()}};
+            for (const auto& tag : fieldLayout.getAllTags())
+                field["tags"].push_back({{"id", tag.id}, {"discriminator", tag.discriminator},
+                                         {"pose", camera_preferences::poseToJson(tag.pose)}});
+            replayRecorder->frame(desired.device.id, update->bgrFrame, update->timestamp.to<double>(),
+                                  {{"camera", std::move(cameraSnapshot)}, {"fieldLayout", std::move(field)},
+                                   {"targets", state.targets}, {"robotPose", state.robotPose},
+                                   {"rawRobotPose", state.rawRobotPose}});
+        }
     }
 
     if (!stopToken.stop_requested()) {

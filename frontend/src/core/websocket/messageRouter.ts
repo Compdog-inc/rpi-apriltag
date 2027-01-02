@@ -45,6 +45,8 @@ export function routeMessage(
                     state.availableRobotSerialPorts =
                         message.availableRobotSerialPorts;
                 if (message.availableFieldLayouts) state.availableFieldLayouts = message.availableFieldLayouts;
+                if (message.replayMemoryLimit !== undefined) state.replayMemoryLimit = message.replayMemoryLimit;
+                if (message.replays) state.replays = message.replays;
                 if ("robotPose" in message) state.robotPose = message.robotPose;
                 if ("lastContributingCameraId" in message)
                     state.lastContributingCameraId =
@@ -71,6 +73,9 @@ export function routeMessage(
             break;
         case ServerMessageType.LOG_LIVE:
             store.getState().receiveLiveLogs(message);
+            break;
+        case ServerMessageType.REPLAYS:
+            store.setState((state) => { state.replays = message.replays; });
             break;
     }
 }

@@ -20,24 +20,18 @@ vm.runInNewContext(code, {
         };
         if (name === "react/jsx-runtime") return { jsx: element, jsxs: element };
         if (name === "zustand/react/shallow") return { useShallow: (fn) => fn };
-        if (name === "@/core/providers/WorkspaceStoreProvider") return { useWorkspaceStore: (selector) => selector({ selectedCamera: null, fieldLayout: {}, robotPose: null, isConnected: () => false, updateDetectionSettings: () => {}, findCalibration: () => undefined, ...mockState }) };
+        if (name === "@/core/providers/WorkspaceStoreProvider") return { useWorkspaceStore: (selector) => selector({ selectedCamera: null, fieldLayout: {}, robotPose: null, availableCameras: [], isConnected: () => false, updateDetectionSettings: () => {}, findCalibration: () => undefined, ...mockState }) };
         if (name === "./PoseViewer3DScene") return { views: ["Target Pose in Robot Space"] };
         if (name.endsWith(".css")) return { default: {} };
         return {};
     },
 });
 
-const props = {
-    enabled: false, targets: [], robotPose: null,
-    robotToCamera: { x: 0, y: 0, z: 0, roll: 0, pitch: 0, yaw: 0 },
-    fieldTags: [], tagSizeMeters: 0.018,
-};
-
 test("disabled viewer explains the requirement and invokes enable callback", () => {
     let calls = 0;
-    mockState = { selectedCamera: { id: "camera", active: true, detectionSettings: { enablePoseEstimation: false } }, isConnected: () => true, findCalibration: () => ({}), updateDetectionSettings: () => { calls++; } };
-    const viewer = exports.default({ ...props, onEnable: () => { calls++; } });
-    const [message, button] = viewer.props.children.props.children;
+    mockState = { selectedCamera: { id: "camera", active: true, targets: [], detectionSettings: { enablePoseEstimation: false } }, isConnected: () => true, findCalibration: () => ({}), updateDetectionSettings: () => { calls++; } };
+    const viewer = exports.default().props.placeholder;
+    const [message, , button] = viewer.props.children.props.children;
     assert.equal(message.props.children, "3D mode required to view pose visualization.");
     assert.equal(button.props.children, "Enable 3D mode");
     assert.equal(button.props.type, "button");
@@ -48,9 +42,9 @@ test("disabled viewer explains the requirement and invokes enable callback", () 
 
 test("enable button is disabled when requested or no callback is available", () => {
     for (const extra of [{ isConnected: () => false }, { isConnected: () => true, findCalibration: () => undefined }]) {
-        mockState = { selectedCamera: { id: "camera", active: true, detectionSettings: { enablePoseEstimation: false } }, ...extra };
-        const viewer = exports.default(props);
-        const button = viewer.props.children.props.children[1];
+        mockState = { selectedCamera: { id: "camera", active: true, targets: [], detectionSettings: { enablePoseEstimation: false } }, ...extra };
+        const viewer = exports.default().props.placeholder;
+        const button = viewer.props.children.props.children.at(-1);
         assert.equal(button.props.disabled, true);
     }
 });

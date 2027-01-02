@@ -38,6 +38,14 @@ GlobalSettings::GlobalSettings(std::filesystem::path path) : path(std::move(path
                 throw std::invalid_argument("Unknown field layout");
             fieldLayoutName = name;
         }
+        if (value.contains("replayMemoryLimit")) {
+            const auto& limit = value.at("replayMemoryLimit");
+            if (!limit.is_number_integer() ||
+                (limit.is_number_unsigned() ? limit.get<uint64_t>() < 1 || limit.get<uint64_t>() > 16384
+                                            : limit.get<int64_t>() < 1 || limit.get<int64_t>() > 16384))
+                throw std::invalid_argument("Invalid replay memory limit");
+            replayMemoryMb = limit.get<size_t>();
+        }
     } catch (const std::exception& error) {
         Logger::get("GlobalSettings")->error("Unable to load global settings: {}", error.what());
     }
@@ -46,7 +54,13 @@ GlobalSettings::GlobalSettings(std::filesystem::path path) : path(std::move(path
 nlohmann::json GlobalSettings::json() const {
     return {{"keepRadioEnabled", keepRadioEnabled()},
             {"robotSerialPort", robotSerialPort()},
-            {"fieldLayout", fieldLayout()}};
+            {"fieldLayout", fieldLayout()},
+            {"replayMemoryLimit", replayMemoryLimit()}};
+}
+
+size_t GlobalSettings::replayMemoryLimit() const {
+    std::lock_guard lock(settingsMutex);
+    return replayMemoryMb;
 }
 
 std::string GlobalSettings::fieldLayout() const {
@@ -77,6 +91,23 @@ void GlobalSettings::import(const nlohmann::json& value) {
             throw std::invalid_argument("fieldLayout must be a string");
         setFieldLayout(value.at("fieldLayout").get<std::string>());
     }
+    if (value.contains("replayMemoryLimit")) {
+        const auto& limit = value.at("replayMemoryLimit");
+        if (!limit.is_number_integer() ||
+            (limit.is_number_unsigned() ? limit.get<uint64_t>() < 1 || limit.get<uint64_t>() > 16384
+                                        : limit.get<int64_t>() < 1 || limit.get<int64_t>() > 16384))
+            throw std::invalid_argument("Replay memory limit must be between 1 and 16384 MB");
+        setReplayMemoryLimit(limit.get<size_t>());
+    }
+}
+
+void GlobalSettings::setReplayMemoryLimit(size_t value) {
+    if (value < 1 || value > 16384)
+        throw std::invalid_argument("Replay memory limit must be between 1 and 16384 MB");
+    std::lock_guard lock(settingsMutex);
+    if (replayMemoryMb == value) return;
+    replayMemoryMb = value;
+    persistence.mark();
 }
 
 void GlobalSettings::setFieldLayout(const std::string& value) {
@@ -111,6 +142,7 @@ void GlobalSettings::reset() {
     keepRadio = true;
     robotPort.clear();
     fieldLayoutName = field_layout::field2027Override;
+    replayMemoryMb = 512;
     persistence.clear();
 }
 
@@ -143,7 +175,8 @@ void GlobalSettings::save() {
         std::ofstream file(temporary, std::ios::trunc);
         if (!file || !(file << nlohmann::json{{"keepRadioEnabled", keepRadio.load()},
                                               {"robotSerialPort", robotPort},
-                                              {"fieldLayout", fieldLayoutName}}
+                                              {"fieldLayout", fieldLayoutName},
+                                              {"replayMemoryLimit", replayMemoryMb}}
                                    .dump(2)))
             throw std::runtime_error("Unable to save global settings");
         file.flush();

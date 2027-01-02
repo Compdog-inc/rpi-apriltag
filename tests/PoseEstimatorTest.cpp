@@ -53,6 +53,12 @@ struct RobotLinkTest {
         RobotLink link;
         RobotPoseTracker tracker;
         const auto now = RobotLink::Clock::time_point{10s};
+        double replaySeconds = 0;
+        link.setReplayCallback([&](double seconds) { replaySeconds = seconds; });
+        link.processMessage(nlohmann::json::array({5, 7.5}), tracker, now);
+        if (replaySeconds != 7.5) return false;
+        link.processMessage(nlohmann::json::array({5, 0}), tracker, now);
+        if (replaySeconds != 7.5) return false;
         const std::vector<uint8_t> expected{0x47, 0x56, 0x00, 0x06, 0x93, 0x00, 0x01,
                                             0xcd, 0x03, 0xe8, 0x8e, 0x07, 0x9e, 0xb1};
         if (!link.queue(nlohmann::json::array({0, 1, 1000})) || link.output != expected)

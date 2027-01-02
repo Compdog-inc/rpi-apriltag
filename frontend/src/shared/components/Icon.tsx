@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-export type IconName = "grid" | "camera" | "settings" | "target" | "book" | "link" | "refresh" | "chevron" | "expand" | "collapse" | "search" | "clock" | "download" | "trash" | "close" | "copy" | "check";
+export type IconName = "grid" | "camera" | "settings" | "target" | "book" | "link" | "refresh" | "chevron" | "expand" | "collapse" | "search" | "clock" | "download" | "trash" | "close" | "copy" | "check" | "replay" | "play" | "pause" | "previous" | "next" | "record";
 
 export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
     const shape: Record<IconName, ReactNode> = {
@@ -21,6 +21,12 @@ export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
         close: <path d="m6 6 12 12M18 6 6 18" />,
         copy: <><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3" /></>,
         check: <path d="m5 12 4 4L19 6" />,
+        replay: <><path d="M4 9a8 8 0 1 1 1 8M4 4v5h5" /><path d="m10 8 6 4-6 4Z" /></>,
+        play: <path d="m8 4 12 8-12 8Z" />,
+        pause: <><path d="M8 5v14M16 5v14" /></>,
+        previous: <><path d="M5 5v14m13-14-9 7 9 7Z" /></>,
+        next: <><path d="M19 5v14M6 5l9 7-9 7Z" /></>,
+        record: <><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="4" fill="currentColor" stroke="none" /></>,
     };
 
     return (

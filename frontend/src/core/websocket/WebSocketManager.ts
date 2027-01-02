@@ -267,6 +267,7 @@ export class WebSocketManager {
                     unsubscribe();
                     resolve(value);
                 }
+
             });
             void this.sendRequest(finalized).then((response) => {
                 if (!response.success && !settled) {
@@ -282,6 +283,27 @@ export class WebSocketManager {
                     resolve(null);
                 }
             }, 5000);
+        });
+    }
+
+    async requestChunks(message: ClientMessageDraft): Promise<Uint8Array | null> {
+        const finalized = this.finalizeClientMessage(message);
+        return new Promise((resolve) => {
+            const chunks = new Map<number, Uint8Array>();
+            let total = 0, settled = false;
+            const finish = (value: Uint8Array | null) => { if (settled) return; settled = true; unsubscribe(); resolve(value); };
+            const unsubscribe = this.subscribe((response) => {
+                if (response.id !== finalized.id || response.type !== ServerMessageType.REPLAY_DATA) return;
+                total = response.total;
+                chunks.set(response.index, new Uint8Array(response.data));
+                if (chunks.size !== total) return;
+                const data = new Uint8Array([...chunks.values()].reduce((size, chunk) => size + chunk.length, 0));
+                let offset = 0;
+                for (let i = 0; i < total; ++i) { const chunk = chunks.get(i)!; data.set(chunk, offset); offset += chunk.length; }
+                finish(data);
+            });
+            void this.sendRequest(finalized, 120000).then((response) => { if (!response.success) finish(null); });
+            setTimeout(() => finish(null), 120000);
         });
     }
 
@@ -310,12 +332,14 @@ export class WebSocketManager {
      */
     async sendAsync(
         message: ClientMessageDraft,
+        timeout?: number,
     ): Promise<ClientMessageResponse> {
-        return this.sendRequest(this.finalizeClientMessage(message));
+        return this.sendRequest(this.finalizeClientMessage(message), timeout);
     }
 
     private async sendRequest(
         finalizedMessage: ClientMessage,
+        timeout = 2000,
     ): Promise<ClientMessageResponse> {
         return new Promise<ClientMessageResponse>((resolve) => {
             if (this.socket?.readyState !== WebSocket.OPEN) {
@@ -333,7 +357,7 @@ export class WebSocketManager {
                             success: false,
                             error: "Request timed out",
                         });
-                    }, 2000),
+                    }, timeout),
                 };
 
                 this.socket.send(

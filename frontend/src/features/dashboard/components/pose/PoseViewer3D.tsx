@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { makeCircle21h7Atlas } from "./circle21h7";
@@ -10,11 +10,15 @@ import {
     views,
     type SceneState,
     type View,
+    type RawPoseMarker,
 } from "./PoseViewer3DScene";
 import styles from "./PoseViewer3D.module.css";
 import placeholderStyles from "./PoseViewer3DPlaceholder.module.css";
 import { useShallow } from "zustand/react/shallow";
 import { useWorkspaceStore } from "@/core/providers/WorkspaceStoreProvider";
+import type { FieldLayout, Tag3d } from "@/core/state/slices/globalSettings.slice";
+import type { RobotPoseEstimate } from "@/core/state/slices/camera.slice";
+import type { Pose3d } from "@/shared/utils/geometry";
 
 export default function PoseViewer3D() {
     const state = useWorkspaceStore(
@@ -41,7 +45,25 @@ export default function PoseViewer3D() {
             state.selectedCamera?.detectionSettings.enablePoseEstimation) ??
         false;
 
-    const [view, setView] = useState<View>(views[0]);
+    const camera = state.selectedCamera?.active ? state.selectedCamera : undefined;
+    const targets = camera?.targets.flatMap((target) => target.tag3d ? [{
+        id: target.id, discriminator: target.tag3d.discriminator, pose: target.tag3d.pose,
+    }] : []) ?? [];
+    const source = state.availableCameras.find((item) => item.id === state.lastContributingCameraId);
+    return <PoseViewerCanvas enabled={enabled} fieldLayout={state.fieldLayout} robotToCamera={camera?.robotToCamera}
+        targets={targets} robotPose={state.robotPose} rawRobotPose={camera?.rawRobotPose}
+        sightLineCamera={source?.active ? source.robotToCamera : undefined}
+        placeholder={<div className={placeholderStyles.placeholder}><div className={placeholderStyles.content}>
+            <span role="status">3D mode required to view pose visualization.</span>
+            {!poseEstimationAllowed && state.connected && camera && <span role="alert" className={placeholderStyles.error}>Pose estimation requires a configured camera calibration.</span>}
+            <button type="button" disabled={!poseEstimationAllowed} onClick={() => { if (camera) void state.updateDetectionSettings(camera.id, { enablePoseEstimation: true }); }}>Enable 3D mode</button>
+        </div></div>} />;
+}
+
+export function PoseViewerCanvas({ enabled = true, fieldLayout, robotToCamera, targets = [], robotPose, rawRobotPose, sightLineCamera, placeholder, rawPoseMarkers = [], defaultView }: {
+    enabled?: boolean; fieldLayout: FieldLayout; robotToCamera?: Pose3d; targets?: Tag3d[]; robotPose?: RobotPoseEstimate | null; rawRobotPose?: Pose3d | null; sightLineCamera?: Pose3d | null; placeholder?: React.ReactNode; rawPoseMarkers?: RawPoseMarker[]; defaultView?: View;
+}) {
+    const [view, setView] = useState<View>(defaultView ?? views[0]);
     const mountRef = useRef<HTMLDivElement>(null);
     const errorRef = useRef<HTMLDivElement>(null);
     const sceneRef = useRef<SceneState | null>(null);
@@ -152,75 +174,16 @@ export default function PoseViewer3D() {
     }, [enabled]);
 
     useEffect(() => {
-        if (enabled && state.selectedCamera?.active && sceneRef.current)
+        if (enabled && sceneRef.current)
             updateScene(
                 sceneRef.current,
                 view,
-                state.selectedCamera.targets.flatMap((target) => {
-                    const pose = target.tag3d?.pose;
-                    return pose
-                        ? [
-                              {
-                                  id: target.id,
-                                  discriminator:
-                                      target.tag3d?.discriminator ?? 0,
-                                  pose,
-                              },
-                          ]
-                        : [];
-                }),
-                state.fieldLayout,
-                state.selectedCamera.robotToCamera,
-                state.robotPose,
-                state.selectedCamera.rawRobotPose,
-                state.lastContributingCameraId
-                    ? (() => {
-                          const source = state.availableCameras.find(
-                              (camera) =>
-                                  camera.id === state.lastContributingCameraId,
-                          );
-                          return source?.active ? source.robotToCamera : null;
-                      })()
-                    : undefined,
+                    targets, fieldLayout, robotToCamera ?? { x: 0, y: 0, z: 0, roll: 0, pitch: 0, yaw: 0 }, robotPose, rawRobotPose, sightLineCamera, rawPoseMarkers,
             );
-    }, [enabled, state, view]);
-
-    const onEnable = useCallback(() => {
-        if (!state.selectedCamera) return;
-
-        state.updateDetectionSettings(state.selectedCamera.id, {
-            enablePoseEstimation: true,
-        });
-    }, [state]);
+    }, [enabled, fieldLayout, robotToCamera, targets, robotPose, rawRobotPose, sightLineCamera, rawPoseMarkers, view]);
 
     if (!enabled) {
-        return (
-            <div className={placeholderStyles.placeholder}>
-                <div className={placeholderStyles.content}>
-                    <span role="status">
-                        3D mode required to view pose visualization.
-                    </span>
-                    {!poseEstimationAllowed &&
-                        state.connected &&
-                        state.selectedCamera?.active && (
-                            <span
-                                role="alert"
-                                className={placeholderStyles.error}
-                            >
-                                Pose estimation requires a configured camera
-                                calibration.
-                            </span>
-                        )}
-                    <button
-                        type="button"
-                        onClick={onEnable}
-                        disabled={!poseEstimationAllowed}
-                    >
-                        Enable 3D mode
-                    </button>
-                </div>
-            </div>
-        );
+        return placeholder ?? null;
     }
     return (
         <section className={styles.viewer} aria-label="3D pose viewer">

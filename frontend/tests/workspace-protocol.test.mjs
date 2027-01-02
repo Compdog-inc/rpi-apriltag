@@ -103,3 +103,9 @@ test("slider sends at most once per 100ms while dragging and flushes release imm
     limiter.flush();
     assert.deepEqual(values, [1, 3, 4]);
 });
+
+test("replay protocol supports listing, recording and chunked downloads", () => {
+    assert.equal(protocol.ClientMessageSchema.parse({ type: C.RECORD_REPLAY, seconds: 12, id }).seconds, 12);
+    assert.equal(protocol.ServerMessageSchema.parse({ type: S.REPLAYS, id, replays: [{ name: "test.replay", size: 10, createdAt: 123 }] }).replays[0].name, "test.replay");
+    assert.equal(protocol.ServerMessageSchema.parse({ type: S.REPLAY_DATA, id, name: "test.replay", index: 0, total: 1, data: [1, 2] }).data.length, 2);
+});

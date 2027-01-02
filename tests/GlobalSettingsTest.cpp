@@ -20,8 +20,10 @@ int main() {
         "global.json";
     GlobalSettings settings(path);
     assert(settings.keepRadioEnabled());
-    assert(settings.fieldLayout() == "Override 2027");
-    settings.setFieldLayout("Override 2027");
+    assert(settings.fieldLayout() == field_layout::field2027Override);
+    assert(settings.replayMemoryLimit() == 512);
+    settings.setReplayMemoryLimit(128);
+    settings.setFieldLayout(field_layout::field2027Override);
     settings.setKeepRadioEnabled(false);
     const std::string port =
 #ifdef _WIN32
@@ -39,6 +41,7 @@ int main() {
     GlobalSettings restarted(path);
     assert(!restarted.keepRadioEnabled());
     assert(restarted.robotSerialPort() == port);
+    assert(restarted.replayMemoryLimit() == 128);
     restarted.setKeepRadioEnabled(true);
     restarted.flush();
     assert(GlobalSettings(path).keepRadioEnabled());
@@ -46,5 +49,6 @@ int main() {
     restarted.reset();
     assert(restarted.keepRadioEnabled() && !std::filesystem::exists(path));
     assert(restarted.robotSerialPort().empty());
+    assert(restarted.replayMemoryLimit() == 512);
     std::filesystem::remove(path.parent_path());
 }
