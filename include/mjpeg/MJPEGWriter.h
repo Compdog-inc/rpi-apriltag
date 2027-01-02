@@ -10,17 +10,16 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 
+#include <pthread.h>
+#include <windows.h>
 #include <winsock2.h>
 #include <ws2tcpip.h>
-#include <windows.h>
-
-#include <pthread.h>
 
 #define PORT unsigned short
 #define HOSTENT struct hostent
 #define SOCKADDR struct sockaddr
 #define SOCKADDR_IN struct sockaddr_in
-#define ADDRPOINTER unsigned int *
+#define ADDRPOINTER unsigned int*
 
 #define TIMEOUT_M 200000
 #define NUM_CONNECTIONS 64
@@ -42,32 +41,33 @@
 // MSG_NOSIGNAL is not available on Windows.
 #define SEND_FLAGS 0
 
-#define SOCKET_INIT() []() -> bool { \
-        WSADATA wsaData; \
-        return WSAStartup(MAKEWORD(2, 2), &wsaData) == 0; }()
+#define SOCKET_INIT()                                     \
+    []() -> bool {                                        \
+        WSADATA wsaData;                                  \
+        return WSAStartup(MAKEWORD(2, 2), &wsaData) == 0; \
+    }()
 
 #define SOCKET_CLEANUP() WSACleanup()
 
 #else
 
 // Linux / POSIX
-#include <unistd.h>
-#include <sys/time.h>
-#include <sys/types.h>
-#include <sys/socket.h>
-#include <sys/signal.h>
+#include <arpa/inet.h>
 #include <netdb.h>
 #include <netinet/in.h>
-#include <arpa/inet.h>
-
 #include <pthread.h>
+#include <sys/signal.h>
+#include <sys/socket.h>
+#include <sys/time.h>
+#include <sys/types.h>
+#include <unistd.h>
 
 #define PORT unsigned short
 #define SOCKET int
 #define HOSTENT struct hostent
 #define SOCKADDR struct sockaddr
 #define SOCKADDR_IN struct sockaddr_in
-#define ADDRPOINTER unsigned int *
+#define ADDRPOINTER unsigned int*
 
 #define INVALID_SOCKET (-1)
 #define SOCKET_ERROR (-1)
@@ -89,11 +89,12 @@
 
 #endif
 
-#include <iostream>
-#include <atomic>
-#include <map>
 #include <stdio.h>
 #include <string.h>
+
+#include <atomic>
+#include <iostream>
+#include <map>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -103,14 +104,11 @@
 
 typedef int socket_len_t;
 
-inline void socket_sleep_us(unsigned int us)
-{
+inline void socket_sleep_us(unsigned int us) {
     Sleep((us + 999) / 1000);
 }
 
-inline int socket_select(SOCKET s, fd_set *r,
-                         struct timeval *tv)
-{
+inline int socket_select(SOCKET s, fd_set* r, struct timeval* tv) {
     (void)s;
     return select(0, r, NULL, NULL, tv);
 }
@@ -119,14 +117,11 @@ inline int socket_select(SOCKET s, fd_set *r,
 
 typedef socklen_t socket_len_t;
 
-inline void socket_sleep_us(unsigned int us)
-{
+inline void socket_sleep_us(unsigned int us) {
     usleep(us);
 }
 
-inline int socket_select(SOCKET s, fd_set *r,
-                         struct timeval *tv)
-{
+inline int socket_select(SOCKET s, fd_set* r, struct timeval* tv) {
     return select(s + 1, r, NULL, NULL, tv);
 }
 
@@ -137,22 +132,19 @@ inline int socket_select(SOCKET s, fd_set *r,
 using namespace cv;
 using namespace std;
 
-struct clientFrame
-{
-    uchar *outbuf;
+struct clientFrame {
+    uchar* outbuf;
     int outlen;
     SOCKET client;
     std::string cameraId;
 };
 
-struct clientPayload
-{
-    void *context;
+struct clientPayload {
+    void* context;
     clientFrame cf;
 };
 
-class MJPEGWriter
-{
+class MJPEGWriter {
     SOCKET sock;
     fd_set master;
     int timeout;
@@ -179,15 +171,15 @@ class MJPEGWriter
 
     bool winsock_initialized = false;
 
-    int _write(SOCKET socket, const char *s, int len);
+    int _write(SOCKET socket, const char* s, int len);
 
-    int _read(SOCKET socket, char *buffer);
+    int _read(SOCKET socket, char* buffer);
 
-    static void *listen_Helper(void *context);
+    static void* listen_Helper(void* context);
 
-    static void *writer_Helper(void *context);
+    static void* writer_Helper(void* context);
 
-    static void *clientWrite_Helper(void *payload);
+    static void* clientWrite_Helper(void* payload);
 
 public:
     MJPEGWriter(int port = 0);
@@ -204,20 +196,20 @@ public:
 
     void stop();
 
-    void registerCamera(const std::string &cameraId, const std::string &cameraName);
+    void registerCamera(const std::string& cameraId, const std::string& cameraName);
 
-    void unregisterCamera(const std::string &cameraId);
+    void unregisterCamera(const std::string& cameraId);
 
-    void write(const std::string &cameraId, Mat frame);
+    void write(const std::string& cameraId, Mat frame);
 
-    void setDisconnected(const std::string &cameraId, const std::string &cameraName);
+    void setDisconnected(const std::string& cameraId, const std::string& cameraName);
 
 private:
-    static Mat createDisconnectedFrame(const std::string &cameraId, const std::string &cameraName);
+    static Mat createDisconnectedFrame(const std::string& cameraId, const std::string& cameraName);
 
     void Listener();
     void Writer();
-    void ClientWrite(clientFrame &cf);
+    void ClientWrite(clientFrame& cf);
 
     std::shared_ptr<spdlog::logger> logger = Logger::get("MJPEGWriter");
 };

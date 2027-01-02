@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-#include "control/CameraPreferences.h"
+#include "device/camera.h"
 
 class StreamFrameProcessor {
 public:
@@ -18,3 +18,5 @@ private:
     std::optional<std::chrono::steady_clock::time_point> lastSent;
     CameraSettings previous;
 };
+
+CameraSettings boundedStreamSettings(CameraSettings settings, int width, int height, int fps);

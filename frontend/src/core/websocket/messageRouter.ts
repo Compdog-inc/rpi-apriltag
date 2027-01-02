@@ -8,72 +8,67 @@ export function routeMessage(
     switch (message.type) {
         case ServerMessageType.STATE_UPDATE:
             store.setState((state) => {
-                state.availableCameras = [
-                    {
-                        id: "bruh",
-                        name: "bruh",
-                        physicalId: "bruh2",
-                        active: true,
-                        connected: true,
-                        calibrations: [],
-                        cameraSettings: {
-                            autoExposure: true,
-                            backlightCompensation: 2,
-                            exposure: 0,
-                            brightness: 0,
-                            gain: 0,
-                            streamFramerate: 30,
-                            streamOrientation: 0,
-                            streamResolutionDivisor: 1,
-                            supportedModes: [],
+                if (message.availableCameras) {
+                    state.availableCameras = message.availableCameras.map(
+                        (camera) => {
+                            const previous = state.availableCameras.find(
+                                (item) => item.id === camera.id,
+                            );
+                            return previous?.active && camera.active
+                                ? { ...previous, ...camera }
+                                : camera;
                         },
-                        controlRanges: {
-                            exposure: { step: 1, minimum: 0, maximum: 100 },
-                            brightness: { step: 1, minimum: 0, maximum: 100 },
-                            gain: { step: 1, minimum: 0, maximum: 100 },
-                            backlightCompensation: {
-                                step: 1,
-                                minimum: 0,
-                                maximum: 60,
-                            },
-                        },
-                        detectionSettings: {
-                            alwaysUseSingleTagPoseEstimation: true,
-                            blur: 0,
-                            decimate: 0,
-                            decisionMargin: 0,
-                            enablePoseEstimation: true,
-                            refineEdges: true,
-                            singleTagPoseAlgorithm: 0,
-                            snapRobotPoseToFloor: true,
-                            tagFamily: "tag36h11",
-                            tagFilterIds: [],
-                            threads: 1,
-                        },
-                        robotToCamera: {
-                            pitch: 0,
-                            yaw: 0,
-                            roll: 0,
-                            x: 0,
-                            y: 0,
-                            z: 0,
-                        },
-                        targets: [],
-                        currentFramerate: 30,
-                        currentHeight: 1080,
-                        currentLatency: Math.random(),
-                        currentWidth: 1920,
-                    },
-                    {
-                        id: "bruh2",
-                        name: "bruh2",
-                        physicalId: "bruh3",
-                        active: true,
-                        connected: true,
-                    },
-                ];
-                state.selectedCamera = state.availableCameras[0];
+                    );
+                    state.selectedCamera =
+                        state.availableCameras.find(
+                            (camera) => camera.id === state.selectedCamera?.id,
+                        ) ??
+                        state.availableCameras.find(
+                            (camera) => camera.active,
+                        ) ??
+                        state.availableCameras[0] ??
+                        null;
+                }
+                if (message.fieldLayout)
+                    state.fieldLayout = message.fieldLayout;
+                if (message.deviceInfo) state.deviceInfo = message.deviceInfo;
+                if (message.deviceMetrics)
+                    state.deviceMetrics = message.deviceMetrics;
+                if (message.robotConnection)
+                    state.robotConnection = message.robotConnection;
+                if (message.keepRadioEnabled !== undefined)
+                    state.keepRadioEnabled = message.keepRadioEnabled;
+                if (message.robotSerialPort !== undefined)
+                    state.robotSerialPort = message.robotSerialPort;
+                if (message.availableRobotSerialPorts)
+                    state.availableRobotSerialPorts =
+                        message.availableRobotSerialPorts;
+                if ("robotPose" in message) state.robotPose = message.robotPose;
+                if ("lastContributingCameraId" in message)
+                    state.lastContributingCameraId =
+                        message.lastContributingCameraId;
             });
+            break;
+        case ServerMessageType.CAMERA_TELEMETRY:
+            store.setState((state) => {
+                const camera = state.availableCameras.find(
+                    (item) => item.id === message.cameraId,
+                );
+                if (camera?.active) {
+                    camera.targets = message.targets;
+                    camera.rawRobotPose = message.rawRobotPose;
+                    camera.currentFramerate = message.metrics.fps;
+                    camera.currentLatency = message.metrics.latencyMs;
+                }
+                if (state.selectedCamera?.id === camera?.id && camera?.active)
+                    state.selectedCamera = camera;
+                if ("robotPose" in message) state.robotPose = message.robotPose;
+                if ("sourceCameraId" in message)
+                    state.lastContributingCameraId = message.sourceCameraId;
+            });
+            break;
+        case ServerMessageType.LOG_LIVE:
+            store.getState().receiveLiveLogs(message);
             break;
     }
 }

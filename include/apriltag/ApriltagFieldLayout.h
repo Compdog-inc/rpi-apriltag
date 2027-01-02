@@ -4,15 +4,14 @@
 #include <optional>
 #include <vector>
 
+#include "math/geometry/Pose3d.h"
 #include "opencv2/geometry.hpp"
 #include "units.h"
-#include "math/geometry/Pose3d.h"
 
 /**
  * @brief Represents the position of an AprilTag on the field.
  */
-struct ApriltagFieldPosition
-{
+struct ApriltagFieldPosition {
     /**
      * @brief The ID of the AprilTag.
      */
@@ -30,9 +29,9 @@ struct ApriltagFieldPosition
      */
     Pose3d pose;
 
-    ApriltagFieldPosition(uint8_t id, const Pose3d &pose) : id(id), discriminator(0), pose(pose) {}
+    ApriltagFieldPosition(uint8_t id, const Pose3d& pose) : id(id), discriminator(0), pose(pose) {}
 
-    ApriltagFieldPosition(uint8_t id, uint8_t discriminator, const Pose3d &pose)
+    ApriltagFieldPosition(uint8_t id, uint8_t discriminator, const Pose3d& pose)
         : id(id), discriminator(discriminator), pose(pose) {}
 };
 
@@ -40,8 +39,7 @@ struct ApriltagFieldPosition
  * @brief Represents the layout of AprilTags on the field, including their
  * positions and size.
  */
-class ApriltagFieldLayout
-{
+class ApriltagFieldLayout {
 public:
     /**
      * @brief Constructs an ApriltagFieldLayout with a given set of field
@@ -61,8 +59,7 @@ public:
 
     std::vector<Pose3d> getAllTagPoses() const;
 
-    const std::vector<ApriltagFieldPosition> &getAllTags() const
-    {
+    const std::vector<ApriltagFieldPosition>& getAllTags() const {
         return positions;
     }
 

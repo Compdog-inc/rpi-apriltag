@@ -62,8 +62,8 @@ private:
     RealtimeTelemetryPublisher& realtimeTelemetry;
     std::chrono::steady_clock::time_point processStarted;
     RobotPoseTracker poseTracker;
-    RobotLink robotLink;
     std::shared_ptr<GlobalSettings> globalSettings;
+    RobotLink robotLink;
     std::unordered_set<std::string> connectedDevices;
     std::vector<std::string> serialDevices;
     PipelineMap pipelines;

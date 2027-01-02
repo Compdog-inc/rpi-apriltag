@@ -49,19 +49,26 @@ void DeviceWebSocket::broadcastCameraTelemetry(const std::string& cameraId,
                                                const nlohmann::json& snapshot) {
     if (!hasCameraSubscribers(cameraId)) return;
 
-    const nlohmann::json vision = snapshot.value("vision", nlohmann::json::object());
-    const nlohmann::json message = {
-        {"type", "cameraTelemetry"},
+    nlohmann::json message = {
+        {"type", ServerMessageType::CAMERA_TELEMETRY},
         {"cameraId", cameraId},
         {"metrics", snapshot.value("metrics", nlohmann::json::object())},
-        {"vision",
-         {
-             {"targets", vision.value("targets", nlohmann::json::array())},
-             {"robotPose", vision.value("robotPose", nlohmann::json(nullptr))},
-             {"rawRobotPose", vision.value("rawRobotPose", nlohmann::json(nullptr))},
-         }},
+        {"targets", snapshot.value("targets", nlohmann::json::array())},
+        {"rawRobotPose", snapshot.value("rawRobotPose", nlohmann::json(nullptr))},
     };
-    std::string payload = encodeMessage(message);
+    if (snapshot.contains("robotPose") && snapshot.at("robotPose").is_object()) {
+        const auto& raw = snapshot.at("robotPose");
+        nlohmann::json pose = nlohmann::json::object();
+        for (const char* key : {"x", "y", "z", "roll", "pitch", "yaw"})
+            if (raw.contains(key)) pose[key] = raw.at(key);
+        message["robotPose"] = {{"pose", std::move(pose)},
+                                {"usedTags", raw.value("usedTags", nlohmann::json::array())}};
+        if (raw.contains("sourceCameraId")) message["sourceCameraId"] = raw.at("sourceCameraId");
+    } else if (snapshot.contains("robotPose"))
+        message["robotPose"] = snapshot.at("robotPose");
+    if (snapshot.contains("sourceCameraId"))
+        message["sourceCameraId"] = snapshot.at("sourceCameraId");
+    std::string payload = encodeMessage(finalizeMessage(message));
     std::lock_guard lock(loopMutex);
     if (loop != nullptr) {
         auto [pending, inserted] =
@@ -129,7 +136,7 @@ void DeviceWebSocket::run(std::stop_token stopToken) {
                 if (update.at("reset").get<bool>() || !update.at("lines").empty())
                     sendMessage(client, update);
             } catch (const std::exception& error) {
-                sendMessage(client, {{"type", "error"}, {"message", error.what()}});
+                sendParseError(client, error.what());
             }
         }
     };
@@ -172,12 +179,16 @@ void DeviceWebSocket::run(std::stop_token stopToken) {
                                                uWS::OpCode opcode) {
                        if (opcode != uWS::OpCode::BINARY) {
                            socket->close();
+                           return;
                        }
                        try {
                            const nlohmann::json message =
                                nlohmann::json::from_msgpack(payload.begin(), payload.end());
                            if (!message.is_object() || !message.contains("type") ||
-                               !message["type"].is_number_unsigned()) {
+                               !message["type"].is_number_integer() ||
+                               message["type"].get<int>() < 0 ||
+                               message["type"].get<int>() >
+                                   static_cast<int>(ClientMessageType::SET_ROBOT_TO_CAMERA)) {
                                sendParseError(socket, "Invalid message type.");
                                return;
                            }
@@ -202,6 +213,7 @@ void DeviceWebSocket::run(std::stop_token stopToken) {
                                    state["type"] = ServerMessageType::STATE_UPDATE;
                                    sendMessage(socket, state);
                                }
+                               sendAck(socket, id, true);
                            } break;
                            case ClientMessageType::SUBSCRIBE_CAMERA: {
                                if (!message.contains("cameraId") ||
@@ -216,6 +228,7 @@ void DeviceWebSocket::run(std::stop_token stopToken) {
                            case ClientMessageType::GET_LOGS: {
                                try {
                                    sendMessage(socket, logs.page(message));
+                                   sendAck(socket, id, true);
                                } catch (const std::exception& error) {
                                    sendAck(socket, id, false, error.what());
                                }
@@ -229,6 +242,7 @@ void DeviceWebSocket::run(std::stop_token stopToken) {
                                    data.logCursor = message.contains("cursor")
                                                         ? message.at("cursor").get<uint64_t>()
                                                         : logs.size();
+                                   sendAck(socket, id, true);
                                } catch (const std::exception& error) {
                                    sendAck(socket, id, false, error.what());
                                }
@@ -237,6 +251,7 @@ void DeviceWebSocket::run(std::stop_token stopToken) {
                                try {
                                    auto& data = *socket->getUserData();
                                    data.subscribedToLogs = false;
+                                   sendAck(socket, id, true);
                                } catch (const std::exception& error) {
                                    sendAck(socket, id, false, error.what());
                                }

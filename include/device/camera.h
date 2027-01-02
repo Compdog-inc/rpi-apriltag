@@ -29,6 +29,7 @@ struct CameraMode {
     uint16_t width;
     uint16_t height;
     uint16_t framerate;
+    bool operator==(const CameraMode&) const = default;
 };
 
 struct CameraDevice {
@@ -36,7 +37,7 @@ struct CameraDevice {
     std::string path;
     std::string id;
 
-    bool active;
+    bool active = false;
 
     std::vector<CameraMode> supportedModes;
 
@@ -59,6 +60,10 @@ struct CameraSettings {
     StreamOrientation streamOrientation = StreamOrientation::NORMAL;
     uint32_t streamResolutionDivisor = 1;
     uint32_t streamFramerate = 30;
+    CameraMode getMode() const {
+        return currentMode.value_or(
+            CameraMode{CameraFormat::MJPEG, CameraEncoding::BGR, 640, 480, 30});
+    }
 };
 
 class Camera {

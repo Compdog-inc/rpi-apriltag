@@ -2,8 +2,6 @@ import { StateCreator } from "zustand";
 import { WebSocketManager } from "@/core/websocket/WebSocketManager";
 import type { WorkspaceStore } from "../workspace.store";
 import { Pose3d } from "@/shared/utils/geometry";
-import type { Tag3d } from "@/core/state/slices/globalSettings.slice";
-import { identityTransform } from "@/components/workspace/workspace-utils";
 import { ClientMessageType } from "@/core/websocket/protocol";
 
 export interface CameraMode {
@@ -32,7 +30,7 @@ export enum StreamOrientation {
 
 export interface CameraSettings {
     supportedModes: CameraMode[];
-    currentMode?: CameraMode;
+    currentMode?: CameraMode | null;
     autoExposure: boolean;
     exposure: number;
     brightness: number;
@@ -77,7 +75,8 @@ export interface TagDetection {
     pitch: number;
     area: number;
     ambiguity?: number | null;
-    tag3d?: Tag3d | null;
+    tag3d?: Pose3d | null;
+    discriminator?: number;
 }
 
 export interface ActiveCameraState {
@@ -124,22 +123,22 @@ export interface CameraSlice {
     availableCameras: CameraState[];
     robotPose?: RobotPoseEstimate | null;
     lastContributingCameraId?: string | null;
-    activateCamera: (cameraId: string) => void;
-    deactivateCamera: (cameraId: string) => void;
-    setSelectedCamera: (cameraId: string) => void;
+    activateCamera: (cameraId: string) => Promise<boolean>;
+    deactivateCamera: (cameraId: string) => Promise<boolean>;
+    setSelectedCamera: (cameraId: string) => Promise<boolean>;
     updateCameraCalibration: (
         cameraId: string,
         calibration: CameraCalibration,
-    ) => void;
+    ) => Promise<boolean>;
     updateCameraSettings: (
         cameraId: string,
         settings: Partial<CameraSettings>,
-    ) => void;
+    ) => Promise<boolean>;
     updateDetectionSettings: (
         cameraId: string,
         settings: Partial<DetectionSettings>,
-    ) => void;
-    setRobotToCamera: (cameraId: string, robotToCamera: Pose3d) => void;
+    ) => Promise<boolean>;
+    setRobotToCamera: (cameraId: string, robotToCamera: Pose3d) => Promise<boolean>;
     setCameraDisplayName: (
         cameraId: string,
         displayName: string,
@@ -159,169 +158,78 @@ export const createCameraSlice =
     (set, get) => ({
         selectedCamera: null,
         availableCameras: [],
-        robotPose: {
-            pose: identityTransform,
-            usedTags: [],
-        },
+        robotPose: null,
         lastContributingCameraId: null,
         currentWidth: null,
         currentHeight: null,
         currentFramerate: null,
         currentLatency: null,
         activateCamera: async (cameraId: string) => {
-            await ws.sendAsync({
+            const response = await ws.sendAsync({
                 type: ClientMessageType.ACTIVATE_CAMERA,
                 cameraId,
             });
+            return response.success;
         },
         deactivateCamera: async (cameraId: string) => {
-            await ws.sendAsync({
+            const response = await ws.sendAsync({
                 type: ClientMessageType.DEACTIVATE_CAMERA,
                 cameraId,
             });
-
-            set((state) => {
-                const cameraIndex = get().availableCameras.findIndex(
-                    (cam) => cam.id === cameraId,
-                );
-
-                if (!state.availableCameras[cameraIndex].active) return;
-
-                state.availableCameras[cameraIndex] = {
-                    ...state.availableCameras[cameraIndex],
-                    active: false,
-                };
-            });
+            return response.success;
         },
         setSelectedCamera: async (cameraId: string) => {
-            await ws.sendAsync({
+            const response = await ws.sendAsync({
                 type: ClientMessageType.SUBSCRIBE_CAMERA,
                 cameraId,
             });
-
-            set((state) => {
+            if (response.success) set((state) => {
                 state.selectedCamera =
                     get().availableCameras.find((cam) => cam.id === cameraId) ??
                     null;
             });
+            return response.success;
         },
-        updateCameraCalibration: (
+        updateCameraCalibration: async (
             cameraId: string,
             calibration: CameraCalibration,
         ) => {
-            ws.send("updateCameraCalibration");
-
-            set((state) => {
-                const camera =
-                    state.availableCameras[
-                        get().availableCameras.findIndex(
-                            (cam) => cam.id === cameraId,
-                        )
-                    ];
-
-                if (!camera.active) return;
-
-                const calibrationIndex = camera.calibrations.findIndex(
-                    (cal) =>
-                        cal.width === calibration.width &&
-                        cal.height === calibration.height,
-                );
-
-                if (calibrationIndex !== -1) {
-                    camera.calibrations[calibrationIndex] = calibration;
-                } else {
-                    camera.calibrations.push(calibration);
-                }
-            });
+            const response = await ws.sendAsync({ type: ClientMessageType.UPDATE_CAMERA_CALIBRATION, cameraId, calibration });
+            return response.success;
         },
         updateCameraSettings: async (
             cameraId: string,
             settings: Partial<CameraSettings>,
         ) => {
-            await ws.sendAsync({
+            const response = await ws.sendAsync({
                 type: ClientMessageType.UPDATE_CAMERA_SETTINGS,
                 cameraId,
                 settings,
             });
-
-            set((state) => {
-                const camera =
-                    state.availableCameras[
-                        get().availableCameras.findIndex(
-                            (cam) => cam.id === cameraId,
-                        )
-                    ];
-
-                if (!camera.active) return;
-
-                camera.cameraSettings = {
-                    ...camera.cameraSettings,
-                    ...settings,
-                };
-            });
+            return response.success;
         },
         updateDetectionSettings: async (
             cameraId: string,
             settings: Partial<DetectionSettings>,
         ) => {
-            await ws.sendAsync({
+            const response = await ws.sendAsync({
                 type: ClientMessageType.UPDATE_DETECTION_SETTINGS,
                 cameraId,
                 settings,
             });
-
-            set((state) => {
-                const camera =
-                    state.availableCameras[
-                        get().availableCameras.findIndex(
-                            (cam) => cam.id === cameraId,
-                        )
-                    ];
-
-                if (!camera.active) return;
-
-                camera.detectionSettings = {
-                    ...camera.detectionSettings,
-                    ...settings,
-                };
-            });
+            return response.success;
         },
-        setRobotToCamera: (cameraId: string, robotToCamera: Pose3d) => {
-            ws.send("setRobotToCamera");
-
-            set((state) => {
-                const camera =
-                    state.availableCameras[
-                        get().availableCameras.findIndex(
-                            (cam) => cam.id === cameraId,
-                        )
-                    ];
-
-                if (!camera.active) return;
-
-                camera.robotToCamera = robotToCamera;
-            });
+        setRobotToCamera: async (cameraId: string, robotToCamera: Pose3d) => {
+            const response = await ws.sendAsync({ type: ClientMessageType.SET_ROBOT_TO_CAMERA, cameraId, robotToCamera });
+            return response.success;
         },
         setCameraDisplayName: async (cameraId: string, displayName: string) => {
-            await ws.sendAsync({
+            const response = await ws.sendAsync({
                 type: ClientMessageType.SET_CAMERA_DISPLAY_NAME,
                 cameraId,
                 name: displayName,
             });
-
-            set((state) => {
-                const camera =
-                    state.availableCameras[
-                        get().availableCameras.findIndex(
-                            (cam) => cam.id === cameraId,
-                        )
-                    ];
-
-                if (!camera.active) return false;
-
-                camera.displayName = displayName;
-            });
-            return true;
+            return response.success;
         },
         findCalibration: (cameraId: string) => {
             const camera =
@@ -331,7 +239,7 @@ export const createCameraSlice =
                     )
                 ];
 
-            if (!camera.active || !camera.cameraSettings.currentMode)
+            if (!camera?.active || !camera.cameraSettings.currentMode)
                 return undefined;
 
             const { width, height } = camera.cameraSettings.currentMode;
@@ -354,7 +262,7 @@ export const getStreamResolutions = (
         const h = Math.trunc(sourceHeight / divisor);
         if (w <= 0 || h <= 0) break;
         result.push({ width: w, height: h, divisor });
-        if (w <= 320 || h <= 240) break;
+        if (w <= 320 && h <= 240) break;
     }
 
     if (result.length === 0)

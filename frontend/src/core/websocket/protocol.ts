@@ -1,6 +1,169 @@
 import { nanoid } from "nanoid";
 import { z } from "zod";
 
+const nullableNumber = z.number().nullable().optional();
+const bytes = z.union([
+    z.custom<Uint8Array<ArrayBufferLike>>(
+        (value) => value instanceof Uint8Array,
+    ),
+    z.array(z.number().int().min(0).max(255)),
+]);
+export const PoseSchema = z.object({
+    x: z.number(),
+    y: z.number(),
+    z: z.number(),
+    roll: z.number(),
+    pitch: z.number(),
+    yaw: z.number(),
+});
+export const CalibrationSchema = z.object({
+    fx: z.number(),
+    fy: z.number(),
+    cx: z.number(),
+    cy: z.number(),
+    distortion: z.array(z.number()).length(8),
+    width: z.number().int(),
+    height: z.number().int(),
+});
+const mode = z.object({
+    width: z.number(),
+    height: z.number(),
+    framerate: z.number(),
+    format: z.string(),
+});
+const range = z.object({
+    minimum: z.number(),
+    maximum: z.number(),
+    step: z.number(),
+});
+export const CameraSettingsSchema = z.object({
+    supportedModes: z.array(mode),
+    currentMode: mode.nullable().optional(),
+    autoExposure: z.boolean(),
+    exposure: z.number(),
+    brightness: z.number(),
+    gain: z.number(),
+    backlightCompensation: z.number(),
+    streamOrientation: z.number(),
+    streamResolutionDivisor: z.number(),
+    streamFramerate: z.number(),
+});
+export const DetectionSettingsSchema = z.object({
+    tagFamily: z.string(),
+    tagFilterIds: z.array(z.number()),
+    decimate: z.number(),
+    blur: z.number(),
+    threads: z.number(),
+    decisionMargin: z.number(),
+    refineEdges: z.boolean(),
+    enablePoseEstimation: z.boolean(),
+    snapRobotPoseToFloor: z.boolean(),
+    alwaysUseSingleTagPoseEstimation: z.boolean(),
+    singleTagPoseAlgorithm: z.number(),
+});
+export const TargetSchema = z.object({
+    id: z.number(),
+    yaw: z.number(),
+    pitch: z.number(),
+    area: z.number(),
+    ambiguity: nullableNumber,
+    tag3d: PoseSchema.nullable().optional(),
+    discriminator: z.number().optional(),
+});
+const baseCamera = z.object({
+    id: z.string(),
+    name: z.string(),
+    physicalId: z.string().optional(),
+    displayName: z.string().optional(),
+});
+export const CameraSchema = z.discriminatedUnion("active", [
+    baseCamera.extend({ active: z.literal(false) }),
+    baseCamera.extend({
+        active: z.literal(true),
+        connected: z.boolean(),
+        robotToCamera: PoseSchema,
+        calibrations: z.array(CalibrationSchema),
+        controlRanges: z.object({
+            exposure: range.optional(),
+            brightness: range.optional(),
+            gain: range.optional(),
+            backlightCompensation: range.optional(),
+        }),
+        cameraSettings: CameraSettingsSchema,
+        detectionSettings: DetectionSettingsSchema,
+        rawRobotPose: PoseSchema.nullable().optional(),
+        targets: z.array(TargetSchema),
+        currentWidth: nullableNumber,
+        currentHeight: nullableNumber,
+        currentFramerate: nullableNumber,
+        currentLatency: nullableNumber,
+    }),
+]);
+export const RobotPoseSchema = z.object({
+    pose: PoseSchema,
+    usedTags: z.array(z.object({ id: z.number(), discriminator: z.number() })),
+});
+export const FieldLayoutSchema = z.object({
+    tags: z.array(
+        z.object({
+            id: z.number(),
+            discriminator: z.number(),
+            pose: PoseSchema,
+        }),
+    ),
+    tagSizeMeters: z.number(),
+});
+export const DeviceInfoSchema = z.object({
+    name: z.string(),
+    platform: z.string(),
+    version: z.string(),
+    uptimeSeconds: z.number(),
+    imageVersion: z.string().optional(),
+    hardwareModel: z.string().optional(),
+    gpuAcceleration: z.union([z.string(), z.boolean()]).optional(),
+    ipAddress: z.string().optional(),
+    diskUsagePercent: nullableNumber,
+});
+export const DeviceMetricsSchema = z.object({
+    cpuUsagePercent: nullableNumber,
+    memoryUsagePercent: nullableNumber,
+    cpuTemperatureCelsius: nullableNumber,
+    networkUsageMbps: nullableNumber,
+});
+export const RobotConnectionSchema = z.object({
+    connected: z.boolean(),
+    poseRecent: z.boolean(),
+    externalPoseMode: z.number(),
+    robotTimeSeconds: nullableNumber,
+});
+export const StateSchema = z.object({
+    availableCameras: z.array(CameraSchema).optional(),
+    fieldLayout: FieldLayoutSchema.optional(),
+    deviceInfo: DeviceInfoSchema.optional(),
+    deviceMetrics: DeviceMetricsSchema.optional(),
+    robotConnection: RobotConnectionSchema.optional(),
+    keepRadioEnabled: z.boolean().optional(),
+    robotSerialPort: z.string().optional(),
+    availableRobotSerialPorts: z.array(z.string()).optional(),
+    robotPose: RobotPoseSchema.nullable().optional(),
+    lastContributingCameraId: z.string().nullable().optional(),
+});
+export const LogPageSchema = z.object({
+    generation: z.string(),
+    reset: z.boolean(),
+    lines: z.array(z.string()),
+    cursor: z.number(),
+    end: z.number(),
+    hasMore: z.boolean(),
+    totalPages: z.number(),
+});
+export const LogLiveSchema = z.object({
+    generation: z.string(),
+    reset: z.boolean(),
+    lines: z.array(z.string()),
+    cursor: z.number(),
+});
+
 const REQUEST_ID_LENGTH = 8;
 
 const MessageIdSchema = z.object({
@@ -22,12 +185,13 @@ export enum ServerMessageType {
     PARSE_ERROR,
     STATE_UPDATE,
     SETTINGS_ARCHIVE,
+    CAMERA_TELEMETRY,
+    LOG_PAGE,
+    LOG_LIVE,
 }
 
 export const ServerMessageDraftSchema = z.discriminatedUnion("type", [
-    z.object({
-        type: z.literal(ServerMessageType.STATE_UPDATE),
-    }),
+    StateSchema.extend({ type: z.literal(ServerMessageType.STATE_UPDATE) }),
     z.object({
         type: z.literal(ServerMessageType.PARSE_ERROR),
         message: z.string().optional(),
@@ -39,8 +203,23 @@ export const ServerMessageDraftSchema = z.discriminatedUnion("type", [
         .extend(ClientMessageResponseSchema.shape),
     z.object({
         type: z.literal(ServerMessageType.SETTINGS_ARCHIVE),
-        archive: z.array(z.uint32()),
+        archive: bytes,
     }),
+    z.object({
+        type: z.literal(ServerMessageType.CAMERA_TELEMETRY),
+        cameraId: z.string(),
+        metrics: z.object({
+            fps: z.number(),
+            latencyMs: z.number(),
+            framesProcessed: z.number().optional(),
+        }),
+        targets: z.array(TargetSchema),
+        rawRobotPose: PoseSchema.nullable().optional(),
+        robotPose: RobotPoseSchema.nullable().optional(),
+        sourceCameraId: z.string().nullable().optional(),
+    }),
+    LogPageSchema.extend({ type: z.literal(ServerMessageType.LOG_PAGE) }),
+    LogLiveSchema.extend({ type: z.literal(ServerMessageType.LOG_LIVE) }),
 ]);
 
 export const ServerMessageSchema = withMessageId(ServerMessageDraftSchema);
@@ -62,6 +241,8 @@ export enum ClientMessageType {
     RESTART_SOFTWARE,
     REBOOT_DEVICE,
     FACTORY_RESET,
+    UPDATE_CAMERA_CALIBRATION,
+    SET_ROBOT_TO_CAMERA,
 }
 
 export const ClientMessageDraftSchema = z.discriminatedUnion("type", [
@@ -74,31 +255,31 @@ export const ClientMessageDraftSchema = z.discriminatedUnion("type", [
     }),
     z.object({
         type: z.literal(ClientMessageType.GET_LOGS),
-        end: z.uint64().optional(),
-        cursor: z.uint64().optional(),
+        end: z.number().optional(),
+        cursor: z.number().optional(),
         generation: z.string().optional(),
     }),
     z.object({
         type: z.literal(ClientMessageType.SUBSCRIBE_LOGS),
         generation: z.string().optional(),
-        cursor: z.uint64().optional(),
+        cursor: z.number().optional(),
     }),
     z.object({
         type: z.literal(ClientMessageType.UNSUBSCRIBE_LOGS),
     }),
     z.object({
         type: z.literal(ClientMessageType.IMPORT_SETTINGS),
-        archive: z.array(z.uint32()),
+        archive: bytes,
     }),
     z.object({
         type: z.literal(ClientMessageType.UPDATE_CAMERA_SETTINGS),
         cameraId: z.string(),
-        settings: z.any(),
+        settings: CameraSettingsSchema.partial(),
     }),
     z.object({
         type: z.literal(ClientMessageType.UPDATE_DETECTION_SETTINGS),
         cameraId: z.string(),
-        settings: z.any(),
+        settings: DetectionSettingsSchema.partial(),
     }),
     z.object({
         type: z.literal(ClientMessageType.ACTIVATE_CAMERA),
@@ -113,7 +294,10 @@ export const ClientMessageDraftSchema = z.discriminatedUnion("type", [
     }),
     z.object({
         type: z.literal(ClientMessageType.UPDATE_GLOBAL_SETTINGS),
-        settings: z.any(),
+        settings: z.object({
+            keepRadioEnabled: z.boolean().optional(),
+            robotSerialPort: z.string().optional(),
+        }),
     }),
     z.object({
         type: z.literal(ClientMessageType.SET_CAMERA_DISPLAY_NAME),
@@ -129,6 +313,16 @@ export const ClientMessageDraftSchema = z.discriminatedUnion("type", [
     z.object({
         type: z.literal(ClientMessageType.FACTORY_RESET),
     }),
+    z.object({
+        type: z.literal(ClientMessageType.UPDATE_CAMERA_CALIBRATION),
+        cameraId: z.string(),
+        calibration: CalibrationSchema,
+    }),
+    z.object({
+        type: z.literal(ClientMessageType.SET_ROBOT_TO_CAMERA),
+        cameraId: z.string(),
+        robotToCamera: PoseSchema,
+    }),
 ]);
 
 export const ClientMessageSchema = withMessageId(ClientMessageDraftSchema);
@@ -137,7 +331,8 @@ export type ClientMessage = z.infer<typeof ClientMessageSchema>;
 export type ServerMessage = z.infer<typeof ServerMessageSchema>;
 export type ClientMessageResponse = z.infer<typeof ClientMessageResponseSchema>;
 export type ClientMessageDraft = z.infer<typeof ClientMessageDraftSchema>;
-
+export type LogPage = z.infer<typeof LogPageSchema>;
+export type LogLive = z.infer<typeof LogLiveSchema>;
 export function makeRequestId(): string {
     return nanoid(REQUEST_ID_LENGTH);
 }

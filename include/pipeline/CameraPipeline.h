@@ -9,6 +9,7 @@
 #include <unordered_set>
 
 #include "apriltag/ApriltagPoseEstimate.h"
+#include "control/CameraPreferences.h"
 #include "math/geometry/Transform3d.h"
 #include "mjpeg/MJPEGWriter.h"
 #include "pipeline/Pipeline.h"
@@ -68,7 +69,8 @@ private:
                                const ApriltagDetectorSettings& latestDetection);
 
     nlohmann::json makeSnapshot(bool connected, int width, int height, double fps, double latencyMs,
-                                const nlohmann::json& targets,
+                                uint64_t framesProcessed, const nlohmann::json& targets,
+                                nlohmann::json robotPose = nullptr,
                                 nlohmann::json rawRobotPose = nullptr) const;
 
     MJPEGWriter& stream;

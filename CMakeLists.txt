@@ -34,6 +34,42 @@ file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp"
 )
 
+find_program(CLANG_FORMAT_EXECUTABLE NAMES clang-format)
+file(GLOB_RECURSE FORMAT_SOURCES CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/include/*.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/include/*.cc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/include/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/include/*.cxx"
+    "${CMAKE_CURRENT_SOURCE_DIR}/include/*.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/include/*.hh"
+    "${CMAKE_CURRENT_SOURCE_DIR}/include/*.hpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/include/*.hxx"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/*.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cxx"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/*.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/*.hh"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/*.hpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/*.hxx"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/*.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/*.cc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/*.cxx"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/*.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/*.hh"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/*.hpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/*.hxx"
+)
+if(CLANG_FORMAT_EXECUTABLE)
+    add_custom_target(format
+        COMMAND "${CLANG_FORMAT_EXECUTABLE}" -i ${FORMAT_SOURCES}
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+        COMMENT "Formatting include/, src/, and tests/ with clang-format"
+        VERBATIM
+    )
+endif()
+
 # Exclude platform implementations from the default sources
 list(FILTER SOURCES EXCLUDE REGEX
     "/src/device/platform/"
@@ -73,7 +109,7 @@ target_link_libraries(pose_transform_test PRIVATE Eigen3::Eigen)
 add_executable(settings_validation_test EXCLUDE_FROM_ALL tests/SettingsValidationTest.cpp)
 target_include_directories(settings_validation_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_link_libraries(settings_validation_test PRIVATE nlohmann_json::nlohmann_json)
-add_executable(global_settings_test EXCLUDE_FROM_ALL tests/GlobalSettingsTest.cpp src/control/GlobalSettings.cpp)
+add_executable(global_settings_test EXCLUDE_FROM_ALL tests/GlobalSettingsTest.cpp src/control/GlobalSettings.cpp src/control/SerialPort.cpp)
 target_include_directories(global_settings_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_link_libraries(global_settings_test PRIVATE nlohmann_json::nlohmann_json spdlog::spdlog)
 target_compile_options(global_settings_test PRIVATE
@@ -97,7 +133,7 @@ target_compile_options(log_service_test PRIVATE
 add_executable(camera_media_settings_test EXCLUDE_FROM_ALL tests/CameraMediaSettingsTest.cpp
     src/vision/CameraCalibration.cpp src/vision/StreamSettings.cpp)
 target_include_directories(camera_media_settings_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
-target_link_libraries(camera_media_settings_test PRIVATE nlohmann_json::nlohmann_json ${OPENCV_MODULES_BUILD})
+target_link_libraries(camera_media_settings_test PRIVATE nlohmann_json::nlohmann_json spdlog::spdlog ${OPENCV_MODULES_BUILD})
 target_compile_options(camera_media_settings_test PRIVATE
     $<$<CXX_COMPILER_ID:MSVC>:/UNDEBUG>
     $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-UNDEBUG>
@@ -152,6 +188,7 @@ add_executable(pose_estimator_test EXCLUDE_FROM_ALL
     src/pipeline/RobotPoseTracker.cpp
     src/control/RobotLink.cpp
     src/control/SerialPort.cpp
+    src/control/GlobalSettings.cpp
     src/device/CameraFrameGrabber.cpp
     ${GEOMETRY_SOURCES}
 )
@@ -163,7 +200,7 @@ add_executable(websocket_protocol_test_server EXCLUDE_FROM_ALL
     src/control/RealtimeTelemetryPublisher.cpp src/control/LogService.cpp)
 target_include_directories(websocket_protocol_test_server PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_compile_definitions(websocket_protocol_test_server PRIVATE GOATVISION_WEBSOCKET_TESTING)
-target_link_libraries(websocket_protocol_test_server PRIVATE uWebSockets nlohmann_json::nlohmann_json spdlog::spdlog)
+target_link_libraries(websocket_protocol_test_server PRIVATE uWebSockets nlohmann_json::nlohmann_json spdlog::spdlog nanoid::nanoid)
 if(WIN32)
     target_link_libraries(websocket_protocol_test_server PRIVATE ws2_32)
 endif()
@@ -175,7 +212,7 @@ add_executable(device_controller_test_server EXCLUDE_FROM_ALL
     tests/DeviceControllerTestServer.cpp ${CONTROLLER_TEST_SOURCES})
 target_include_directories(device_controller_test_server PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_compile_definitions(device_controller_test_server PRIVATE GOATVISION_VERSION="test")
-target_link_libraries(device_controller_test_server PRIVATE apriltag fmt::fmt spdlog::spdlog
+target_link_libraries(device_controller_test_server PRIVATE apriltag fmt::fmt spdlog::spdlog nanoid::nanoid
     uWebSockets nlohmann_json::nlohmann_json Eigen3::Eigen goatvision_miniz ${OPENCV_MODULES_BUILD})
 if(WIN32)
     target_link_libraries(device_controller_test_server PRIVATE ws2_32)

@@ -23,7 +23,7 @@ export interface DeviceInfo {
     uptimeSeconds: number;
     imageVersion?: string;
     hardwareModel?: string;
-    gpuAcceleration?: boolean;
+    gpuAcceleration?: string | boolean;
     ipAddress?: string;
     diskUsagePercent?: number | null;
 }
@@ -39,9 +39,9 @@ export interface DeviceStatusSlice {
     robotConnection: RobotConnectionStatus;
     deviceInfo: DeviceInfo;
     deviceMetrics: DeviceMetrics;
-    restartSoftware: () => void;
-    rebootDevice: () => void;
-    factoryReset: () => void;
+    restartSoftware: () => Promise<boolean>;
+    rebootDevice: () => Promise<boolean>;
+    factoryReset: () => Promise<boolean>;
 }
 
 export const createDeviceStatusSlice =
@@ -73,18 +73,18 @@ export const createDeviceStatusSlice =
             networkUsageMbps: null,
         },
         restartSoftware: async () => {
-            await ws.sendAsync({
+            return (await ws.sendAsync({
                 type: ClientMessageType.RESTART_SOFTWARE,
-            });
+            })).success;
         },
         rebootDevice: async () => {
-            await ws.sendAsync({
+            return (await ws.sendAsync({
                 type: ClientMessageType.REBOOT_DEVICE,
-            });
+            })).success;
         },
         factoryReset: async () => {
-            await ws.sendAsync({
+            return (await ws.sendAsync({
                 type: ClientMessageType.FACTORY_RESET,
-            });
+            })).success;
         },
     });

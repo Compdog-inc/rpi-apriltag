@@ -10,19 +10,18 @@
 class DeviceWebSocket;
 class Pipeline;
 
-class RealtimeTelemetryPublisher
-{
+class RealtimeTelemetryPublisher {
 public:
-    explicit RealtimeTelemetryPublisher(DeviceWebSocket &webSocket);
-    void add(const std::shared_ptr<Pipeline> &pipeline);
-    void remove(const std::string &id);
+    explicit RealtimeTelemetryPublisher(DeviceWebSocket& webSocket);
+    void add(const std::shared_ptr<Pipeline>& pipeline);
+    void remove(const std::string& id);
     void clear();
     void stop();
 
 private:
     void run(std::stop_token stopToken);
 
-    DeviceWebSocket &webSocket;
+    DeviceWebSocket& webSocket;
     std::mutex mutex;
     std::condition_variable_any wakeup;
     std::unordered_map<std::string, std::shared_ptr<Pipeline>> pipelines;

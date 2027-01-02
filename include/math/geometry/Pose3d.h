@@ -1,17 +1,16 @@
 #pragma once
 
-#include "units.h"
 #include "math/geometry/Pose2d.h"
 #include "math/geometry/Rotation3d.h"
 #include "math/geometry/Transform3d.h"
 #include "math/geometry/Translation3d.h"
 #include "math/geometry/Twist3d.h"
+#include "units.h"
 
 /**
  * @brief Represents a position on a 3d space that has a specified orientation.
  */
-class Pose3d
-{
+class Pose3d {
 private:
     Translation3d translation;
     Rotation3d rotation;
@@ -85,35 +84,35 @@ public:
      * @param x (meter_t) : The x value to set.
      * @return Reference to this pose (for chaining).
      */
-    Pose3d &setX(units::length::meter_t x);
+    Pose3d& setX(units::length::meter_t x);
 
     /**
      * @brief Sets the y coordinate of the pose in meters.
      * @param y (meter_t) : The y value to set.
      * @return Reference to this pose (for chaining).
      */
-    Pose3d &setY(units::length::meter_t y);
+    Pose3d& setY(units::length::meter_t y);
 
     /**
      * @brief Sets the z coordinate of the pose in meters.
      * @param z (meter_t) : The z value to set.
      * @return Reference to this pose (for chaining).
      */
-    Pose3d &setZ(units::length::meter_t z);
+    Pose3d& setZ(units::length::meter_t z);
 
     /**
      * @brief Sets the translation of the pose.
      * @param translation (Translation3d) : The translation to set.
      * @return Reference to this pose (for chaining).
      */
-    Pose3d &setTranslation(Translation3d translation);
+    Pose3d& setTranslation(Translation3d translation);
 
     /**
      * @brief Sets the rotation of the pose.
      * @param rotation (Rotation3d) : The rotation to set.
      * @return Reference to this pose (for chaining).
      */
-    Pose3d &setRotation(Rotation3d rotation);
+    Pose3d& setRotation(Rotation3d rotation);
 
     /**
      * @brief Sets the full pose from x, y, and theta.
@@ -123,7 +122,7 @@ public:
      * @param rotation (Rotation3d) : The rotation to set.
      * @return Reference to this pose (for chaining).
      */
-    Pose3d &setPose(units::length::meter_t x, units::length::meter_t y, units::length::meter_t z,
+    Pose3d& setPose(units::length::meter_t x, units::length::meter_t y, units::length::meter_t z,
                     Rotation3d rotation);
 
     /**
@@ -132,7 +131,7 @@ public:
      * @param rotation (Rotation3d) : The rotation to set.
      * @return Reference to this pose (for chaining).
      */
-    Pose3d &setPose(Translation3d translation, Rotation3d rotation);
+    Pose3d& setPose(Translation3d translation, Rotation3d rotation);
 
     /**
      * @brief Computes an updated pose by applying a specified twist.
@@ -170,14 +169,14 @@ public:
      * @param other (const Transform3d&) : The specified transformation to increment by.
      * @return The sum of the poses.
      */
-    Pose3d &operator+=(const Transform3d &transform);
+    Pose3d& operator+=(const Transform3d& transform);
 
     /**
      * @brief Decrements a specifed pose transformations by another.
      * @param other (const Transform3d&) : The specified transformation to decrement by.
      * @return The difference in poses.
      */
-    Pose3d &operator-=(const Transform3d &transform);
+    Pose3d& operator-=(const Transform3d& transform);
 
     /**
      * @brief Determines whether two poses are equal.
@@ -185,7 +184,7 @@ public:
      * @param b (const Pose3d&) : The specified right operand.
      * @return Whether or not the poses are equal.
      */
-    friend bool operator==(const Pose3d &a, const Pose3d &b);
+    friend bool operator==(const Pose3d& a, const Pose3d& b);
 
     /**
      * @brief Computes the sum of a specified pose and transformation.
@@ -193,7 +192,7 @@ public:
      * @param b (const Transform3d&) : The specified right operand.
      * @return The summed pose.
      */
-    friend Pose3d operator+(const Pose3d &a, Transform3d &b);
+    friend Pose3d operator+(const Pose3d& a, Transform3d& b);
 
     /**
      * @brief Computes the difference of a specified pose and transformation.
@@ -201,22 +200,20 @@ public:
      * @param b (const Transform3d&) : The specified right operand.
      * @return The subtracted from pose.
      */
-    friend Pose3d operator-(const Pose3d &a, Transform3d &b);
+    friend Pose3d operator-(const Pose3d& a, Transform3d& b);
 
     // TODO change this? our minus operator is different from WPILib's which effectively does this.
     // why?
 
-    Transform3d wpilibMinus(Pose3d other)
-    {
+    Transform3d wpilibMinus(Pose3d other) {
         const auto pose = this->relativeTo(other);
         return Transform3d{pose.getTranslation(), pose.getRotation()};
     }
 
-    Pose3d wpilibPlus(Transform3d other)
-    {
+    Pose3d wpilibPlus(Transform3d other) {
         return Pose3d(translation + other.getTranslation().rotateBy(rotation),
                       other.getRotation() + rotation);
     }
 
-    static Pose3d interpolate(const Pose3d &a, const Pose3d &b, double t);
+    static Pose3d interpolate(const Pose3d& a, const Pose3d& b, double t);
 };

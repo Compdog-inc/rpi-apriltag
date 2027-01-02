@@ -1,13 +1,11 @@
 #pragma once
 
-#include "math/geometry/Pose3d.h"
-
 #include <cmath>
 
-inline Pose3d robotPoseForOutput(const Pose3d &pose, bool snapToFloor)
-{
-    if (!snapToFloor)
-        return pose;
+#include "math/geometry/Pose3d.h"
+
+inline Pose3d robotPoseForOutput(const Pose3d& pose, bool snapToFloor) {
+    if (!snapToFloor) return pose;
 
     const auto rotation = pose.getRotation().getQuaternion().toRotationMatrix();
     const units::angle::radian_t yaw{std::atan2(rotation(1, 0), rotation(0, 0))};

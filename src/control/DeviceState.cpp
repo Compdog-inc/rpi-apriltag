@@ -12,7 +12,7 @@ namespace {
     nlohmann::json makeCameraState(const std::string& id, const CameraData& saved,
                                    const PipelineMap& pipelines) {
         const auto pipeline = pipelines.find(id);
-        if (pipeline != pipelines.end()) {
+        if (pipeline != pipelines.end() && saved.device.active) {
             return pipeline->second->snapshot();
         } else {
             return {
@@ -39,10 +39,26 @@ nlohmann::json makeDeviceState(const CameraPreferencesMap& preferences,
     std::sort(ids.begin(), ids.end());
 
     nlohmann::json cameras = nlohmann::json::array();
+    nlohmann::json robotPose = nullptr;
+    nlohmann::json lastCamera = nullptr;
 
     for (const std::string& id : ids) {
         const CameraData& saved = preferences.at(id);
         auto cameraState = makeCameraState(id, saved, pipelines);
+        if (!saved.device.active && !connectedDevices.contains(id)) continue;
+        if (cameraState.contains("active") && cameraState["active"] == true) {
+            cameraState["connected"] =
+                connectedDevices.contains(id) && cameraState.value("connected", false);
+        }
+        if (cameraState.contains("robotPose") && cameraState.at("robotPose").is_object()) {
+            const auto& raw = cameraState.at("robotPose");
+            nlohmann::json pose = nlohmann::json::object();
+            for (const char* key : {"x", "y", "z", "roll", "pitch", "yaw"})
+                if (raw.contains(key)) pose[key] = raw.at(key);
+            robotPose = {{"pose", std::move(pose)},
+                         {"usedTags", raw.value("usedTags", nlohmann::json::array())}};
+            lastCamera = raw.value("sourceCameraId", id);
+        }
         cameras.push_back(cameraState);
     }
 
@@ -65,7 +81,10 @@ nlohmann::json makeDeviceState(const CameraPreferencesMap& preferences,
                                    .count()},
          }},
         {"availableCameras", std::move(cameras)},
-        {"fieldLayout", fieldTags},
+        {"robotPose", std::move(robotPose)},
+        {"lastContributingCameraId", std::move(lastCamera)},
+        {"fieldLayout",
+         {{"tags", fieldTags}, {"tagSizeMeters", fieldLayout.getTagSize().to<double>()}}},
         {"deviceMetrics",
          {
              {"cpuUsagePercent", systemTelemetry.cpuUsagePercent

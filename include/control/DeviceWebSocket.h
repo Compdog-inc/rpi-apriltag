@@ -1,5 +1,9 @@
 #pragma once
 
+#if defined(_WIN32)
+#include <winsock2.h>
+#endif
+
 #include <WebSocket.h>
 
 #include <chrono>
@@ -20,6 +24,9 @@ enum class ServerMessageType {
     PARSE_ERROR,
     STATE_UPDATE,
     SETTINGS_ARCHIVE,
+    CAMERA_TELEMETRY,
+    LOG_PAGE,
+    LOG_LIVE,
 };
 
 enum class ClientMessageType {
@@ -39,6 +46,8 @@ enum class ClientMessageType {
     RESTART_SOFTWARE,
     REBOOT_DEVICE,
     FACTORY_RESET,
+    UPDATE_CAMERA_CALIBRATION,
+    SET_ROBOT_TO_CAMERA,
 };
 
 class DeviceWebSocket {

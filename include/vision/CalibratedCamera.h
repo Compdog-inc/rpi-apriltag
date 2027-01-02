@@ -98,7 +98,7 @@ public:
     }
 
     void setCameraMatrix(const Eigen::Matrix3d& cameraMatrix);
-    void setCalibration(const std::optional<CameraCalibration>& calibration, int width, int height);
+    void setCalibration(const std::optional<CameraCalibration>& calibration);
     bool hasCalibration() const {
         return calibrated;
     }

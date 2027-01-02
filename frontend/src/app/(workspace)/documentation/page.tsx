@@ -1,4 +1,4 @@
-import DocumentationPage from "../../../components/documentation/DocumentationPage";
+import DocumentationPage from "@/features/documentation/components/DocumentationPage";
 export const metadata = { title: "Goatvision - Documentation" };
 export const dynamic = "force-static";
 

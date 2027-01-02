@@ -1,12 +1,10 @@
 #pragma once
 
+#include <Eigen/Core>
 #include <array>
 #include <optional>
 
-#include <Eigen/Core>
-
-class AdaptivePoseAxis
-{
+class AdaptivePoseAxis {
 public:
     void initialize(double position, double standardDeviation, bool angular);
     void predict(double elapsed, double evidenceDeviation, bool angular);
@@ -18,8 +16,7 @@ public:
     double position(double dt, bool angular) const;
 
 private:
-    struct Model
-    {
+    struct Model {
         Eigen::Vector2d state = Eigen::Vector2d::Zero();
         Eigen::Matrix2d covariance = Eigen::Matrix2d::Identity();
         double probability = 0.5;

@@ -2,18 +2,17 @@
 
 #include <array>
 #include <chrono>
+#include <opencv2/opencv.hpp>
 #include <vector>
 
-#include "units.h"
 #include "math/geometry/Rotation3d.h"
-#include <opencv2/opencv.hpp>
+#include "units.h"
 
 using namespace units::literals;
 using namespace units::length;
 using namespace units::angle;
 
-enum class CameraDetectionType
-{
+enum class CameraDetectionType {
     Apriltag,
     ColorBlob,
     ColorCode,
@@ -24,8 +23,7 @@ enum class CameraDetectionType
  * @brief Represents a detected object from the camera (Apriltag, ColorBlob, or
  * ObjectDetection).
  */
-struct CameraDetectionObject
-{
+struct CameraDetectionObject {
     /**
      * @brief The id of the object
      */
@@ -83,8 +81,7 @@ struct CameraDetectionObject
  * @brief Represents a camera detection update, including the timestamp and
  * detected objects.
  */
-struct CameraDetectionUpdate
-{
+struct CameraDetectionUpdate {
     /**
      * @brief The update timestamp in seconds
      */

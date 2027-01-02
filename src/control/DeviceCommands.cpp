@@ -48,17 +48,32 @@ DeviceMaintenanceAction DeviceController::processCommands(
                 webSocket.broadcastState(snapshot());
             } break;
             case ClientMessageType::IMPORT_SETTINGS: {
-                importArchive(message.payload.at("archive").get_binary());
+                const auto& archive = message.payload.at("archive");
+                if (archive.is_binary())
+                    importArchive(archive.get_binary());
+                else if (archive.is_array()) {
+                    std::vector<uint8_t> bytes;
+                    for (const auto& value : archive) {
+                        if (!value.is_number_integer() || value.get<int>() < 0 ||
+                            value.get<int>() > 255)
+                            throw std::invalid_argument("Archive must contain bytes");
+                        bytes.push_back(value.get<uint8_t>());
+                    }
+                    importArchive(bytes);
+                } else
+                    throw std::invalid_argument("Archive must contain bytes");
                 message.respond(true);
                 webSocket.broadcastState(snapshot());
             } break;
             case ClientMessageType::EXPORT_SETTINGS: {
                 message.respondSuccessAndSend(
                     {{"type", ServerMessageType::SETTINGS_ARCHIVE},
+                     {"id", message.id},
                      {"archive", nlohmann::json::binary(exportArchive())}});
             } break;
             case ClientMessageType::UPDATE_GLOBAL_SETTINGS: {
-                globalSettings->import(message.payload.at("settings"));
+                const auto& settings = message.payload.at("settings");
+                globalSettings->import(settings);
                 message.respond(true);
                 webSocket.broadcastState(snapshot());
             } break;
@@ -79,37 +94,40 @@ void DeviceController::processCameraCommand(const DeviceWebSocket::ClientMessage
     const auto savedIt = preferences.find(cameraId);
     if (savedIt == preferences.end())
         throw std::invalid_argument("The requested camera is not in the discovered inventory");
-    CameraPreferences& saved = savedIt->second;
+    CameraData& saved = savedIt->second;
     const auto pipeline = pipelines.find(cameraId);
 
     switch (message.type) {
     case ClientMessageType::ACTIVATE_CAMERA: {
-        saved.active = true;
-        saved.configured = true;
+        saved.device.active = true;
         ensurePipeline(cameraId);
         persist();
         message.respond(true);
+        webSocket.broadcastState(snapshot());
     } break;
     case ClientMessageType::DEACTIVATE_CAMERA: {
-        saved.active = false;
+        saved.device.active = false;
         if (pipeline != pipelines.end()) {
             realtimeTelemetry.remove(cameraId);
             pipeline->second->stop();
             pipelines.erase(pipeline);
         }
         stream.unregisterCamera(cameraId);
+        CameraData inactive;
+        inactive.device = saved.device;
+        inactive.physicalId = saved.physicalId;
+        inactive.cameraSettings.device = inactive.device;
+        saved = std::move(inactive);
         persist();
         message.respond(true);
+        webSocket.broadcastState(snapshot());
     } break;
     case ClientMessageType::SET_CAMERA_DISPLAY_NAME: {
         const std::string nextName = cameraDisplayNameFromJson(message.payload.at("name"));
         const std::string previousName = saved.displayName;
-        const bool previouslyConfigured = saved.configured;
         saved.displayName = nextName;
-        saved.configured = true;
         if (!camera_preferences::save(configFile, preferences)) {
             saved.displayName = previousName;
-            saved.configured = previouslyConfigured;
             throw std::runtime_error("Unable to persist camera settings");
         }
         message.respond(true);
@@ -122,6 +140,36 @@ void DeviceController::processCameraCommand(const DeviceWebSocket::ClientMessage
         auto& camera = dynamic_cast<CameraPipeline&>(*pipeline->second);
         setCameraSettings(saved, camera, message.payload.at("settings"));
         message.respond(true);
+    } break;
+    case ClientMessageType::UPDATE_CAMERA_CALIBRATION: {
+        if (pipeline == pipelines.end())
+            throw std::invalid_argument("Activate this camera before changing its settings");
+        const auto parsed =
+            cameraCalibrationsFromJson(nlohmann::json::array({message.payload.at("calibration")}));
+        auto calibrations = saved.calibrations;
+        for (const auto& calibration : parsed) {
+            for (auto it = calibrations.begin(); it != calibrations.end();)
+                if (it->width == calibration.width && it->height == calibration.height)
+                    it = calibrations.erase(it);
+                else
+                    ++it;
+            calibrations.insert(calibration);
+        }
+        saved.calibrations = calibrations;
+        dynamic_cast<CameraPipeline&>(*pipeline->second).setCalibrations(std::move(calibrations));
+        persist();
+        message.respond(true);
+        webSocket.broadcastState(snapshot());
+    } break;
+    case ClientMessageType::SET_ROBOT_TO_CAMERA: {
+        const auto value = camera_preferences::robotToCameraFromJson(
+            message.payload.at("robotToCamera"), saved.robotToCamera);
+        saved.robotToCamera = value;
+        if (pipeline != pipelines.end())
+            dynamic_cast<CameraPipeline&>(*pipeline->second).setRobotToCamera(value);
+        persist();
+        message.respond(true);
+        webSocket.broadcastState(snapshot());
     } break;
     case ClientMessageType::UPDATE_DETECTION_SETTINGS: {
         if (pipeline == pipelines.end())
@@ -138,78 +186,29 @@ void DeviceController::processCameraCommand(const DeviceWebSocket::ClientMessage
 
 void DeviceController::setCameraSettings(CameraData& saved, CameraPipeline& pipeline,
                                          const nlohmann::json& settings) {
-    CameraSettings next = pipeline.getCameraSettings();
-    Transform3d nextRobotToCamera = saved.robotToCamera;
-    if (settings.contains("robotToCamera"))
-        nextRobotToCamera = camera_preferences::robotToCameraFromJson(settings.at("robotToCamera"),
-                                                                      saved.robotToCamera);
-    const auto& modes = next.device.supportedModes.empty() ? saved.device.supportedModes
-                                                           : next.device.supportedModes;
-    next.modeIndex =
-        static_cast<uint8_t>(readInteger(settings, "modeIndex", next.modeIndex, 0,
-                                         modes.empty() ? 255 : static_cast<int>(modes.size()) - 1));
-    next.autoExposure = readBoolean(settings, "autoExposure", next.autoExposure);
-    const auto& ranges = saved.device.controlRanges;
-    next.exposure = readInteger(settings, "exposure", next.exposure,
-                                ranges.exposure ? ranges.exposure->minimum : -32768,
-                                ranges.exposure ? ranges.exposure->maximum : 32767);
-    next.brightness = readInteger(settings, "brightness", next.brightness,
-                                  ranges.brightness ? ranges.brightness->minimum : -32768,
-                                  ranges.brightness ? ranges.brightness->maximum : 32767);
-    next.gain =
-        readInteger(settings, "gain", next.gain, ranges.gain ? ranges.gain->minimum : -32768,
-                    ranges.gain ? ranges.gain->maximum : 32767);
-    next.backlightCompensation = static_cast<BacklightCompensation>(readInteger(
-        settings, "backlightCompensation", static_cast<uint8_t>(next.backlightCompensation),
-        ranges.backlightCompensation ? ranges.backlightCompensation->minimum : 0,
-        ranges.backlightCompensation ? ranges.backlightCompensation->maximum : 2));
-    auto calibration = saved.calibration;
-    if (settings.contains("calibration")) {
-        calibration = cameraCalibrationFromJson(settings.at("calibration"), saved.calibration);
-        if (calibration && !calibration->width && !calibration->height && !modes.empty()) {
-            const auto& mode = modes.at(next.modeIndex);
-            calibration->width = mode.width;
-            calibration->height = mode.height;
-        }
-    }
-    auto streamSettings = saved.stream;
-    if (settings.contains("stream"))
-        streamSettings = streamSettingsFromJson(settings.at("stream"), streamSettings);
-    if (!modes.empty()) {
-        const auto& mode = modes.at(next.modeIndex);
-        streamSettings =
-            boundedStreamSettings(streamSettings, mode.width, mode.height, mode.framerate);
-    }
-    pipeline.setCameraSettings(next);
-    pipeline.setRobotToCamera(nextRobotToCamera);
-    pipeline.setCalibration(calibration);
-    pipeline.setStreamSettings(streamSettings);
-    saved.modeIndex = next.modeIndex;
-    saved.autoExposure = next.autoExposure;
-    saved.exposure = next.exposure;
-    saved.brightness = next.brightness;
-    saved.gain = next.gain;
-    saved.backlightCompensation = next.backlightCompensation;
-    saved.robotToCamera = nextRobotToCamera;
-    saved.calibration = std::move(calibration);
-    saved.stream = streamSettings;
-    if (!saved.calibration) {
-        saved.detection.poseEstimation = false;
-        pipeline.setDetectionSettings(saved.detection, saved.tagIds);
+    auto next = saved;
+    next.cameraSettings = pipeline.getCameraSettings();
+    camera_preferences::readCameraSettings(settings, next);
+    saved = std::move(next);
+    pipeline.setCameraSettings(saved.cameraSettings);
+    pipeline.setRobotToCamera(saved.robotToCamera);
+    pipeline.setCalibrations(saved.calibrations);
+    if (saved.calibrations.empty()) {
+        saved.detectionSettings.enablePoseEstimation = false;
+        pipeline.setDetectionSettings(saved.detectionSettings);
     }
     persist();
     webSocket.broadcastState(snapshot());
 }
 
-void DeviceController::setDetectionSettings(CameraPreferences& saved, CameraPipeline& pipeline,
+void DeviceController::setDetectionSettings(CameraData& saved, CameraPipeline& pipeline,
                                             const nlohmann::json& settings) {
     ApriltagDetectorSettings next = pipeline.getDetectionSettings();
-    auto nextTagIds = saved.tagIds;
-    readDetectionSettings(settings, next, nextTagIds);
-    if (next.poseEstimation && !saved.calibration)
+    camera_preferences::readDetectionSettings(settings, next);
+    if (next.enablePoseEstimation && saved.calibrations.empty())
         throw std::invalid_argument("Add a camera calibration before enabling 3D AprilTag mode");
-    saved.tagIds = nextTagIds;
-    saved.detection = next;
-    pipeline.setDetectionSettings(next, std::move(nextTagIds));
+    saved.detectionSettings = next;
+    pipeline.setDetectionSettings(next);
     persist();
+    webSocket.broadcastState(snapshot());
 }

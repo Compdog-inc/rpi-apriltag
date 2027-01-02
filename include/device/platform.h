@@ -1,16 +1,14 @@
 #pragma once
 
+#include <opencv2/opencv.hpp>
+#include <optional>
 #include <string>
 #include <vector>
-#include <optional>
-#include <opencv2/opencv.hpp>
 
 #include "camera.h"
 
-namespace platform
-{
-    struct SystemTelemetry
-    {
+namespace platform {
+    struct SystemTelemetry {
         std::string imageVersion;
         std::string hardwareModel;
         std::string gpuAcceleration;
@@ -27,14 +25,13 @@ namespace platform
 
     std::vector<CameraDevice> getAvailableCameras();
     std::vector<std::string> getAvailableSerialDevices();
-    cv::VideoCapture createVideoCapture(const CameraSettings &settings);
-    bool applyCameraSettings(cv::VideoCapture &capture,
-                             const CameraSettings &current,
-                             const CameraSettings &updated);
-    bool applyAutoExposure(cv::VideoCapture &capture, bool enabled, int32_t exposure);
+    cv::VideoCapture createVideoCapture(const CameraSettings& settings);
+    bool applyCameraSettings(cv::VideoCapture& capture, const CameraSettings& current,
+                             const CameraSettings& updated);
+    bool applyAutoExposure(cv::VideoCapture& capture, bool enabled, int32_t exposure);
 
     bool isRadioSwitchEnabled();
     void setupAccessPoint();
     void enableRadio();
     void disableRadio();
-}
+}  // namespace platform

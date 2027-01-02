@@ -12,10 +12,9 @@
 
 using PipelineMap = std::unordered_map<std::string, std::shared_ptr<Pipeline>>;
 
-nlohmann::json makeDeviceState(
-    const CameraPreferencesMap &preferences,
-    const PipelineMap &pipelines,
-    const std::unordered_set<std::string> &connectedDevices,
-    const ApriltagFieldLayout &fieldLayout,
-    const nlohmann::json &fieldTags,
-    std::chrono::steady_clock::time_point processStarted);
+nlohmann::json makeDeviceState(const CameraPreferencesMap& preferences,
+                               const PipelineMap& pipelines,
+                               const std::unordered_set<std::string>& connectedDevices,
+                               const ApriltagFieldLayout& fieldLayout,
+                               const nlohmann::json& fieldTags,
+                               std::chrono::steady_clock::time_point processStarted);

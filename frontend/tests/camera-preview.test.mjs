@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 
-const css = fs.readFileSync(new URL("../src/components/camera/CameraPreview.module.css", import.meta.url), "utf8");
+const css = fs.readFileSync(new URL("../src/features/dashboard/components/camera/CameraPreview.module.css", import.meta.url), "utf8");
 
 function rules(selector) {
     const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

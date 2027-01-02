@@ -2,8 +2,7 @@
 
 #include "math/geometry/Transform3d.h"
 
-struct ApriltagPoseEstimate
-{
+struct ApriltagPoseEstimate {
     /**
      * @brief The ID of the AprilTag.
      */
@@ -64,8 +63,8 @@ struct ApriltagPoseEstimate
      * @param pose2 The second pose estimate.
      * @param error2 The reprojection error of the second pose estimate.
      */
-    ApriltagPoseEstimate(uint8_t id, const Transform3d &pose1, double error1,
-                         const Transform3d &pose2, double error2, size_t cameraObjectIndex);
+    ApriltagPoseEstimate(uint8_t id, const Transform3d& pose1, double error1,
+                         const Transform3d& pose2, double error2, size_t cameraObjectIndex);
 
     /**
      * @brief The ambiguity of the pose estimate.

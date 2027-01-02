@@ -1,9 +1,11 @@
 #include "control/GlobalSettings.h"
-#include "logger.h"
 
 #include <fstream>
 #include <mutex>
 #include <stdexcept>
+
+#include "control/SerialPort.h"
+#include "logger.h"
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -12,70 +14,97 @@
 #include <windows.h>
 #endif
 
-GlobalSettings::GlobalSettings(std::filesystem::path path) : path(std::move(path))
-{
-    if (!std::filesystem::exists(this->path))
-        return;
-    try
-    {
+GlobalSettings::GlobalSettings(std::filesystem::path path) : path(std::move(path)) {
+    if (!std::filesystem::exists(this->path)) return;
+    try {
         std::ifstream file(this->path);
         const auto value = nlohmann::json::parse(file);
-        if (!value.is_object() || (value.contains("keepRadioEnabled") && !value.at("keepRadioEnabled").is_boolean()))
+        if (!value.is_object() ||
+            (value.contains("keepRadioEnabled") && !value.at("keepRadioEnabled").is_boolean()))
             throw std::invalid_argument("Invalid global settings");
         if (value.contains("keepRadioEnabled"))
             keepRadio = value.at("keepRadioEnabled").get<bool>();
-    }
-    catch (const std::exception &error)
-    {
+        if (value.contains("robotSerialPort")) {
+            if (!value.at("robotSerialPort").is_string())
+                throw std::invalid_argument("Invalid robot serial port");
+            robotPort = value.at("robotSerialPort").get<std::string>();
+        }
+    } catch (const std::exception& error) {
         Logger::get("GlobalSettings")->error("Unable to load global settings: {}", error.what());
     }
 }
 
-nlohmann::json GlobalSettings::json() const { return {{"keepRadioEnabled", keepRadioEnabled()}}; }
+nlohmann::json GlobalSettings::json() const {
+    return {{"keepRadioEnabled", keepRadioEnabled()}, {"robotSerialPort", robotSerialPort()}};
+}
 
-void GlobalSettings::import(const nlohmann::json &value)
-{
-    if (!value.is_object())
-        throw std::invalid_argument("Global settings must be an object");
-    if (value.contains("keepRadioEnabled"))
-    {
+std::string GlobalSettings::robotSerialPort() const {
+    std::lock_guard lock(settingsMutex);
+    return robotPort;
+}
+
+void GlobalSettings::import(const nlohmann::json& value) {
+    if (!value.is_object()) throw std::invalid_argument("Global settings must be an object");
+    if (value.contains("keepRadioEnabled")) {
         if (!value.at("keepRadioEnabled").is_boolean())
             throw std::invalid_argument("keepRadioEnabled must be a boolean");
         setKeepRadioEnabled(value.at("keepRadioEnabled").get<bool>());
     }
+    if (value.contains("robotSerialPort")) {
+        if (!value.at("robotSerialPort").is_string())
+            throw std::invalid_argument("robotSerialPort must be a string");
+        const auto port = value.at("robotSerialPort").get<std::string>();
+        setRobotSerialPort(port);
+    }
 }
 
-void GlobalSettings::setKeepRadioEnabled(bool value)
-{
+void GlobalSettings::setKeepRadioEnabled(bool value) {
     std::lock_guard lock(settingsMutex);
-    save(value);
+    const bool previous = keepRadio.load();
     keepRadio = value;
+    try {
+        save();
+    } catch (...) {
+        keepRadio = previous;
+        throw;
+    }
 }
 
-void GlobalSettings::reset()
-{
+void GlobalSettings::setRobotSerialPort(const std::string& value) {
+    if (!validSerialPort(value)) throw std::invalid_argument("Invalid robot serial port");
+    std::lock_guard lock(settingsMutex);
+    const auto previous = robotPort;
+    robotPort = value;
+    try {
+        save();
+    } catch (...) {
+        robotPort = previous;
+        throw;
+    }
+}
+
+void GlobalSettings::reset() {
     std::lock_guard lock(settingsMutex);
     std::error_code error;
     std::filesystem::remove(path, error);
-    if (error)
-        throw std::runtime_error("Unable to remove global settings: " + error.message());
+    if (error) throw std::runtime_error("Unable to remove global settings: " + error.message());
     keepRadio = true;
+    robotPort.clear();
 }
 
-void GlobalSettings::save(bool value)
-{
+void GlobalSettings::save() {
     std::filesystem::create_directories(path.parent_path());
     const auto temporary = std::filesystem::path(path.string() + ".tmp");
     {
         std::ofstream file(temporary, std::ios::trunc);
-        if (!file || !(file << nlohmann::json{{"keepRadioEnabled", value}}.dump(2)))
+        if (!file || !(file << nlohmann::json{{"keepRadioEnabled", keepRadio.load()},
+                                              {"robotSerialPort", robotPort}}
+                                   .dump(2)))
             throw std::runtime_error("Unable to save global settings");
         file.flush();
-        if (!file)
-            throw std::runtime_error("Unable to flush global settings");
+        if (!file) throw std::runtime_error("Unable to flush global settings");
         file.close();
-        if (file.fail())
-            throw std::runtime_error("Unable to close global settings");
+        if (file.fail()) throw std::runtime_error("Unable to close global settings");
     }
 #ifdef _WIN32
     if (!MoveFileExW(temporary.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING))

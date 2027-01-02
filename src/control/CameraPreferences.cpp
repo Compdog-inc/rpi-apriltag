@@ -46,6 +46,52 @@ namespace camera_preferences {
         };
     }
 
+    nlohmann::json modeToJson(const CameraMode& mode) {
+        return {{"format", mode.format == CameraFormat::MJPEG  ? "MJPEG"
+                           : mode.format == CameraFormat::YUYV ? "YUYV"
+                                                               : "GRAY8"},
+                {"width", mode.width},
+                {"height", mode.height},
+                {"framerate", mode.framerate}};
+    }
+
+    nlohmann::json cameraSettingsToJson(const CameraSettings& settings) {
+        nlohmann::json modes = nlohmann::json::array();
+        for (const auto& mode : settings.device.supportedModes)
+            modes.push_back(modeToJson(mode));
+        return {{"supportedModes", modes},
+                {"currentMode", settings.currentMode ? modeToJson(*settings.currentMode)
+                                                     : nlohmann::json(nullptr)},
+                {"autoExposure", settings.autoExposure},
+                {"exposure", settings.exposure},
+                {"brightness", settings.brightness},
+                {"gain", settings.gain},
+                {"backlightCompensation", static_cast<int>(settings.backlightCompensation)},
+                {"streamOrientation", static_cast<int>(settings.streamOrientation)},
+                {"streamResolutionDivisor", settings.streamResolutionDivisor},
+                {"streamFramerate", settings.streamFramerate}};
+    }
+
+    nlohmann::json detectionSettingsToJson(const ApriltagDetectorSettings& settings) {
+        std::vector<uint8_t> ids(settings.tagFilterIds.begin(), settings.tagFilterIds.end());
+        std::sort(ids.begin(), ids.end());
+        return {{"tagFamily", settings.tagFamily},
+                {"tagFilterIds", ids},
+                {"decimate", settings.decimate},
+                {"blur", settings.blur},
+                {"threads", settings.threads},
+                {"decisionMargin", settings.decisionMargin},
+                {"refineEdges", settings.refineEdges},
+                {"enablePoseEstimation", settings.enablePoseEstimation},
+                {"snapRobotPoseToFloor", settings.snapRobotPoseToFloor},
+                {"alwaysUseSingleTagPoseEstimation", settings.alwaysUseSingleTagPoseEstimation},
+                {"singleTagPoseAlgorithm", static_cast<int>(settings.singleTagPoseAlgorithm)}};
+    }
+
+    void readDetectionSettings(const nlohmann::json& settings, ApriltagDetectorSettings& next) {
+        ::readDetectionSettings(settings, next, next.tagFilterIds);
+    }
+
     nlohmann::json deviceToJson(const CameraDevice& device) {
         nlohmann::json modes = nlohmann::json::array();
         for (const CameraMode& mode : device.supportedModes) {
@@ -162,53 +208,31 @@ namespace camera_preferences {
             saved.device = deviceFromJson(item.at("device"));
             saved.physicalId = cameraPhysicalIdFromJson(item, saved.device.id);
             saved.displayName = savedCameraDisplayName(item);
-            saved.configured = true;
-            saved.active = item.value("active", false);
+            saved.device.active = item.value("active", false);
+            if (!saved.device.active) continue;
             const nlohmann::json camera = item.value("settings", nlohmann::json::object());
-            saved.modeIndex = camera.value("modeIndex", uint8_t{0});
-            saved.autoExposure = camera.value("autoExposure", true);
-            saved.exposure = camera.value("exposure", int32_t{-9});
-            saved.brightness = camera.value("brightness", int32_t{0});
-            saved.gain = camera.value("gain", int32_t{0});
-            saved.backlightCompensation = static_cast<BacklightCompensation>(
-                camera.value("backlightCompensation", uint8_t{0}));
-            if (camera.contains("robotToCamera"))
-                saved.robotToCamera = robotToCameraFromJson(camera.at("robotToCamera"));
-            if (camera.contains("calibration"))
-                saved.calibration = cameraCalibrationFromJson(camera.at("calibration"));
-            if (camera.contains("stream"))
-                saved.stream = streamSettingsFromJson(camera.at("stream"), saved.stream);
-            if (!saved.device.supportedModes.empty() &&
-                saved.modeIndex < saved.device.supportedModes.size()) {
-                const auto mode = makeCameraSettings(saved).getMode();
-                saved.stream =
-                    boundedStreamSettings(saved.stream, mode.width, mode.height, mode.framerate);
-                if (saved.calibration && !saved.calibration->width && !saved.calibration->height) {
-                    saved.calibration->width = mode.width;
-                    saved.calibration->height = mode.height;
-                }
+            saved.cameraSettings.device = saved.device;
+            auto persisted = camera;
+            if (persisted.is_object()) {
+                const auto clamp = [&](const char* key,
+                                       const std::optional<CameraControlRange>& range) {
+                    if (range && persisted.contains(key) && persisted.at(key).is_number_integer())
+                        persisted[key] = std::clamp(persisted.at(key).get<int>(), range->minimum,
+                                                    range->maximum);
+                };
+                clamp("exposure", saved.device.controlRanges.exposure);
+                clamp("brightness", saved.device.controlRanges.brightness);
+                clamp("gain", saved.device.controlRanges.gain);
+                clamp("backlightCompensation", saved.device.controlRanges.backlightCompensation);
             }
-
+            readCameraSettings(persisted, saved);
+            if (item.contains("robotToCamera"))
+                saved.robotToCamera = robotToCameraFromJson(item.at("robotToCamera"));
+            if (item.contains("calibrations"))
+                saved.calibrations = cameraCalibrationsFromJson(item.at("calibrations"));
             const nlohmann::json detection = item.value("detection", nlohmann::json::object());
-            saved.detection.decimate = detection.value("decimate", 1.0);
-            saved.detection.blur = detection.value("blur", 0.0);
-            saved.detection.threads = detection.value("threads", uint8_t{4});
-            saved.detection.decisionMargin = detection.value("decisionMargin", 30.0);
-            saved.detection.refineEdges = detection.value("refineEdges", true);
-            saved.detection.poseEstimation =
-                saved.calibration && detection.value("poseEstimation", false);
-            saved.detection.snapRobotPoseToFloor = detection.value("snapRobotPoseToFloor", false);
-            saved.detection.alwaysUseSingleTagPoseEstimation =
-                detection.value("alwaysUseSingleTagPoseEstimation", false);
-            saved.detection.singleTagPoseAlgorithm =
-                detection.value("singleTagPoseAlgorithm", std::string{"closestToFloor"});
-            if (detection.contains("tagIds") && detection["tagIds"].is_array()) {
-                for (const nlohmann::json& tagId : detection["tagIds"]) {
-                    const int value = tagId.get<int>();
-                    if (value >= 0 && value <= 255)
-                        saved.tagIds.insert(static_cast<uint8_t>(value));
-                }
-            }
+            readDetectionSettings(detection, saved.detectionSettings);
+            if (saved.calibrations.empty()) saved.detectionSettings.enablePoseEstimation = false;
             preferences[saved.device.id] = std::move(saved);
         }
     }
@@ -223,54 +247,23 @@ namespace camera_preferences {
             std::vector<std::string> ids;
             ids.reserve(preferences.size());
             for (const auto& [id, saved] : preferences)
-                if (saved.configured) ids.push_back(id);
+                if (saved.device.active) ids.push_back(id);
             std::sort(ids.begin(), ids.end());
             std::filesystem::create_directories(path.parent_path());
 
             nlohmann::json cameras = nlohmann::json::array();
             for (const std::string& id : ids) {
                 const CameraData& saved = preferences.at(id);
-                const CameraSettings cameraSettings{
-                    .device = saved.device,
-                    .modeIndex = saved.modeIndex,
-                    .autoExposure = saved.autoExposure,
-                    .exposure = saved.exposure,
-                    .backlightCompensation = saved.backlightCompensation,
-                    .brightness = saved.brightness,
-                    .gain = saved.gain,
-                };
-                nlohmann::json detection{
-                    {"tagIds", std::vector<uint8_t>(saved.tagIds.begin(), saved.tagIds.end())},
-                    {"decimate", saved.detection.decimate},
-                    {"blur", saved.detection.blur},
-                    {"threads", saved.detection.threads},
-                    {"decisionMargin", saved.detection.decisionMargin},
-                    {"refineEdges", saved.detection.refineEdges},
-                    {"poseEstimation", saved.detection.poseEstimation},
-                    {"snapRobotPoseToFloor", saved.detection.snapRobotPoseToFloor},
-                    {"alwaysUseSingleTagPoseEstimation",
-                     saved.detection.alwaysUseSingleTagPoseEstimation},
-                    {"singleTagPoseAlgorithm", saved.detection.singleTagPoseAlgorithm},
-                };
-
-                nlohmann::json camera = cameraIdentityToJson(deviceToJson(cameraSettings.device),
+                nlohmann::json camera = cameraIdentityToJson(deviceToJson(saved.device),
                                                              saved.physicalId, saved.displayName);
+                auto settings = cameraSettingsToJson(saved.cameraSettings);
+                settings.erase("supportedModes");
                 camera.update({
-                    {"active", saved.active},
-                    {"settings",
-                     {
-                         {"modeIndex", cameraSettings.modeIndex},
-                         {"autoExposure", cameraSettings.autoExposure},
-                         {"exposure", cameraSettings.exposure},
-                         {"brightness", cameraSettings.brightness},
-                         {"gain", cameraSettings.gain},
-                         {"backlightCompensation",
-                          static_cast<uint8_t>(cameraSettings.backlightCompensation)},
-                         {"robotToCamera", robotToCameraToJson(saved.robotToCamera)},
-                         {"calibration", cameraCalibrationToJson(saved.calibration)},
-                         {"stream", streamSettingsToJson(saved.stream)},
-                     }},
-                    {"detection", detection},
+                    {"active", saved.device.active},
+                    {"settings", settings},
+                    {"robotToCamera", robotToCameraToJson(saved.robotToCamera)},
+                    {"calibrations", cameraCalibrationsToJson(saved.calibrations)},
+                    {"detection", detectionSettingsToJson(saved.detectionSettings)},
                 });
                 cameras.push_back(std::move(camera));
             }
@@ -302,66 +295,54 @@ namespace camera_preferences {
     }
 
     CameraSettings makeCameraSettings(const CameraData& saved) {
-        const uint8_t modeIndex =
-            saved.device.supportedModes.empty()
-                ? 0
-                : std::min<uint8_t>(saved.modeIndex,
-                                    static_cast<uint8_t>(saved.device.supportedModes.size() - 1));
-        return {
-            .device = saved.device,
-            .modeIndex = modeIndex,
-            .autoExposure = saved.autoExposure,
-            .exposure = saved.exposure,
-            .backlightCompensation = saved.backlightCompensation,
-            .brightness = saved.brightness,
-            .gain = saved.gain,
-        };
+        auto result = saved.cameraSettings;
+        result.device = saved.device;
+        if (!result.currentMode && !saved.device.supportedModes.empty())
+            result.currentMode = saved.device.supportedModes.front();
+        return result;
     }
 
     void readCameraSettings(const nlohmann::json& settings, CameraData& next) {
         if (!settings.is_object()) throw std::invalid_argument("camera settings must be an object");
-        const int maxMode = next.device.supportedModes.empty()
-                                ? 255
-                                : static_cast<int>(next.device.supportedModes.size() - 1);
-        next.modeIndex = static_cast<uint8_t>(
-            readInteger(settings, "modeIndex", next.modeIndex, 0, std::min(maxMode, 255)));
-        next.autoExposure = readBoolean(settings, "autoExposure", next.autoExposure);
+        auto& value = next.cameraSettings;
+        value.device = next.device;
+        if (settings.contains("currentMode") && !settings.at("currentMode").is_null()) {
+            auto mode = modeFromJson(settings.at("currentMode"));
+            if (!next.device.supportedModes.empty()) {
+                auto it = std::find_if(
+                    next.device.supportedModes.begin(), next.device.supportedModes.end(),
+                    [&](const CameraMode& supported) {
+                        return supported.width == mode.width && supported.height == mode.height &&
+                               supported.framerate == mode.framerate &&
+                               supported.format == mode.format;
+                    });
+                if (it == next.device.supportedModes.end())
+                    throw std::invalid_argument("Unsupported camera mode");
+                mode = *it;
+            }
+            value.currentMode = mode;
+        }
+        value.autoExposure = readBoolean(settings, "autoExposure", value.autoExposure);
         const auto& ranges = next.device.controlRanges;
-        next.exposure = readInteger(settings, "exposure", next.exposure,
-                                    ranges.exposure ? ranges.exposure->minimum : -32768,
-                                    ranges.exposure ? ranges.exposure->maximum : 32767);
-        next.brightness = readInteger(settings, "brightness", next.brightness,
-                                      ranges.brightness ? ranges.brightness->minimum : -32768,
-                                      ranges.brightness ? ranges.brightness->maximum : 32767);
-        next.gain =
-            readInteger(settings, "gain", next.gain, ranges.gain ? ranges.gain->minimum : -32768,
+        value.exposure = readInteger(settings, "exposure", value.exposure,
+                                     ranges.exposure ? ranges.exposure->minimum : -32768,
+                                     ranges.exposure ? ranges.exposure->maximum : 32767);
+        value.brightness = readInteger(settings, "brightness", value.brightness,
+                                       ranges.brightness ? ranges.brightness->minimum : -32768,
+                                       ranges.brightness ? ranges.brightness->maximum : 32767);
+        value.gain =
+            readInteger(settings, "gain", value.gain, ranges.gain ? ranges.gain->minimum : -32768,
                         ranges.gain ? ranges.gain->maximum : 32767);
-        next.backlightCompensation = static_cast<BacklightCompensation>(readInteger(
-            settings, "backlightCompensation", static_cast<int>(next.backlightCompensation),
+        value.backlightCompensation = static_cast<BacklightCompensation>(readInteger(
+            settings, "backlightCompensation", static_cast<int>(value.backlightCompensation),
             ranges.backlightCompensation ? ranges.backlightCompensation->minimum : 0,
             ranges.backlightCompensation ? ranges.backlightCompensation->maximum : 2));
-        if (settings.contains("robotToCamera"))
-            next.robotToCamera =
-                robotToCameraFromJson(settings.at("robotToCamera"), next.robotToCamera);
-        if (settings.contains("calibration")) {
-            next.calibration =
-                cameraCalibrationFromJson(settings.at("calibration"), next.calibration);
-            if (next.calibration && !next.calibration->width && !next.calibration->height &&
-                !next.device.supportedModes.empty() &&
-                next.modeIndex < next.device.supportedModes.size()) {
-                const auto mode = makeCameraSettings(next).getMode();
-                next.calibration->width = mode.width;
-                next.calibration->height = mode.height;
-            }
-        }
-        if (settings.contains("stream"))
-            next.stream = streamSettingsFromJson(settings.at("stream"), next.stream);
-        if (!next.device.supportedModes.empty() &&
-            next.modeIndex < next.device.supportedModes.size()) {
-            const auto mode = makeCameraSettings(next).getMode();
-            next.stream =
-                boundedStreamSettings(next.stream, mode.width, mode.height, mode.framerate);
-        }
+        value.streamOrientation = static_cast<StreamOrientation>(readInteger(
+            settings, "streamOrientation", static_cast<int>(value.streamOrientation), 0, 3));
+        value.streamResolutionDivisor = readInteger(settings, "streamResolutionDivisor",
+                                                    value.streamResolutionDivisor, 1, 65536);
+        value.streamFramerate =
+            readInteger(settings, "streamFramerate", value.streamFramerate, 0, 240);
     }
 
 }  // namespace camera_preferences

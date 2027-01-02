@@ -1,31 +1,25 @@
 #include "logger.h"
 
+#include <spdlog/sinks/rotating_file_sink.h>
+#include <spdlog/sinks/stdout_color_sinks.h>
+
+#include <chrono>
 #include <mutex>
 #include <vector>
-#include <chrono>
-
-#include <spdlog/sinks/stdout_color_sinks.h>
-#include <spdlog/sinks/rotating_file_sink.h>
 
 #include "device/utils.h"
-
 #include "logger/custom_color_sink.hpp"
 
-namespace spdlog
-{
-    SPDLOG_API std::shared_ptr<logger> get(const std::string &name);
+namespace spdlog {
+    SPDLOG_API std::shared_ptr<logger> get(const std::string& name);
     SPDLOG_API void register_logger(std::shared_ptr<logger> logger);
-}
+}  // namespace spdlog
 
-static std::shared_ptr<spdlog::logger> _internal_get(const std::string &name, const std::vector<spdlog::sink_ptr> &sinks)
-{
-    if (auto existing = spdlog::get(name))
-        return existing;
+static std::shared_ptr<spdlog::logger> _internal_get(const std::string& name,
+                                                     const std::vector<spdlog::sink_ptr>& sinks) {
+    if (auto existing = spdlog::get(name)) return existing;
 
-    auto logger = std::make_shared<spdlog::logger>(
-        name,
-        sinks.begin(),
-        sinks.end());
+    auto logger = std::make_shared<spdlog::logger>(name, sinks.begin(), sinks.end());
 
     logger->set_level(spdlog::level::trace);
     logger->flush_on(spdlog::level::trace);
@@ -35,10 +29,8 @@ static std::shared_ptr<spdlog::logger> _internal_get(const std::string &name, co
     return logger;
 }
 
-namespace Logger
-{
-    std::filesystem::path logFilePath()
-    {
+namespace Logger {
+    std::filesystem::path logFilePath() {
         return executable_directory().parent_path() / "logs" / "goatvision.log";
     }
     static std::mutex loggerMutex;
@@ -47,12 +39,10 @@ namespace Logger
 
     static bool initialized = false;
 
-    void init()
-    {
+    void init() {
         std::lock_guard<std::mutex> lock(loggerMutex);
 
-        if (initialized)
-            return;
+        if (initialized) return;
 
         static constexpr size_t file_size{5ull * 1024ull * 1024ull};
         static constexpr size_t rotating_files{5u};
@@ -62,21 +52,16 @@ namespace Logger
 
         std::vector<spdlog::spdlog_ex> exceptions;
 
-        auto consoleSink =
-            std::make_shared<custom_color_sink>();
+        auto consoleSink = std::make_shared<custom_color_sink>();
         sinks.push_back(consoleSink);
 
-        try
-        {
+        try {
             auto fileSink = std::make_shared<spdlog::sinks::rotating_file_sink_mt>(
                 filename.string(), file_size, rotating_files, true);
-            fileSink->set_pattern(
-                "[%Y-%m-%d %H:%M:%S.%e] [%l] [%n] %v");
+            fileSink->set_pattern("[%Y-%m-%d %H:%M:%S.%e] [%l] [%n] %v");
 
             sinks.push_back(fileSink);
-        }
-        catch (const spdlog::spdlog_ex &ex)
-        {
+        } catch (const spdlog::spdlog_ex& ex) {
             exceptions.push_back(ex);
         }
 
@@ -85,23 +70,20 @@ namespace Logger
 
         auto logger = _internal_get("Logger", sinks);
 
-        for (const auto &exc : exceptions)
-        {
+        for (const auto& exc : exceptions) {
             logger->error("Failed to create log file sink: {}", exc.what());
         }
 
         initialized = true;
     }
 
-    std::shared_ptr<spdlog::logger> get(const std::string &name)
-    {
+    std::shared_ptr<spdlog::logger> get(const std::string& name) {
         std::lock_guard<std::mutex> lock(loggerMutex);
 
-        if (!initialized)
-            throw std::runtime_error("Logger not initialized!");
+        if (!initialized) throw std::runtime_error("Logger not initialized!");
 
         auto logger = _internal_get(name, sinks);
 
         return logger;
     }
-}
+}  // namespace Logger

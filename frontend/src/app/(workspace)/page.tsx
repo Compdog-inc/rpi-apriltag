@@ -1,4 +1,4 @@
-import Dashboard from "@/components/dashboard/Dashboard";
+import Dashboard from "@/features/dashboard/components/dashboard/Dashboard";
 import RedirectToDashboard from "@/shared/components/RedirectToDashboard";
 import { Suspense } from "react";
 
@@ -10,7 +10,9 @@ export default function HomePage() {
             <Suspense>
                 <RedirectToDashboard />
             </Suspense>
-            <Dashboard />
+            <Suspense>
+                <Dashboard />
+            </Suspense>
         </>
     );
 }

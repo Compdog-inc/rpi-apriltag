@@ -9,24 +9,22 @@
 #endif
 #include <Windows.h>
 #elif defined(__linux__)
-#include <unistd.h>
 #include <limits.h>
+#include <unistd.h>
 #elif defined(__APPLE__)
 #include <mach-o/dyld.h>
+
 #include <vector>
 #endif
 
-std::filesystem::path executable_directory()
-{
+std::filesystem::path executable_directory() {
 #ifdef _WIN32
 
     wchar_t buffer[MAX_PATH];
 
-    DWORD size = GetModuleFileNameW(
-        nullptr, buffer, MAX_PATH);
+    DWORD size = GetModuleFileNameW(nullptr, buffer, MAX_PATH);
 
-    if (size == 0 || size == MAX_PATH)
-        throw std::runtime_error("Cannot get executable path");
+    if (size == 0 || size == MAX_PATH) throw std::runtime_error("Cannot get executable path");
 
     return std::filesystem::path(buffer).parent_path();
 
@@ -34,8 +32,7 @@ std::filesystem::path executable_directory()
 
     char buffer[PATH_MAX];
 
-    ssize_t size = readlink(
-        "/proc/self/exe", buffer, sizeof(buffer));
+    ssize_t size = readlink("/proc/self/exe", buffer, sizeof(buffer));
 
     if (size < 0 || static_cast<size_t>(size) >= sizeof(buffer))
         throw std::runtime_error("Cannot get executable path");
@@ -52,9 +49,7 @@ std::filesystem::path executable_directory()
     if (_NSGetExecutablePath(buffer.data(), &size) != 0)
         throw std::runtime_error("Cannot get executable path");
 
-    return std::filesystem::weakly_canonical(
-               std::filesystem::path(buffer.data()))
-        .parent_path();
+    return std::filesystem::weakly_canonical(std::filesystem::path(buffer.data())).parent_path();
 
 #else
 #error Unsupported platform

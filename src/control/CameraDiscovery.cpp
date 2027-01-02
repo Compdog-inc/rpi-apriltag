@@ -104,6 +104,12 @@ void DeviceController::discoverCameras() {
         }
 
         connectedDevices = std::move(result.connections);
+        for (auto it = preferences.begin(); it != preferences.end();) {
+            if (!it->second.device.active && !connectedDevices.contains(it->first))
+                it = preferences.erase(it);
+            else
+                ++it;
+        }
         bool changed = false;
         for (size_t i = 0; i < result.devices.size(); ++i)
             changed = updateDiscoveredCamera(result.devices[i], result.logicalIds[i]) || changed;
@@ -123,54 +129,39 @@ bool DeviceController::updateDiscoveredCamera(const CameraDevice& device, const 
     const std::string previousDevice = camera_preferences::deviceToJson(saved.device).dump();
     CameraDevice updatedDevice = device;
     updatedDevice.id = id;
+    updatedDevice.active = saved.device.active;
     updatedDevice.controlRanges = saved.device.controlRanges;
     updatedDevice.controlRanges.merge(device.controlRanges);
     bool changed = saved.physicalId != device.id;
     if (updatedDevice.controlRanges != saved.device.controlRanges) changed = true;
     if (updatedDevice.supportedModes.empty() && !saved.device.supportedModes.empty())
         updatedDevice.supportedModes = saved.device.supportedModes;
-    if (!updatedDevice.supportedModes.empty() &&
-        saved.modeIndex >= updatedDevice.supportedModes.size()) {
-        saved.modeIndex = 0;
-        changed = true;
-    }
     saved.physicalId = device.id;
     saved.device = updatedDevice;
     const auto& ranges = saved.device.controlRanges;
-    const int exposure = cameraControlValue(saved.exposure, ranges.exposure, -32768, 32767);
-    const int brightness = cameraControlValue(saved.brightness, ranges.brightness, -32768, 32767);
-    const int gain = cameraControlValue(saved.gain, ranges.gain, -32768, 32767);
-    const int backlight = cameraControlValue(static_cast<int>(saved.backlightCompensation),
+    auto& settings = saved.cameraSettings;
+    settings.device = updatedDevice;
+    const int exposure = cameraControlValue(settings.exposure, ranges.exposure, -32768, 32767);
+    const int brightness =
+        cameraControlValue(settings.brightness, ranges.brightness, -32768, 32767);
+    const int gain = cameraControlValue(settings.gain, ranges.gain, -32768, 32767);
+    const int backlight = cameraControlValue(static_cast<int>(settings.backlightCompensation),
                                              ranges.backlightCompensation, 0, 2);
-    const bool controlsChanged = saved.exposure != exposure || saved.brightness != brightness ||
-                                 saved.gain != gain ||
-                                 static_cast<int>(saved.backlightCompensation) != backlight;
+    const bool controlsChanged = settings.exposure != exposure ||
+                                 settings.brightness != brightness || settings.gain != gain ||
+                                 static_cast<int>(settings.backlightCompensation) != backlight;
     if (controlsChanged) {
-        saved.exposure = exposure;
-        saved.brightness = brightness;
-        saved.gain = gain;
-        saved.backlightCompensation = static_cast<BacklightCompensation>(backlight);
+        settings.exposure = exposure;
+        settings.brightness = brightness;
+        settings.gain = gain;
+        settings.backlightCompensation = static_cast<BacklightCompensation>(backlight);
         changed = true;
     }
     if (!updatedDevice.supportedModes.empty() &&
-        saved.modeIndex >= updatedDevice.supportedModes.size()) {
-        saved.modeIndex = 0;
-        changed = true;
-    }
-    if (!updatedDevice.supportedModes.empty()) {
-        const auto& mode = updatedDevice.supportedModes.at(saved.modeIndex);
-        if (saved.calibration && !saved.calibration->width && !saved.calibration->height) {
-            saved.calibration->width = mode.width;
-            saved.calibration->height = mode.height;
-            changed = true;
-        }
-        const auto stream =
-            boundedStreamSettings(saved.stream, mode.width, mode.height, mode.framerate);
-        if (stream != saved.stream) {
-            saved.stream = stream;
-            changed = true;
-        }
-    }
+        (!settings.currentMode ||
+         std::find(updatedDevice.supportedModes.begin(), updatedDevice.supportedModes.end(),
+                   *settings.currentMode) == updatedDevice.supportedModes.end()))
+        settings.currentMode = updatedDevice.supportedModes.front();
     if (inserted || previousDevice != camera_preferences::deviceToJson(updatedDevice).dump())
         changed = true;
     const auto pipeline = pipelines.find(id);
@@ -180,5 +171,5 @@ bool DeviceController::updateDiscoveredCamera(const CameraDevice& device, const 
         if (controlsChanged)
             camera.setCameraSettings(camera_preferences::makeCameraSettings(saved));
     }
-    return changed;
+    return changed && saved.device.active;
 }

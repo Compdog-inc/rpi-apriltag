@@ -1,30 +1,28 @@
-#include "control/ShutdownSignal.h"
+#include <sys/wait.h>
+#include <unistd.h>
 
 #include <chrono>
 #include <csignal>
 #include <iostream>
-#include <sys/wait.h>
 #include <thread>
-#include <unistd.h>
+
+#include "control/ShutdownSignal.h"
 
 using namespace std::chrono_literals;
 
-static bool testSignal(int signalNumber)
-{
+static bool testSignal(int signalNumber) {
     int ready[2];
-    if (pipe(ready) != 0)
-        return false;
+    if (pipe(ready) != 0) return false;
     const pid_t child = fork();
-    if (child == 0)
-    {
+    if (child == 0) {
         close(ready[0]);
-        if (!ShutdownSignal::install())
-            _exit(2);
-        std::jthread worker([](std::stop_token stop)
-                            { while (!stop.stop_requested()) std::this_thread::sleep_for(10ms); });
+        if (!ShutdownSignal::install()) _exit(2);
+        std::jthread worker([](std::stop_token stop) {
+            while (!stop.stop_requested())
+                std::this_thread::sleep_for(10ms);
+        });
         const char byte = 'R';
-        if (write(ready[1], &byte, 1) != 1)
-            _exit(2);
+        if (write(ready[1], &byte, 1) != 1) _exit(2);
         close(ready[1]);
         while (!ShutdownSignal::stopRequested())
             std::this_thread::sleep_for(10ms);
@@ -33,8 +31,7 @@ static bool testSignal(int signalNumber)
         _exit(0);
     }
     close(ready[1]);
-    if (child < 0)
-    {
+    if (child < 0) {
         close(ready[0]);
         return false;
     }
@@ -43,8 +40,7 @@ static bool testSignal(int signalNumber)
     close(ready[0]);
     const bool signalled = readyOk && kill(child, signalNumber) == 0;
     int status = 0;
-    for (int i = 0; i < 200; ++i)
-    {
+    for (int i = 0; i < 200; ++i) {
         if (waitpid(child, &status, WNOHANG) == child)
             return signalled && WIFEXITED(status) && WEXITSTATUS(status) == 0;
         std::this_thread::sleep_for(10ms);
@@ -54,8 +50,7 @@ static bool testSignal(int signalNumber)
     return false;
 }
 
-int main()
-{
+int main() {
     const bool interrupt = testSignal(SIGINT);
     const bool terminate = testSignal(SIGTERM);
     std::cout << (interrupt && terminate ? "signal shutdown passed\n" : "signal shutdown failed\n");

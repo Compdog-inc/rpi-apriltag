@@ -1,20 +1,20 @@
 #pragma once
 
-#include <map>
+#include <App.h>
+
 #include <cstring>
 #include <fstream>
-#include <sstream>
-#include <iostream>
 #include <future>
-#include <App.h>
+#include <iostream>
+#include <map>
+#include <sstream>
 
 #include "logger.h"
 
 /* This is just a very simple and inefficient demo of async responses,
  * please do roll your own variant or use a database or Node.js's async
  * features instead of this really bad demo */
-struct AsyncFileReader
-{
+struct AsyncFileReader {
 private:
     /* The cache we have in memory for this file */
     std::string cache;
@@ -27,14 +27,13 @@ private:
     int fileSize;
     std::string fileName;
     std::ifstream fin;
-    uWS::Loop *loop;
+    uWS::Loop* loop;
 
     std::shared_ptr<spdlog::logger> logger = Logger::get("AsyncFileReader");
 
 public:
     /* Construct a demo async. file reader for fileName */
-    AsyncFileReader(std::string fileName) : fileName(fileName)
-    {
+    AsyncFileReader(std::string fileName) : fileName(fileName) {
         fin.open(fileName, std::ios::binary);
 
         // get fileSize
@@ -58,11 +57,10 @@ public:
     }
 
     /* Returns any data already cached for this offset */
-    std::string_view peek(int offset)
-    {
+    std::string_view peek(int offset) {
         /* Did we hit the cache? */
-        if (hasCache && offset >= cacheOffset && (static_cast<size_t>(offset - cacheOffset) < cache.length()))
-        {
+        if (hasCache && offset >= cacheOffset &&
+            (static_cast<size_t>(offset - cacheOffset) < cache.length())) {
             /* Cache hit */
             // logger->trace("Cache hit!");
 
@@ -74,24 +72,20 @@ public:
             int chunkSize = std::min<int>(fileSize - offset, cache.length() - offset + cacheOffset);
 
             return std::string_view(cache.data() + offset - cacheOffset, chunkSize);
-        }
-        else
-        {
+        } else {
             /* Cache miss */
-            logger->trace("Cache miss at offset = {}, cacheOffset = {}, cache.length() = {}", offset, cacheOffset, cache.length());
+            logger->trace("Cache miss at offset = {}, cacheOffset = {}, cache.length() = {}",
+                          offset, cacheOffset, cache.length());
             return std::string_view(nullptr, 0);
         }
     }
 
     /* Asynchronously request more data at offset */
-    void request(int offset, std::function<void(std::string_view)> cb)
-    {
-
+    void request(int offset, std::function<void(std::string_view)> cb) {
         // in this case, what do we do?
         // we need to queue up this chunk request and callback!
         // if queue is full, either block or close the connection via abort!
-        if (!hasCache)
-        {
+        if (!hasCache) {
             // already requesting a chunk!
             logger->error("Already requesting a chunk at offset = {}", offset);
             return;
@@ -100,8 +94,7 @@ public:
         // disable cache
         hasCache = false;
 
-        auto future = std::async(std::launch::async, [this, cb, offset]()
-                                 {
+        auto future = std::async(std::launch::async, [this, cb, offset]() {
             logger->trace("ASYNC Caching 1 MB at offset = {}", offset);
 
             // den har stängts! öppna igen!
@@ -116,7 +109,6 @@ public:
             cacheOffset = offset;
 
             loop->defer([this, cb, offset]() {
-
                 int chunkSize = std::min<int>(cache.length(), fileSize - offset);
 
                 // båda dessa sker, wtf?
@@ -125,21 +117,21 @@ public:
                 }
 
                 if (static_cast<size_t>(chunkSize) != cache.length()) {
-                    logger->warn("LESS THAN A CACHE 1 MB! chunkSize = {}, fileSize = {}, offset = {}", chunkSize, fileSize, offset);
+                    logger->warn(
+                        "LESS THAN A CACHE 1 MB! chunkSize = {}, fileSize = {}, offset = {}",
+                        chunkSize, fileSize, offset);
                 }
 
                 hasCache = true;
                 cb(std::string_view(cache.data(), chunkSize));
-            }); });
+            });
+        });
     }
 
     /* Abort any pending async. request */
-    void abort()
-    {
-    }
+    void abort() {}
 
-    int getFileSize()
-    {
+    int getFileSize() {
         return fileSize;
     }
 };

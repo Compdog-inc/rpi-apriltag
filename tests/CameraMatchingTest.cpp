@@ -1,10 +1,9 @@
-#include "control/CameraMatching.h"
-#include "control/CameraIdentityPersistence.h"
-
 #include <cassert>
 
-int main()
-{
+#include "control/CameraIdentityPersistence.h"
+#include "control/CameraMatching.h"
+
+int main() {
     {
         const nlohmann::json persisted = cameraIdentityToJson(
             {{"id", "logical-a"}, {"name", "Same"}}, "physical-a", "Front café");
@@ -23,23 +22,19 @@ int main()
         const std::string legacyId = legacy.at("device").at("id");
         assert(cameraPhysicalIdFromJson(legacy, legacyId) == "legacy");
         assert(savedCameraDisplayName(legacy).empty());
-        const auto legacyMatches = matchCameras(
-            {{cameraPhysicalIdFromJson(legacy, legacyId), "Same"}, {"other", "Same"}},
-            {{"legacy", "Same"}, {"other", "Same"}});
+        const auto legacyMatches =
+            matchCameras({{cameraPhysicalIdFromJson(legacy, legacyId), "Same"}, {"other", "Same"}},
+                         {{"legacy", "Same"}, {"other", "Same"}});
         assert(legacyMatches[0] == 0 && legacyMatches[1] == 1);
     }
     {
-        for (const nlohmann::json &invalid : {nlohmann::json(""), nlohmann::json("   "),
-                                              nlohmann::json("bad\nname"), nlohmann::json(42),
-                                              nlohmann::json(std::string(257, 'x'))})
-        {
+        for (const nlohmann::json& invalid :
+             {nlohmann::json(""), nlohmann::json("   "), nlohmann::json("bad\nname"),
+              nlohmann::json(42), nlohmann::json(std::string(257, 'x'))}) {
             bool rejected = false;
-            try
-            {
+            try {
                 cameraDisplayNameFromJson(invalid);
-            }
-            catch (const std::invalid_argument &)
-            {
+            } catch (const std::invalid_argument&) {
                 rejected = true;
             }
             assert(rejected);
@@ -71,8 +66,8 @@ int main()
     }
     {
         const std::vector<CameraIdentity> saved{{"old", "Same"}};
-        const auto matches = matchCameras(saved, {{"new", "Same"}},
-                                          {{"new", "Same"}, {"", "Same"}});
+        const auto matches =
+            matchCameras(saved, {{"new", "Same"}}, {{"new", "Same"}, {"", "Same"}});
         assert(!matches[0]);
     }
     {

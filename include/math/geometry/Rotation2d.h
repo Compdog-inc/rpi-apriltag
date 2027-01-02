@@ -4,8 +4,7 @@
 /**
  * @brief Represents a mathematical rotation in 2d space.
  */
-class Rotation2d
-{
+class Rotation2d {
 private:
     // The rotation expressed in radians.
     units::angle::radian_t theta;
@@ -63,28 +62,28 @@ public:
      * @param other (const Rotation2d&) : The specified rotation to increment by.
      * @return The sum of the rotations.
      */
-    Rotation2d &operator+=(const Rotation2d &other);
+    Rotation2d& operator+=(const Rotation2d& other);
 
     /**
      * @brief Decrements a specified rotation by another.
      * @param other (const Rotation2d&) : The specified rotation to decrement by.
      * @return The difference in rotations.
      */
-    Rotation2d &operator-=(const Rotation2d &other);
+    Rotation2d& operator-=(const Rotation2d& other);
 
     /**
      * @brief Multiplies a rotation by a specified scalar.
      * @param scalar (const double&) : The specified scalar.
      * @return The scaled rotation.
      */
-    Rotation2d &operator*=(const double &scalar);
+    Rotation2d& operator*=(const double& scalar);
 
     /**
      * @brief Divides a rotation by a specified scalar.
      * @param scalar (const double&) : The specified scalar.
      * @return The scaled rotation.
      */
-    Rotation2d &operator/=(const double &scalar);
+    Rotation2d& operator/=(const double& scalar);
 
     /**
      * @brief Inverts the sign of the rotation.
@@ -98,7 +97,7 @@ public:
      * @param b (const Rotation2d&) : The specified right operand.
      * @return Whether or not the rotations are equal.
      */
-    friend bool operator==(const Rotation2d &a, const Rotation2d &b);
+    friend bool operator==(const Rotation2d& a, const Rotation2d& b);
 
     /**
      * @brief Computes the sum of specified rotations.
@@ -106,7 +105,7 @@ public:
      * @param b (const Rotation2d&) : The specified right operand.
      * @return The sum of the rotations.
      */
-    friend Rotation2d operator+(const Rotation2d &a, const Rotation2d &b);
+    friend Rotation2d operator+(const Rotation2d& a, const Rotation2d& b);
 
     /**
      * @brief Computes the difference of specified rotations.
@@ -114,7 +113,7 @@ public:
      * @param b (const Rotation2d&) : The specified right operand.
      * @return The difference in rotations.
      */
-    friend Rotation2d operator-(const Rotation2d &a, const Rotation2d &b);
+    friend Rotation2d operator-(const Rotation2d& a, const Rotation2d& b);
 
     /**
      * @brief Multiplies a rotation by a specific scalar.
@@ -122,7 +121,7 @@ public:
      * @param b (const Rotation2d&) : The specified right operand.
      * @return The scaled rotation.
      */
-    friend Rotation2d operator*(const double &a, const Rotation2d &b);
+    friend Rotation2d operator*(const double& a, const Rotation2d& b);
 
     /**
      * @brief Multiplies a rotation by a specific scalar.
@@ -130,7 +129,7 @@ public:
      * @param a (const double&) : The specified right operand.
      * @return The scaled rotation.
      */
-    friend Rotation2d operator*(const Rotation2d &b, const double &a);
+    friend Rotation2d operator*(const Rotation2d& b, const double& a);
 
     /**
      * @brief Divides a rotation by a specific scalar.
@@ -138,7 +137,7 @@ public:
      * @param b (const Rotation2d&) : The specified right operand.
      * @return The scaled rotation.
      */
-    friend Rotation2d operator/(const double &a, const Rotation2d &b);
+    friend Rotation2d operator/(const double& a, const Rotation2d& b);
 
     /**
      * @brief Divides a rotation by a specific scalar.
@@ -146,7 +145,7 @@ public:
      * @param a (const double&) : The specified right operand.
      * @return The scaled rotation.
      */
-    friend Rotation2d operator/(const Rotation2d &b, const double &a);
+    friend Rotation2d operator/(const Rotation2d& b, const double& a);
 
-    static Rotation2d interpolate(const Rotation2d &a, const Rotation2d &b, double t);
+    static Rotation2d interpolate(const Rotation2d& a, const Rotation2d& b, double t);
 };

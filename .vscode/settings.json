@@ -1,5 +1,33 @@
 {
     "cmake.configureSettings": {
         "PLATFORM": "windows"
-    }
+    },
+    "cSpell.words": [
+        "apriltag",
+        "apriltags",
+        "Coeffs",
+        "COINIT",
+        "Eigen",
+        "FOURCC",
+        "Framerates",
+        "FRMIVAL",
+        "frmivalenum",
+        "FRMSIZE",
+        "frmsizeenum",
+        "GOATVISION",
+        "HRESULT",
+        "LPOLESTR",
+        "LSTATUS",
+        "Mbps",
+        "MJPG",
+        "QUERYCTRL",
+        "rfkill",
+        "SERIALCOMM",
+        "timestamping",
+        "undistort",
+        "VIDIOC",
+        "xioctl",
+        "YUYV",
+        "zarray"
+    ]
 }

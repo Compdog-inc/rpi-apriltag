@@ -10,6 +10,8 @@ import {
     ClientMessageResponse,
     ClientMessageType,
     ServerMessageType,
+    ClientMessageSchema,
+    ServerMessage,
 } from "./protocol";
 import { ConnectionStatus } from "@/core/state/slices/connection.slice";
 import { z, ZodError } from "zod";
@@ -39,6 +41,14 @@ export class WebSocketManager {
     private store?: ReturnType<typeof createWorkspaceStore>;
 
     private pendingRequests: Record<string, PendingRequest> = {};
+    private listeners = new Set<(message: ServerMessage) => void>();
+
+    subscribe(listener: (message: ServerMessage) => void) {
+        this.listeners.add(listener);
+        return () => {
+            this.listeners.delete(listener);
+        };
+    }
 
     constructor() {}
 
@@ -49,7 +59,12 @@ export class WebSocketManager {
     async connect() {
         if (!this.store) return;
 
-        if (this.socket && this.socket.readyState != WebSocket.CLOSING) return;
+        if (
+            this.socket &&
+            (this.socket.readyState === WebSocket.OPEN ||
+                this.socket.readyState === WebSocket.CONNECTING)
+        )
+            return;
         else if (this.socket) {
             // If the socket exists but is closing, wait for it to close before creating a new one
             await new Promise<void>((resolve) => {
@@ -96,7 +111,7 @@ export class WebSocketManager {
 
             this.resetConnectionTimeout();
 
-            this.send({
+            void this.sendAsync({
                 type: ClientMessageType.RESYNC_REQUEST,
             });
         });
@@ -118,8 +133,13 @@ export class WebSocketManager {
                     this.resolvePendingRequest(message.id, message);
                 } else if (message.type === ServerMessageType.PARSE_ERROR) {
                     console.error("Parse error from server:", message.message);
+                    this.resolvePendingRequest(message.id, {
+                        success: false,
+                        error: message.message ?? "Invalid message",
+                    });
                 } else {
                     routeMessage(message, this.store);
+                    for (const listener of this.listeners) listener(message);
                 }
             } catch (error) {
                 if (error instanceof ZodError) {
@@ -138,11 +158,11 @@ export class WebSocketManager {
                         error,
                     );
                 }
-                socket.close();
             }
         });
 
         socket.addEventListener("close", () => {
+            if (this.socket !== socket) return;
             this.socket = null;
 
             if (this.store) {
@@ -232,6 +252,39 @@ export class WebSocketManager {
         };
     }
 
+    async requestWithData<T>(
+        message: ClientMessageDraft,
+        select: (message: ServerMessage) => T | undefined,
+    ): Promise<T | null> {
+        const finalized = this.finalizeClientMessage(message);
+        return new Promise((resolve) => {
+            let settled = false;
+            const unsubscribe = this.subscribe((response) => {
+                if (response.id !== finalized.id) return;
+                const value = select(response);
+                if (value !== undefined && !settled) {
+                    settled = true;
+                    unsubscribe();
+                    resolve(value);
+                }
+            });
+            void this.sendRequest(finalized).then((response) => {
+                if (!response.success && !settled) {
+                    settled = true;
+                    unsubscribe();
+                    resolve(null);
+                }
+            });
+            setTimeout(() => {
+                if (!settled) {
+                    settled = true;
+                    unsubscribe();
+                    resolve(null);
+                }
+            }, 5000);
+        });
+    }
+
     disconnect() {
         if (this.connectionTimeoutTimer) {
             clearTimeout(this.connectionTimeoutTimer);
@@ -250,29 +303,6 @@ export class WebSocketManager {
     }
 
     /**
-     * Sends a client message draft over the WebSocket connection.
-     * Returns immediately with a boolean indicating whether the message was successfully sent.
-     * @param message The client message draft to send
-     * @returns A boolean indicating whether the message was successfully sent
-     */
-    send(message: ClientMessageDraft) {
-        if (this.socket?.readyState !== WebSocket.OPEN) {
-            return false;
-        }
-
-        try {
-            this.socket.send(
-                encode(this.finalizeClientMessage(message), {
-                    ignoreUndefined: true,
-                }),
-            );
-            return true;
-        } catch {
-            return false;
-        }
-    }
-
-    /**
      * Sends a client message draft over the WebSocket connection asynchronously.
      * Returns a promise that resolves once the message has been sent or failed.
      * @param message The client message draft to send
@@ -281,6 +311,12 @@ export class WebSocketManager {
     async sendAsync(
         message: ClientMessageDraft,
     ): Promise<ClientMessageResponse> {
+        return this.sendRequest(this.finalizeClientMessage(message));
+    }
+
+    private async sendRequest(
+        finalizedMessage: ClientMessage,
+    ): Promise<ClientMessageResponse> {
         return new Promise<ClientMessageResponse>((resolve) => {
             if (this.socket?.readyState !== WebSocket.OPEN) {
                 resolve({ success: false, error: "Not connected" });
@@ -288,7 +324,7 @@ export class WebSocketManager {
             }
 
             try {
-                const finalizedMessage = this.finalizeClientMessage(message);
+                ClientMessageSchema.parse(finalizedMessage);
 
                 this.pendingRequests[finalizedMessage.id] = {
                     resolve,

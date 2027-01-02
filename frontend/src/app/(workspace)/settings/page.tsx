@@ -1,4 +1,4 @@
-import SettingsPage from "@/components/settings/SettingsPage";
+import SettingsPage from "@/features/settings/components/SettingsPage";
 
 export const metadata = { title: "Goatvision - Settings" };
 

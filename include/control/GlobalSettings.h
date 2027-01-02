@@ -4,20 +4,25 @@
 #include <filesystem>
 #include <mutex>
 #include <nlohmann/json.hpp>
+#include <string>
 
-class GlobalSettings
-{
+class GlobalSettings {
 public:
     explicit GlobalSettings(std::filesystem::path path);
-    bool keepRadioEnabled() const { return keepRadio.load(); }
+    bool keepRadioEnabled() const {
+        return keepRadio.load();
+    }
+    std::string robotSerialPort() const;
     void setKeepRadioEnabled(bool value);
+    void setRobotSerialPort(const std::string& value);
     void reset();
     nlohmann::json json() const;
-    void import(const nlohmann::json &value);
+    void import(const nlohmann::json& value);
 
 private:
-    void save(bool value);
+    void save();
     std::filesystem::path path;
-    std::mutex settingsMutex;
+    mutable std::mutex settingsMutex;
     std::atomic_bool keepRadio{true};
+    std::string robotPort;
 };

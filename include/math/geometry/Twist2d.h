@@ -4,8 +4,7 @@
 /**
  * @brief Represents a mathematical change in pose in 2d space.
  */
-class Twist2d
-{
+class Twist2d {
 public:
     // The change in pose.
     units::length::meter_t dx;
@@ -36,14 +35,14 @@ public:
      * @param scalar (const double&) : The specified scalar.
      * @return The scaled twist.
      */
-    Twist2d &operator*=(const double &scalar);
+    Twist2d& operator*=(const double& scalar);
 
     /**
      * @brief Divides a twist by a specified scalar.
      * @param scalar (const double&) : The specified scalar.
      * @return The scaled twist.
      */
-    Twist2d &operator/=(const double &scalar);
+    Twist2d& operator/=(const double& scalar);
 
     /**
      * @brief Determines whether two twists are equal.
@@ -51,7 +50,7 @@ public:
      * @param b (const Twist2d&) : The specified right operand.
      * @return Whether or not the twists are equal.
      */
-    friend bool operator==(const Twist2d &a, const Twist2d &b);
+    friend bool operator==(const Twist2d& a, const Twist2d& b);
 
     /**
      * @brief Multiplies a twist by a specific scalar.
@@ -59,7 +58,7 @@ public:
      * @param b (const Twist2d&) : The specified right operand.
      * @return The scaled twist.
      */
-    friend Twist2d operator*(const double &a, const Twist2d &b);
+    friend Twist2d operator*(const double& a, const Twist2d& b);
 
     /**
      * @brief Multiplies a twist by a specific scalar.
@@ -67,7 +66,7 @@ public:
      * @param b (const double&) : The specified right operand.
      * @return The scaled twist.
      */
-    friend Twist2d operator*(const Twist2d &a, const double &b);
+    friend Twist2d operator*(const Twist2d& a, const double& b);
 
     /**
      * @brief Divides a twist by a specific scalar.
@@ -75,7 +74,7 @@ public:
      * @param b (const Twist2d&) : The specified right operand.
      * @return The scaled twist.
      */
-    friend Twist2d operator/(const double &a, const Twist2d &b);
+    friend Twist2d operator/(const double& a, const Twist2d& b);
 
     /**
      * @brief Divides a twist by a specific scalar.
@@ -83,5 +82,5 @@ public:
      * @param b (const double&) : The specified right operand.
      * @return The scaled twist.
      */
-    friend Twist2d operator/(const Twist2d &a, const double &b);
+    friend Twist2d operator/(const Twist2d& a, const double& b);
 };

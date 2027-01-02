@@ -1,15 +1,14 @@
 #pragma once
-#include "units.h"
 #include "math/geometry/Rotation2d.h"
 #include "math/geometry/Transform2d.h"
 #include "math/geometry/Translation2d.h"
 #include "math/geometry/Twist2d.h"
+#include "units.h"
 
 /**
  * @brief Represents a position on a 2d plane that has a specified orientation.
  */
-class Pose2d
-{
+class Pose2d {
 private:
     Translation2d translation;
     Rotation2d rotation;
@@ -69,35 +68,35 @@ public:
      * @param x (meter_t) : The x value to set.
      * @return Reference to this pose (for chaining).
      */
-    Pose2d &setX(units::length::meter_t x);
+    Pose2d& setX(units::length::meter_t x);
 
     /**
      * @brief Sets the y coordinate of the pose in meters.
      * @param y (meter_t) : The y value to set.
      * @return Reference to this pose (for chaining).
      */
-    Pose2d &setY(units::length::meter_t y);
+    Pose2d& setY(units::length::meter_t y);
 
     /**
      * @brief Sets the translation of the pose.
      * @param translation (Translation2d) : The translation to set.
      * @return Reference to this pose (for chaining).
      */
-    Pose2d &setTranslation(Translation2d translation);
+    Pose2d& setTranslation(Translation2d translation);
 
     /**
      * @brief Sets the rotation of the pose.
      * @param rotation (Rotation2d) : The rotation to set.
      * @return Reference to this pose (for chaining).
      */
-    Pose2d &setRotation(Rotation2d rotation);
+    Pose2d& setRotation(Rotation2d rotation);
 
     /**
      * @brief Sets the heading (theta) of the pose.
      * @param theta (radian_t) : The rotation to set.
      * @return Reference to this pose (for chaining).
      */
-    Pose2d &setTheta(units::angle::radian_t theta);
+    Pose2d& setTheta(units::angle::radian_t theta);
 
     /**
      * @brief Sets the full pose from x, y, and theta.
@@ -106,7 +105,7 @@ public:
      * @param theta (radian_t) : The rotation to set.
      * @return Reference to this pose (for chaining).
      */
-    Pose2d &setPose(units::length::meter_t x, units::length::meter_t y,
+    Pose2d& setPose(units::length::meter_t x, units::length::meter_t y,
                     units::angle::radian_t theta);
 
     /**
@@ -115,7 +114,7 @@ public:
      * @param rotation (Rotation2d) : The rotation to set.
      * @return Reference to this pose (for chaining).
      */
-    Pose2d &setPose(Translation2d translation, Rotation2d rotation);
+    Pose2d& setPose(Translation2d translation, Rotation2d rotation);
 
     /**
      * @brief Computes an updated pose by applying a specified twist.
@@ -147,14 +146,14 @@ public:
      * @param other (const Transform2d&) : The specified transformation to increment by.
      * @return The sum of the poses.
      */
-    Pose2d &operator+=(const Transform2d &transform);
+    Pose2d& operator+=(const Transform2d& transform);
 
     /**
      * @brief Decrements a specifed pose transformations by another.
      * @param other (const Transform2d&) : The specified transformation to decrement by.
      * @return The difference in poses.
      */
-    Pose2d &operator-=(const Transform2d &transform);
+    Pose2d& operator-=(const Transform2d& transform);
 
     /**
      * @brief Determines whether two poses are equal.
@@ -162,7 +161,7 @@ public:
      * @param b (const Pose2d&) : The specified right operand.
      * @return Whether or not the poses are equal.
      */
-    friend bool operator==(const Pose2d &a, const Pose2d &b);
+    friend bool operator==(const Pose2d& a, const Pose2d& b);
 
     /**
      * @brief Computes the sum of a specified pose and transformation.
@@ -170,7 +169,7 @@ public:
      * @param b (const Transform2d&) : The specified right operand.
      * @return The summed pose.
      */
-    friend Pose2d operator+(const Pose2d &a, Transform2d &b);
+    friend Pose2d operator+(const Pose2d& a, Transform2d& b);
 
     /**
      * @brief Computes the difference of a specified pose and transformation.
@@ -178,22 +177,20 @@ public:
      * @param b (const Transform2d&) : The specified right operand.
      * @return The subtracted from pose.
      */
-    friend Pose2d operator-(const Pose2d &a, Transform2d &b);
+    friend Pose2d operator-(const Pose2d& a, Transform2d& b);
 
     // TODO change this? our minus operator is different from WPILib's which effectively does this.
     // why?
 
-    Transform2d wpilibMinus(Pose2d other) const
-    {
+    Transform2d wpilibMinus(Pose2d other) const {
         const auto pose = this->relativeTo(other);
         return Transform2d{pose.getTranslation(), pose.getRotation()};
     }
 
-    Pose2d wpilibPlus(Transform2d other) const
-    {
+    Pose2d wpilibPlus(Transform2d other) const {
         return Pose2d(translation + other.getTranslation().rotateBy(rotation),
                       other.getRotation() + rotation);
     }
 
-    static Pose2d interpolate(const Pose2d &a, const Pose2d &b, double t);
+    static Pose2d interpolate(const Pose2d& a, const Pose2d& b, double t);
 };

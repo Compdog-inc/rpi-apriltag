@@ -7,8 +7,8 @@ import ts from "typescript";
 import * as THREE from "three";
 
 const require = createRequire(import.meta.url);
-const source = fs.readFileSync(new URL("../src/components/pose/PoseViewer3DScene.ts", import.meta.url), "utf8");
-const code = ts.transpileModule(`${source}\nexports.testUpdateScene = updateScene; exports.testMakeCameraModel = makeCameraModel;`, {
+const source = fs.readFileSync(new URL("../src/features/dashboard/components/pose/PoseViewer3DScene.ts", import.meta.url), "utf8");
+const code = ts.transpileModule(`${source}\nexports.testUpdateScene = (state, props, view) => updateScene(state, view, (props.targets || []).filter(t => t.pose3d).map(t => ({id:t.id, discriminator:t.discriminator ?? 0, pose:t.pose3d})), { tags: props.fieldTags || [], tagSizeMeters: props.tagSizeMeters }, props.robotToCamera, props.robotPose ? {pose:props.robotPose,usedTags:props.robotPose.usedTags || []}:null, props.rawRobotPose, props.sightLineCamera); exports.testMakeCameraModel = makeCameraModel;`, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
 }).outputText;
 const exports = {};
@@ -26,8 +26,8 @@ vm.runInNewContext(code, {
 });
 
 test("3D canvas cannot feed its intrinsic height back into the dashboard grid", () => {
-    const viewer = fs.readFileSync(new URL("../src/components/pose/PoseViewer3D.module.css", import.meta.url), "utf8");
-    const layout = fs.readFileSync(new URL("../src/components/dashboard/DashboardLayout.module.css", import.meta.url), "utf8");
+    const viewer = fs.readFileSync(new URL("../src/features/dashboard/components/pose/PoseViewer3D.module.css", import.meta.url), "utf8");
+    const layout = fs.readFileSync(new URL("../src/features/dashboard/components/dashboard/DashboardLayout.module.css", import.meta.url), "utf8");
     assert.match(viewer, /\.canvas\s*\{\s*position:\s*absolute;\s*inset:\s*0;/);
     assert.match(viewer, /\.canvasWrap\s*\{[^}]*flex:\s*1 1 0;[^}]*overflow:\s*hidden;/);
     assert.match(layout, /\.poseViewerPanel\s*\{[^}]*min-height:\s*0;/);

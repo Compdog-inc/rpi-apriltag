@@ -1,15 +1,14 @@
 #pragma once
 
-#include <memory>
-#include <filesystem>
-#include <string>
-
 #include <spdlog/spdlog.h>
 
-namespace Logger
-{
+#include <filesystem>
+#include <memory>
+#include <string>
+
+namespace Logger {
     void init();
 
-    std::shared_ptr<spdlog::logger> get(const std::string &name);
+    std::shared_ptr<spdlog::logger> get(const std::string& name);
     std::filesystem::path logFilePath();
-}
+}  // namespace Logger

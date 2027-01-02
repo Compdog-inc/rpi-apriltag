@@ -7,22 +7,21 @@
 #include <optional>
 #include <thread>
 
-struct CameraFrame
-{
+struct CameraFrame {
     uint64_t sequence;
     std::chrono::steady_clock::time_point timestamp;
 };
 
-class CameraFrameGrabber
-{
+class CameraFrameGrabber {
 public:
     using Clock = std::chrono::steady_clock;
     using Grab = std::function<bool()>;
     using Retrieve = std::function<bool()>;
 
-    void run(const Grab &grab);
-    std::optional<CameraFrame> getNewFrame(std::chrono::milliseconds timeout, const Retrieve &retrieve);
-    bool stop(std::thread &worker);
+    void run(const Grab& grab);
+    std::optional<CameraFrame> getNewFrame(std::chrono::milliseconds timeout,
+                                           const Retrieve& retrieve);
+    bool stop(std::thread& worker);
     void reset();
 
 private:

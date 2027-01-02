@@ -22,10 +22,10 @@ DeviceController::DeviceController(CameraPreferencesMap preferences,
       webSocket(webSocket),
       realtimeTelemetry(telemetry),
       processStarted(processStarted),
-      robotLink(this->configFile.parent_path() / "robot.json"),
       globalSettings(globalSettings ? std::move(globalSettings)
                                     : std::make_shared<GlobalSettings>(
                                           this->configFile.parent_path() / "global.json")),
+      robotLink(this->globalSettings),
       fieldLayout(ApriltagFieldLayout::create2027OverrideFieldLayout()),
       fieldTags(nlohmann::json::array()) {
     for (const ApriltagFieldPosition& tag : fieldLayout.getAllTags()) {
@@ -48,9 +48,8 @@ void DeviceController::ensurePipeline(const std::string& id) {
     CameraData& saved = preferences.at(id);
     if (!saved.device.active || pipelines.find(id) != pipelines.end()) return;
     CameraSettings settings = camera_preferences::makeCameraSettings(saved);
-    if (!connectedDevices.contains(id)) settings.device.supportedModes.clear();
-    auto pipeline =
-        std::make_shared<CameraPipeline>(settings.device, settings, stream, poseTracker);
+    saved.cameraSettings = settings;
+    auto pipeline = std::make_shared<CameraPipeline>(saved, stream, poseTracker);
     saved.detectionSettings.enablePoseEstimation =
         saved.detectionSettings.enablePoseEstimation && saved.calibrations.size() > 0;
     pipeline->setDetectionSettings(saved.detectionSettings);
@@ -69,9 +68,11 @@ void DeviceController::persist() const {
 nlohmann::json DeviceController::snapshot() const {
     auto state = makeDeviceState(preferences, pipelines, connectedDevices, fieldLayout, fieldTags,
                                  processStarted);
-    state["robot"] = robotLink.snapshot();
-    state["robot"]["serialPorts"] = serialDevices;
-    state["global"] = this->globalSettings->json();
+    auto robot = robotLink.snapshot();
+    state["robotSerialPort"] = globalSettings->robotSerialPort();
+    state["availableRobotSerialPorts"] = serialDevices;
+    state["robotConnection"] = robot;
+    state["keepRadioEnabled"] = globalSettings->keepRadioEnabled();
     return state;
 }
 
@@ -92,8 +93,8 @@ void DeviceController::resetSettings() {
     preferences.clear();
     connectedDevices.clear();
     lastDiscoveredIdentities.clear();
-    robotLink.reset(poseTracker);
     globalSettings->reset();
+    robotLink.tick(poseTracker);
     poseTracker.reset();
     std::error_code error;
     std::filesystem::remove(configFile, error);

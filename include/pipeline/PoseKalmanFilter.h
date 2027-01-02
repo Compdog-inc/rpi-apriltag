@@ -5,29 +5,27 @@
 #include <optional>
 #include <vector>
 
-#include "math/geometry/Pose3d.h"
 #include "math/geometry/Pose2d.h"
+#include "math/geometry/Pose3d.h"
 #include "math/interpolation/TimeInterpolatableBuffer.h"
 #include "pipeline/AdaptivePoseAxis.h"
 
-class PoseKalmanFilter
-{
+class PoseKalmanFilter {
 public:
     using TimePoint = std::chrono::steady_clock::time_point;
     using StandardDeviations = std::array<double, 6>;
     enum class ExternalMode { InternalOnly, Filtered, ExternalOnly };
 
-    bool update(TimePoint timestamp, const Pose3d &measurement,
-                const StandardDeviations &standardDeviations);
-    bool updateExternal(TimePoint timestamp, const Pose2d &pose,
-                        const std::array<double, 3> &fieldVelocity, ExternalMode mode);
+    bool update(TimePoint timestamp, const Pose3d& measurement,
+                const StandardDeviations& standardDeviations);
+    bool updateExternal(TimePoint timestamp, const Pose2d& pose,
+                        const std::array<double, 3>& fieldVelocity, ExternalMode mode);
     std::optional<Pose3d> poseAt(TimePoint timestamp) const;
     std::optional<TimePoint> lastMeasurementTime() const;
     bool hasVisionAt(TimePoint timestamp) const;
 
 private:
-    struct Sample
-    {
+    struct Sample {
         TimePoint timestamp;
         Pose3d measurement;
         StandardDeviations standardDeviations;
@@ -37,11 +35,12 @@ private:
     };
 
     bool insert(Sample sample);
-    bool applyExternal(const Sample &sample);
-    bool updateOrdered(TimePoint timestamp, const Pose3d &measurement,
-                       const StandardDeviations &standardDeviations, bool externalHeadingMatches = false);
-    StandardDeviations temporalNoise(TimePoint timestamp, const Pose3d &measurement,
-                                     const StandardDeviations &standardDeviations) const;
+    bool applyExternal(const Sample& sample);
+    bool updateOrdered(TimePoint timestamp, const Pose3d& measurement,
+                       const StandardDeviations& standardDeviations,
+                       bool externalHeadingMatches = false);
+    StandardDeviations temporalNoise(TimePoint timestamp, const Pose3d& measurement,
+                                     const StandardDeviations& standardDeviations) const;
     void rebuildPoseHistory();
 
     std::array<AdaptivePoseAxis, 6> axes;

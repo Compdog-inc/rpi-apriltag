@@ -1,15 +1,14 @@
 #pragma once
-#include "units.h"
 #include "math/geometry/Rotation2d.h"
 #include "math/geometry/Translation2d.h"
+#include "units.h"
 
-class Pose2d; // Forward declaration of Pose2d class.
+class Pose2d;  // Forward declaration of Pose2d class.
 
 /**
  * @brief Represents a mathematical transformation in 2d space.
  */
-class Transform2d
-{
+class Transform2d {
 private:
     // The orientation of the transformation.
     Translation2d translation;
@@ -66,28 +65,28 @@ public:
      * @param other (const Transform2d&) : The specified transformation to increment by.
      * @return The sum of the transformations.
      */
-    Transform2d &operator+=(const Transform2d &other);
+    Transform2d& operator+=(const Transform2d& other);
 
     /**
      * @brief Decrements a specified transformation by another.
      * @param other (const Transform2d&) : The specified transformation to decrement by.
      * @return The difference in transformations.
      */
-    Transform2d &operator-=(const Transform2d &other);
+    Transform2d& operator-=(const Transform2d& other);
 
     /**
      * @brief Multiplies a transformation by a specified scalar.
      * @param scalar (const double&) : The specified scalar.
      * @return The scaled transformation.
      */
-    Transform2d &operator*=(const double &scalar);
+    Transform2d& operator*=(const double& scalar);
 
     /**
      * @brief Divides a transformation by a specified scalar.
      * @param scalar (const double&) : The specified scalar.
      * @return The scaled transformation.
      */
-    Transform2d &operator/=(const double &scalar);
+    Transform2d& operator/=(const double& scalar);
 
     /**
      * @brief Inverts the sign of the transformation;
@@ -103,7 +102,7 @@ public:
      * @param b (const Transform2d&) : The specified right operand.
      * @return Whether or not the transformations are equal.
      */
-    friend bool operator==(const Transform2d &a, const Transform2d &b);
+    friend bool operator==(const Transform2d& a, const Transform2d& b);
 
     /**
      * @brief Computes the sum of specified transformations.
@@ -111,7 +110,7 @@ public:
      * @param b (const Transform2d&) : The specified right operand.
      * @return The sum of the transformations.
      */
-    friend Transform2d operator+(const Transform2d &a, const Transform2d &b);
+    friend Transform2d operator+(const Transform2d& a, const Transform2d& b);
 
     /**
      * @brief Computes the difference of specified transformations.
@@ -119,7 +118,7 @@ public:
      * @param b (const Transform2d&) : The specified right operand.
      * @return The difference in transformations.
      */
-    friend Transform2d operator-(const Transform2d &a, const Transform2d &b);
+    friend Transform2d operator-(const Transform2d& a, const Transform2d& b);
 
     /**
      * @brief Multiplies a transformation by a specific scalar.
@@ -127,7 +126,7 @@ public:
      * @param b (const Transform2d&) : The specified right operand.
      * @return The scaled transformation.
      */
-    friend Transform2d operator*(const double &a, const Transform2d &b);
+    friend Transform2d operator*(const double& a, const Transform2d& b);
 
     /**
      * @brief Multiplies a transformation by a specific scalar.
@@ -135,7 +134,7 @@ public:
      * @param a (const double&) : The specified right operand.
      * @return The scaled transformation.
      */
-    friend Transform2d operator*(const Transform2d &b, const double &a);
+    friend Transform2d operator*(const Transform2d& b, const double& a);
 
     /**
      * @brief Divides a transformation by a specific scalar.
@@ -143,7 +142,7 @@ public:
      * @param b (const Transform2d&) : The specified right operand.
      * @return The scaled transformation.
      */
-    friend Transform2d operator/(const double &a, const Transform2d &b);
+    friend Transform2d operator/(const double& a, const Transform2d& b);
 
     /**
      * @brief Divides a transformation by a specific scalar.
@@ -151,5 +150,5 @@ public:
      * @param a (const double&) : The specified right operand.
      * @return The scaled transformation.
      */
-    friend Transform2d operator/(const Transform2d &b, const double &a);
+    friend Transform2d operator/(const Transform2d& b, const double& a);
 };

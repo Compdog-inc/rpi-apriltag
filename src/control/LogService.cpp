@@ -6,6 +6,7 @@
 #include <stdexcept>
 
 #ifdef _WIN32
+#include <winsock2.h>
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
@@ -13,6 +14,8 @@
 #else
 #include <sys/stat.h>
 #endif
+
+#include "control/DeviceWebSocket.h"
 
 namespace {
     constexpr size_t pageSize = 100;
@@ -85,6 +88,7 @@ uint64_t LogService::size() const {
 
 nlohmann::json LogService::page(const nlohmann::json& request) const {
     const auto id = generation();
+    const auto messageId = request.at("id");
     const auto length = size();
     std::ifstream file(path, std::ios::binary);
     if (!file && length != 0) throw std::runtime_error("Unable to open log file");
@@ -92,15 +96,17 @@ nlohmann::json LogService::page(const nlohmann::json& request) const {
         request.contains("end") ? request.at("end").get<uint64_t>() : completeEnd(file, length);
     const auto requested = request.contains("cursor") ? request.at("cursor").get<uint64_t>() : end;
     if (request.contains("generation") && request.at("generation") != id)
-        return {{"type", "logPage"},
-                {"id", request.at("id")},
-                {"generation", id},
-                {"reset", true},
-                {"lines", nlohmann::json::array()},
-                {"cursor", length},
-                {"end", length},
-                {"hasMore", false},
-                {"totalPages", 0}};
+        return {
+            {"type", ServerMessageType::LOG_PAGE},
+            {"id", messageId},
+            {"generation", id},
+            {"reset", true},
+            {"lines", nlohmann::json::array()},
+            {"cursor", length},
+            {"end", length},
+            {"hasMore", false},
+            {"totalPages", 0},
+        };
     if (end > length || requested > end) throw std::invalid_argument("Invalid log cursor");
     if (cachedGeneration != id) {
         cachedGeneration = id;
@@ -153,22 +159,24 @@ nlohmann::json LogService::page(const nlohmann::json& request) const {
         }
     }
     std::reverse(lines.begin(), lines.end());
-    return {{"type", "logPage"},
-            {"requestId", request.at("requestId")},
-            {"generation", id},
-            {"reset", false},
-            {"lines", lines},
-            {"cursor", cursor},
-            {"end", end},
-            {"hasMore", cursor > 0},
-            {"totalPages", (total + pageSize - 1) / pageSize}};
+    return {
+        {"type", ServerMessageType::LOG_PAGE},
+        {"id", messageId},
+        {"generation", id},
+        {"reset", false},
+        {"lines", lines},
+        {"cursor", cursor},
+        {"end", end},
+        {"hasMore", cursor > 0},
+        {"totalPages", (total + pageSize - 1) / pageSize},
+    };
 }
 
 nlohmann::json LogService::live(const std::string& previous, uint64_t cursor) const {
     const auto id = generation();
     const auto length = size();
     if (id != previous || cursor > length)
-        return {{"type", "logLive"},
+        return {{"type", ServerMessageType::LOG_LIVE},
                 {"generation", id},
                 {"cursor", length},
                 {"lines", nlohmann::json::array()},
@@ -190,9 +198,11 @@ nlohmann::json LogService::live(const std::string& previous, uint64_t cursor) co
         }
         cursor = position;
     }
-    return {{"type", "logLive"},
-            {"generation", id},
-            {"cursor", cursor},
-            {"lines", lines},
-            {"reset", false}};
+    return {
+        {"type", ServerMessageType::LOG_LIVE},
+        {"generation", id},
+        {"cursor", cursor},
+        {"lines", lines},
+        {"reset", false},
+    };
 }

@@ -9,40 +9,36 @@
 #include "pipeline/PoseKalmanFilter.h"
 #include "pipeline/PoseObservationMatcher.h"
 
-struct TrackedRobotPose
-{
+struct TrackedRobotPose {
     std::optional<EstimatedRobotPose> raw;
     std::optional<EstimatedRobotPose> filtered;
     std::string sourceCameraId;
 };
 
-struct RobotPoseMeasurement
-{
+struct RobotPoseMeasurement {
     PoseKalmanFilter::TimePoint captureTime;
     EstimatedRobotPose estimate;
     std::string cameraId;
 };
 
-class RobotPoseTracker
-{
+class RobotPoseTracker {
 public:
-    TrackedRobotPose update(const std::string &cameraId, const CalibratedCamera &camera,
-                            const CameraDetectionUpdate &update,
-                            std::vector<ApriltagPoseEstimate> &tagPoses,
-                            const ApriltagDetectorSettings &settings,
-                            ApriltagPoseEstimator &estimator);
+    TrackedRobotPose update(const std::string& cameraId, const CalibratedCamera& camera,
+                            const CameraDetectionUpdate& update,
+                            std::vector<ApriltagPoseEstimate>& tagPoses,
+                            const ApriltagDetectorSettings& settings,
+                            ApriltagPoseEstimator& estimator);
     using ExternalMode = PoseKalmanFilter::ExternalMode;
     void setRobotMode(ExternalMode mode);
-    bool setRobotPose(PoseKalmanFilter::TimePoint timestamp, const Pose2d &pose,
+    bool setRobotPose(PoseKalmanFilter::TimePoint timestamp, const Pose2d& pose,
                       double forwardVelocity, double leftVelocity, double angularVelocity);
     void clearRobotPose();
-    void clearCamera(const std::string &cameraId);
+    void clearCamera(const std::string& cameraId);
     void reset();
     std::optional<RobotPoseMeasurement> takeMeasurement(PoseKalmanFilter::TimePoint now);
 
 private:
-    struct RobotPoseSample
-    {
+    struct RobotPoseSample {
         PoseKalmanFilter::TimePoint timestamp;
         Pose2d pose;
         double angularVelocity;

@@ -10,7 +10,7 @@
 #include "vision/CalibratedCamera.h"
 
 struct CameraData {
-    CameraDevice device;
+    CameraDevice device{};
     std::string physicalId;
     std::string displayName;
     Transform3d robotToCamera;
@@ -33,4 +33,9 @@ namespace camera_preferences {
     bool save(const std::filesystem::path& path, const CameraPreferencesMap& preferences);
     CameraSettings makeCameraSettings(const CameraData& saved);
     void readCameraSettings(const nlohmann::json& settings, CameraData& next);
+    nlohmann::json cameraSettingsToJson(const CameraSettings& settings);
+    nlohmann::json detectionSettingsToJson(const ApriltagDetectorSettings& settings);
+    void readDetectionSettings(const nlohmann::json& settings, ApriltagDetectorSettings& next);
+    nlohmann::json modeToJson(const CameraMode& mode);
+    CameraMode modeFromJson(const nlohmann::json& mode);
 }  // namespace camera_preferences

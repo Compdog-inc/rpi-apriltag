@@ -8,10 +8,8 @@
 
 #include "apriltag/ApriltagPoseEstimator.h"
 
-class PoseObservationMatcher
-{
-    struct Association
-    {
+class PoseObservationMatcher {
+    struct Association {
         uint8_t id;
         uint8_t discriminator;
         double x;
@@ -22,8 +20,7 @@ class PoseObservationMatcher
     };
 
 public:
-    struct Match
-    {
+    struct Match {
         std::optional<Pose3d> seed;
         std::vector<ApriltagPoseEstimate> tags;
 
@@ -34,11 +31,10 @@ public:
         bool replaceAssociations = false;
     };
 
-    Match match(const std::string &cameraId, const CalibratedCamera &camera,
-                const CameraDetectionUpdate &update,
-                std::vector<ApriltagPoseEstimate> &tagPoses,
-                const ApriltagFieldLayout &layout, std::optional<Pose3d> seed);
-    void commit(Match &&match);
+    Match match(const std::string& cameraId, const CalibratedCamera& camera,
+                const CameraDetectionUpdate& update, std::vector<ApriltagPoseEstimate>& tagPoses,
+                const ApriltagFieldLayout& layout, std::optional<Pose3d> seed);
+    void commit(Match&& match);
 
 private:
     std::unordered_map<std::string, std::vector<Association>> associations;

@@ -3,12 +3,13 @@
 #include "pipeline/CameraPipeline.h"
 
 nlohmann::json CameraPipeline::makeSnapshot(bool connected, int width, int height, double fps,
-                                            double latencyMs, const nlohmann::json& targets,
+                                            double latencyMs, uint64_t framesProcessed,
+                                            const nlohmann::json& targets, nlohmann::json robotPose,
                                             nlohmann::json rawRobotPose) const {
     if (!settings.device.active) {
         return {{"id", settings.device.id},
                 {"name", settings.device.name},
-                {"active", settings.device.active},
+                {"active", false},
                 {"physicalId", settings.physicalId},
                 {"displayName", settings.displayName}};
     }
@@ -32,7 +33,7 @@ nlohmann::json CameraPipeline::makeSnapshot(bool connected, int width, int heigh
     return {
         {"id", settings.device.id},
         {"name", settings.device.name},
-        {"active", settings.device.active},
+        {"active", true},
         {"physicalId", settings.physicalId},
         {"displayName", settings.displayName},
         {"connected", connected},
@@ -44,32 +45,22 @@ nlohmann::json CameraPipeline::makeSnapshot(bool connected, int width, int heigh
         {"calibrations", cameraCalibrationsToJson(settings.calibrations)},
         {"controlRanges", cameraControlRangesToJson(settings.device.controlRanges)},
         {"cameraSettings",
-         {
-             {"supportedModes", modes},
-             {"currentMode",
-              settings.cameraSettings.currentMode.has_value() ? std::set<std::pair<std::string, nlohmann::json>>{
-                  {"width", settings.cameraSettings.currentMode.value().width},
-                  {"height", settings.cameraSettings.currentMode.value().height},
-                  {"framerate", settings.cameraSettings.currentMode.value().framerate},
-                  {"format",
-                   settings.cameraSettings.currentMode.value().format == CameraFormat::MJPEG
-                       ? "MJPEG"
-                   : settings.cameraSettings.currentMode.value().format == CameraFormat::YUYV
-                       ? "YUYV"
-                       : "GRAY8"},
-              } : std::set<std::pair<std::string, nlohmann::json>>{}},
-             {"autoExposure", settings.cameraSettings.autoExposure},
-             {"exposure", settings.cameraSettings.exposure},
-             {"brightness", settings.cameraSettings.brightness},
-             {"gain", settings.cameraSettings.gain},
-             {"backlightCompensation", static_cast<uint8_t>(settings.cameraSettings.backlightCompensation)},
-             {"streamOrientation", settings.cameraSettings.streamOrientation},
-             {"streamResolutionDivisor", settings.cameraSettings.streamResolutionDivisor},
-             {"streamFramerate", settings.cameraSettings.streamFramerate}
-         }},
+         {{"supportedModes", modes},
+          {"currentMode", settings.cameraSettings.currentMode
+                              ? camera_preferences::modeToJson(*settings.cameraSettings.currentMode)
+                              : nlohmann::json(nullptr)},
+          {"autoExposure", settings.cameraSettings.autoExposure},
+          {"exposure", settings.cameraSettings.exposure},
+          {"brightness", settings.cameraSettings.brightness},
+          {"gain", settings.cameraSettings.gain},
+          {"backlightCompensation",
+           static_cast<uint8_t>(settings.cameraSettings.backlightCompensation)},
+          {"streamOrientation", settings.cameraSettings.streamOrientation},
+          {"streamResolutionDivisor", settings.cameraSettings.streamResolutionDivisor},
+          {"streamFramerate", settings.cameraSettings.streamFramerate}}},
         {"detectionSettings",
          {
-            {"tagFamily", settings.detectionSettings.tagFamily},
+             {"tagFamily", settings.detectionSettings.tagFamily},
              {"tagFilterIds", ids},
              {"decimate", settings.detectionSettings.decimate},
              {"blur", settings.detectionSettings.blur},
@@ -78,10 +69,13 @@ nlohmann::json CameraPipeline::makeSnapshot(bool connected, int width, int heigh
              {"refineEdges", settings.detectionSettings.refineEdges},
              {"enablePoseEstimation", settings.detectionSettings.enablePoseEstimation},
              {"snapRobotPoseToFloor", settings.detectionSettings.snapRobotPoseToFloor},
-             {"alwaysUseSingleTagPoseEstimation", settings.detectionSettings.alwaysUseSingleTagPoseEstimation},
+             {"alwaysUseSingleTagPoseEstimation",
+              settings.detectionSettings.alwaysUseSingleTagPoseEstimation},
              {"singleTagPoseAlgorithm", settings.detectionSettings.singleTagPoseAlgorithm},
          }},
         {"targets", targets},
+        {"metrics", {{"fps", fps}, {"latencyMs", latencyMs}, {"framesProcessed", framesProcessed}}},
+        {"robotPose", std::move(robotPose)},
         {"rawRobotPose", std::move(rawRobotPose)},
     };
 }

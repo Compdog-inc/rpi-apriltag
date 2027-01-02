@@ -3,6 +3,7 @@ import { WebSocketManager } from "@/core/websocket/WebSocketManager";
 import type { WorkspaceStore } from "../workspace.store";
 import { Pose3d } from "@/shared/utils/geometry";
 import { ClientMessageType } from "@/core/websocket/protocol";
+import { ServerMessageType } from "@/core/websocket/protocol";
 
 export interface Tag3d {
     id: number;
@@ -17,10 +18,13 @@ export interface FieldLayout {
 
 export interface GlobalSettingsSlice {
     keepRadioEnabled: boolean;
+    robotSerialPort: string;
+    availableRobotSerialPorts: string[];
     fieldLayout: FieldLayout;
-    setKeepRadioEnabled: (keep: boolean) => Promise<void>;
-    requestSettingsExport: () => void;
-    requestSettingsImport: () => void;
+    setKeepRadioEnabled: (keep: boolean) => Promise<boolean>;
+    requestSettingsExport: () => Promise<Uint8Array | null>;
+    requestSettingsImport: (archive: Uint8Array) => Promise<boolean>;
+    setRobotSerialPort: (port: string) => Promise<boolean>;
 }
 
 export const createGlobalSettingsSlice =
@@ -34,25 +38,27 @@ export const createGlobalSettingsSlice =
     > =>
     (set) => ({
         keepRadioEnabled: false,
+        robotSerialPort: "",
+        availableRobotSerialPorts: [],
         fieldLayout: {
             tags: [],
             tagSizeMeters: 0,
         },
         setKeepRadioEnabled: async (keep: boolean) => {
-            ws.send("setKeepRadioEnabled");
-            set((state) => {
-                state.keepRadioEnabled = keep;
-            });
+            const response = await ws.sendAsync({ type: ClientMessageType.UPDATE_GLOBAL_SETTINGS, settings: { keepRadioEnabled: keep } });
+            if (response.success) set((state) => { state.keepRadioEnabled = keep; });
+            return response.success;
         },
         requestSettingsExport: async () => {
-            await ws.sendAsync({
-                type: ClientMessageType.EXPORT_SETTINGS,
-            });
+            return ws.requestWithData({ type: ClientMessageType.EXPORT_SETTINGS }, (message) =>
+                message.type === ServerMessageType.SETTINGS_ARCHIVE ? new Uint8Array(message.archive) : undefined);
         },
-        requestSettingsImport: async () => {
-            await ws.sendAsync({
-                type: ClientMessageType.IMPORT_SETTINGS,
-                archive: [],
-            });
+        requestSettingsImport: async (archive) => {
+            return (await ws.sendAsync({ type: ClientMessageType.IMPORT_SETTINGS, archive })).success;
+        },
+        setRobotSerialPort: async (port) => {
+            const response = await ws.sendAsync({ type: ClientMessageType.UPDATE_GLOBAL_SETTINGS, settings: { robotSerialPort: port } });
+            if (response.success) set((state) => { state.robotSerialPort = port; });
+            return response.success;
         },
     });

@@ -6,7 +6,7 @@ import vm from "node:vm";
 import ts from "typescript";
 
 const require = createRequire(import.meta.url);
-const source = fs.readFileSync(new URL("../src/components/documentation/documentation-content.ts", import.meta.url), "utf8");
+const source = fs.readFileSync(new URL("../src/features/documentation/components/documentation-content.ts", import.meta.url), "utf8");
 const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
 const exports = {};
 vm.runInNewContext(code, { exports, require, URL });

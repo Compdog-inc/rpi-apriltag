@@ -1,8 +1,8 @@
 
 #pragma once
 
-#include <spdlog/sinks/base_sink.h>
 #include <spdlog/details/log_msg.h>
+#include <spdlog/sinks/base_sink.h>
 
 #include <chrono>
 #include <cstdio>
@@ -10,19 +10,16 @@
 #include <mutex>
 #include <string>
 
-class custom_color_sink final : public spdlog::sinks::base_sink<std::mutex>
-{
+class custom_color_sink final : public spdlog::sinks::base_sink<std::mutex> {
 public:
     custom_color_sink() = default;
 
 protected:
-    void sink_it_(const spdlog::details::log_msg &msg) override
-    {
-        const char *fullColor = "\033[97m";
-        const char *mutedColor = "\033[90m";
+    void sink_it_(const spdlog::details::log_msg& msg) override {
+        const char* fullColor = "\033[97m";
+        const char* mutedColor = "\033[90m";
 
-        switch (msg.level)
-        {
+        switch (msg.level) {
         case spdlog::level::trace:
             fullColor = "\033[90m";
             mutedColor = "\033[90m";
@@ -72,15 +69,10 @@ protected:
 #endif
 
         char timestamp[32]{};
-        std::strftime(
-            timestamp,
-            sizeof(timestamp),
-            "%Y-%m-%d %H:%M:%S",
-            &tm);
+        std::strftime(timestamp, sizeof(timestamp), "%Y-%m-%d %H:%M:%S", &tm);
 
         const auto milliseconds =
-            std::chrono::duration_cast<std::chrono::milliseconds>(
-                msg.time.time_since_epoch())
+            std::chrono::duration_cast<std::chrono::milliseconds>(msg.time.time_since_epoch())
                 .count() %
             1000;
 
@@ -94,8 +86,7 @@ protected:
         output += '.';
 
         char ms[5]{};
-        std::snprintf(ms, sizeof(ms), "%03lld",
-                      static_cast<long long>(milliseconds));
+        std::snprintf(ms, sizeof(ms), "%03lld", static_cast<long long>(milliseconds));
 
         output += ms;
         output += ']';
@@ -128,8 +119,7 @@ protected:
         std::fflush(stdout);
     }
 
-    void flush_() override
-    {
+    void flush_() override {
         std::fflush(stdout);
     }
 };

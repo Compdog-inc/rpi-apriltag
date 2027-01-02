@@ -1,12 +1,11 @@
 #pragma once
-#include "units.h"
 #include "math/geometry/Rotation2d.h"
+#include "units.h"
 
 /**
  * @brief Represents a mathematical translation in 2d space.
  */
-class Translation2d
-{
+class Translation2d {
 private:
     // The translation specified in meters.
     units::length::meter_t x;
@@ -74,28 +73,28 @@ public:
      * @param other (const Translation2d&) : The specified translation to increment by.
      * @return The sum of the translations.
      */
-    Translation2d &operator+=(const Translation2d &other);
+    Translation2d& operator+=(const Translation2d& other);
 
     /**
      * @brief Decrements a specified translation by another.
      * @param other (const Translation2d&) : The specified translation to decrement by.
      * @return The difference in translations.
      */
-    Translation2d &operator-=(const Translation2d &other);
+    Translation2d& operator-=(const Translation2d& other);
 
     /**
      * @brief Multiplies a translation by a specified scalar.
      * @param scalar (const double&) : The specified scalar.
      * @return The scaled translation.
      */
-    Translation2d &operator*=(const double &scalar);
+    Translation2d& operator*=(const double& scalar);
 
     /**
      * @brief Divides a translation by a specified scalar.
      * @param scalar (const double&) : The specified scalar.
      * @return The scaled translation.
      */
-    Translation2d &operator/=(const double &scalar);
+    Translation2d& operator/=(const double& scalar);
 
     /**
      * @brief Inverts the sign of the translation.
@@ -109,7 +108,7 @@ public:
      * @param b (const Translation2d&) : The specified right operand.
      * @return Whether or not the translations are equal.
      */
-    friend bool operator==(const Translation2d &a, const Translation2d &b);
+    friend bool operator==(const Translation2d& a, const Translation2d& b);
 
     /**
      * @brief Computes the sum of specified translations.
@@ -117,7 +116,7 @@ public:
      * @param b (const Translation2d&) : The specified right operand.
      * @return The sum of the translations.
      */
-    friend Translation2d operator+(const Translation2d &a, const Translation2d &b);
+    friend Translation2d operator+(const Translation2d& a, const Translation2d& b);
 
     /**
      * @brief Computes the difference of specified translations.
@@ -125,7 +124,7 @@ public:
      * @param b (const Translation2d&) : The specified right operand.
      * @return The difference in translations.
      */
-    friend Translation2d operator-(const Translation2d &a, const Translation2d &b);
+    friend Translation2d operator-(const Translation2d& a, const Translation2d& b);
 
     /**
      * @brief Multiplies a translation by a specific scalar.
@@ -133,7 +132,7 @@ public:
      * @param b (const Translation2d&) : The specified right operand.
      * @return The scaled translation.
      */
-    friend Translation2d operator*(const double &a, const Translation2d &b);
+    friend Translation2d operator*(const double& a, const Translation2d& b);
 
     /**
      * @brief Multiplies a translation by a specific scalar.
@@ -141,7 +140,7 @@ public:
      * @param b (const double&) : The specified right operand.
      * @return The scaled translation.
      */
-    friend Translation2d operator*(const Translation2d &a, const double &b);
+    friend Translation2d operator*(const Translation2d& a, const double& b);
 
     /**
      * @brief Divides a translation by a specific scalar.
@@ -149,7 +148,7 @@ public:
      * @param b (const Translation2d&) : The specified right operand.
      * @return The scaled translation.
      */
-    friend Translation2d operator/(const double &a, const Translation2d &b);
+    friend Translation2d operator/(const double& a, const Translation2d& b);
 
     /**
      * @brief Divides a translation by a specific scalar.
@@ -157,7 +156,7 @@ public:
      * @param b (const double&) : The specified right operand.
      * @return The scaled translation.
      */
-    friend Translation2d operator/(const Translation2d &a, const double &b);
+    friend Translation2d operator/(const Translation2d& a, const double& b);
 
     /**
      * Calculates the distance between two translations in 2D space.

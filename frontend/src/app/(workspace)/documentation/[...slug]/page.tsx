@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import DocumentationPage from "../../../../components/documentation/DocumentationPage";
-import { documentationPages } from "../../../../components/documentation/documentation-content";
+import DocumentationPage from "@/features/documentation/components/DocumentationPage";
+import { documentationPages } from "@/features/documentation/components/documentation-content";
 
 export const dynamicParams = false;
 export const dynamic = "force-static";

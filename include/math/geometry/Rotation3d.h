@@ -1,13 +1,12 @@
 #pragma once
 #include "Eigen/Geometry"
-#include "units.h"
 #include "math/geometry/Rotation2d.h"
+#include "units.h"
 
 /**
  * @brief Represents a mathematical rotation in 3d space.
  */
-class Rotation3d
-{
+class Rotation3d {
 private:
     // The rotation expressed as a quaternion.
     Eigen::Quaterniond quaternion;
@@ -24,7 +23,7 @@ public:
      *
      * @param q (const Eigen::Quaternion<double>&) : The specified rotation.
      */
-    explicit Rotation3d(const Eigen::Quaterniond &q);
+    explicit Rotation3d(const Eigen::Quaterniond& q);
 
     /**
      * @brief Creates a Rotation3d instance with a specified
@@ -32,7 +31,7 @@ public:
      *
      * @param rotationMatrix (const Eigen::Matrix3d&) : The specified rotation.
      */
-    explicit Rotation3d(const Eigen::Matrix3d &rotationMatrix);
+    explicit Rotation3d(const Eigen::Matrix3d& rotationMatrix);
 
     /**
      * @brief Creates a Rotation3d instance with a specified
@@ -40,7 +39,7 @@ public:
      *
      * @param rotationVector (const Eigen::Vector3d&) : The specified rotation.
      */
-    explicit Rotation3d(const Eigen::Vector3d &rotationVector);
+    explicit Rotation3d(const Eigen::Vector3d& rotationVector);
 
     /**
      * @brief Creates a Rotation3d instance using specified
@@ -112,28 +111,28 @@ public:
      * @param other (const Rotation3d&) : The specified rotation to increment by.
      * @return The sum of the rotations.
      */
-    Rotation3d &operator+=(const Rotation3d &other);
+    Rotation3d& operator+=(const Rotation3d& other);
 
     /**
      * @brief Decrements a specified rotation by another.
      * @param other (const Rotation3d&) : The specified rotation to decrement by.
      * @return The difference in rotations.
      */
-    Rotation3d &operator-=(const Rotation3d &other);
+    Rotation3d& operator-=(const Rotation3d& other);
 
     /**
      * @brief Multiplies a rotation by a specified scalar.
      * @param scalar (const double&) : The specified scalar.
      * @return The scaled rotation.
      */
-    Rotation3d &operator*=(const double &scalar);
+    Rotation3d& operator*=(const double& scalar);
 
     /**
      * @brief Divides a rotation by a specified scalar.
      * @param scalar (const double&) : The specified scalar.
      * @return The scaled rotation.
      */
-    Rotation3d &operator/=(const double &scalar);
+    Rotation3d& operator/=(const double& scalar);
 
     /**
      * @brief Inverts the sign of the rotation.
@@ -147,7 +146,7 @@ public:
      * @param b (const Rotation3d&) : The specified right operand.
      * @return Whether or not the rotations are equal.
      */
-    friend bool operator==(const Rotation3d &a, const Rotation3d &b);
+    friend bool operator==(const Rotation3d& a, const Rotation3d& b);
 
     /**
      * @brief Computes the sum of specified rotations.
@@ -155,7 +154,7 @@ public:
      * @param b (const Rotation3d&) : The specified right operand.
      * @return The sum of the rotations.
      */
-    friend Rotation3d operator+(const Rotation3d &a, const Rotation3d &b);
+    friend Rotation3d operator+(const Rotation3d& a, const Rotation3d& b);
 
     /**
      * @brief Computes the difference of specified rotations.
@@ -163,7 +162,7 @@ public:
      * @param b (const Rotation3d&) : The specified right operand.
      * @return The difference in rotations.
      */
-    friend Rotation3d operator-(const Rotation3d &a, const Rotation3d &b);
+    friend Rotation3d operator-(const Rotation3d& a, const Rotation3d& b);
 
     /**
      * @brief Multiplies a rotation by a specific scalar.
@@ -171,7 +170,7 @@ public:
      * @param b (const Rotation3d&) : The specified right operand.
      * @return The scaled rotation.
      */
-    friend Rotation3d operator*(const double &a, const Rotation3d &b);
+    friend Rotation3d operator*(const double& a, const Rotation3d& b);
 
     /**
      * @brief Multiplies a rotation by a specific scalar.
@@ -179,7 +178,7 @@ public:
      * @param a (const double&) : The specified right operand.
      * @return The scaled rotation.
      */
-    friend Rotation3d operator*(const Rotation3d &b, const double &a);
+    friend Rotation3d operator*(const Rotation3d& b, const double& a);
 
     /**
      * @brief Divides a rotation by a specific scalar.
@@ -187,7 +186,7 @@ public:
      * @param b (const Rotation3d&) : The specified right operand.
      * @return The scaled rotation.
      */
-    friend Rotation3d operator/(const double &a, const Rotation3d &b);
+    friend Rotation3d operator/(const double& a, const Rotation3d& b);
 
     /**
      * @brief Divides a rotation by a specific scalar.
@@ -195,5 +194,5 @@ public:
      * @param a (const double&) : The specified right operand.
      * @return The scaled rotation.
      */
-    friend Rotation3d operator/(const Rotation3d &b, const double &a);
+    friend Rotation3d operator/(const Rotation3d& b, const double& a);
 };

@@ -1,41 +1,34 @@
 #include "device/camera.h"
-#include "device/platform.h"
 
 #include <utility>
 
-Camera::Camera(const CameraSettings &settings)
-    : settings(settings), capture(std::make_shared<Capture>())
-{
+#include "device/platform.h"
+
+Camera::Camera(const CameraSettings& settings)
+    : settings(settings), capture(std::make_shared<Capture>()) {
     capture->cap = platform::createVideoCapture(settings);
-    auto &cap = capture->cap;
+    auto& cap = capture->cap;
     const uint16_t actualWidth = static_cast<uint16_t>(cap.get(cv::CAP_PROP_FRAME_WIDTH));
     const uint16_t actualHeight = static_cast<uint16_t>(cap.get(cv::CAP_PROP_FRAME_HEIGHT));
     width = actualWidth > 0 ? actualWidth : settings.getMode().width;
     height = actualHeight > 0 ? actualHeight : settings.getMode().height;
 
-    logger->info("Camera '{}' ({}) initialized with {}x{} {:.2f} fps",
-                 settings.device.name, settings.device.path,
-                 width, height,
-                 cap.get(cv::CAP_PROP_FPS));
+    logger->info("Camera '{}' ({}) initialized with {}x{} {:.2f} fps", settings.device.name,
+                 settings.device.path, width, height, cap.get(cv::CAP_PROP_FPS));
     start();
 }
 
-bool Camera::isOpened() const
-{
+bool Camera::isOpened() const {
     return capture && capture->cap.isOpened();
 }
 
-bool Camera::setSettings(const CameraSettings &newSettings)
-{
+bool Camera::setSettings(const CameraSettings& newSettings) {
     const bool replaced = !stop();
-    if (replaced)
-        capture = std::make_shared<Capture>();
-    auto &cap = capture->cap;
-    const bool requiresReopen =
-        newSettings.device.path != settings.device.path ||
-        newSettings.modeIndex != settings.modeIndex;
-    if (!replaced && !requiresReopen && platform::applyCameraSettings(cap, settings, newSettings))
-    {
+    if (replaced) capture = std::make_shared<Capture>();
+    auto& cap = capture->cap;
+    const bool requiresReopen = newSettings.device.path != settings.device.path ||
+                                newSettings.currentMode != settings.currentMode;
+    if (!replaced && !requiresReopen && platform::applyCameraSettings(cap, settings, newSettings)) {
         settings = newSettings;
         start();
         return true;
@@ -43,13 +36,11 @@ bool Camera::setSettings(const CameraSettings &newSettings)
 
     cap.release();
     cap = platform::createVideoCapture(newSettings);
-    if (!cap.isOpened())
-    {
+    if (!cap.isOpened()) {
         logger->error("Unable to apply camera settings; restoring previous settings");
         cap.release();
         cap = platform::createVideoCapture(settings);
-        if (!cap.isOpened())
-        {
+        if (!cap.isOpened()) {
             logger->error("Unable to restore the previous camera configuration");
             width = 0;
             height = 0;
@@ -67,31 +58,21 @@ bool Camera::setSettings(const CameraSettings &newSettings)
     return true;
 }
 
-void Camera::start()
-{
-    if (!capture || !capture->cap.isOpened())
-        return;
+void Camera::start() {
+    if (!capture || !capture->cap.isOpened()) return;
     auto state = capture;
     state->frames.reset();
     initialSettingsApplied = false;
     initialSettingsWarned = false;
-    state->worker = std::thread([state, logger = logger]
-    {
-        state->frames.run([state, logger]
-        {
-            for (int attempt = 0; attempt < 3; ++attempt)
-            {
-                try
-                {
-                    if (state->cap.grab())
-                        return true;
-                }
-                catch (const cv::Exception &error)
-                {
+    state->worker = std::thread([state, logger = logger] {
+        state->frames.run([state, logger] {
+            for (int attempt = 0; attempt < 3; ++attempt) {
+                try {
+                    if (state->cap.grab()) return true;
+                } catch (const cv::Exception& error) {
                     logger->warn("Camera grab attempt {} failed: {}", attempt + 1, error.what());
                 }
-                if (attempt < 2)
-                    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+                if (attempt < 2) std::this_thread::sleep_for(std::chrono::milliseconds(20));
             }
             logger->error("Camera grab failed after three attempts");
             return false;
@@ -99,48 +80,38 @@ void Camera::start()
     });
 }
 
-bool Camera::stop()
-{
+bool Camera::stop() {
     return !capture || capture->frames.stop(capture->worker);
 }
 
-std::optional<CameraFrame> Camera::getNewFrame(std::chrono::milliseconds timeout)
-{
-    if (!capture)
-        return std::nullopt;
-    return capture->frames.getNewFrame(timeout, [this]
-    {
+std::optional<CameraFrame> Camera::getNewFrame(std::chrono::milliseconds timeout) {
+    if (!capture) return std::nullopt;
+    return capture->frames.getNewFrame(timeout, [this] {
         retrieved = false;
-        try
-        {
-            if (!retrieve())
-                return false;
-            if (!initialSettingsApplied)
-            {
-                initialSettingsApplied = platform::applyAutoExposure(capture->cap, settings.autoExposure, settings.exposure);
-                if (!initialSettingsApplied && !initialSettingsWarned)
-                {
-                    logger->warn("Could not reapply auto exposure after the first frame for camera '{}'", settings.device.name);
+        try {
+            if (!retrieve()) return false;
+            if (!initialSettingsApplied) {
+                initialSettingsApplied = platform::applyAutoExposure(
+                    capture->cap, settings.autoExposure, settings.exposure);
+                if (!initialSettingsApplied && !initialSettingsWarned) {
+                    logger->warn(
+                        "Could not reapply auto exposure after the first frame for camera '{}'",
+                        settings.device.name);
                     initialSettingsWarned = true;
                 }
             }
             return true;
-        }
-        catch (const cv::Exception &error)
-        {
+        } catch (const cv::Exception& error) {
             logger->error("Camera frame retrieval failed: {}", error.what());
             return false;
         }
     });
 }
 
-bool Camera::retrieve()
-{
-    if (retrieved)
-        return true;
-    auto &cap = capture->cap;
-    switch (settings.getMode().encoding)
-    {
+bool Camera::retrieve() {
+    if (retrieved) return true;
+    auto& cap = capture->cap;
+    switch (settings.getMode().encoding) {
     case CameraEncoding::GRAY:
         retrieved = cap.retrieve(grayFrame);
         retrieved = retrieved && !grayFrame.empty();
@@ -155,12 +126,9 @@ bool Camera::retrieve()
     return retrieved;
 }
 
-cv::Mat &Camera::getGrayFrame()
-{
-    if (!retrieved)
-        throw std::runtime_error("Frame not retrieved");
-    switch (settings.getMode().encoding)
-    {
+cv::Mat& Camera::getGrayFrame() {
+    if (!retrieved) throw std::runtime_error("Frame not retrieved");
+    switch (settings.getMode().encoding) {
     case CameraEncoding::BGR:
         cv::cvtColor(bgrFrame, grayFrame, cv::COLOR_BGR2GRAY);
         break;
@@ -174,13 +142,10 @@ cv::Mat &Camera::getGrayFrame()
     return grayFrame;
 }
 
-cv::Mat &Camera::getBgrFrame()
-{
-    if (!retrieved)
-        throw std::runtime_error("Frame not retrieved");
+cv::Mat& Camera::getBgrFrame() {
+    if (!retrieved) throw std::runtime_error("Frame not retrieved");
 
-    switch (settings.getMode().encoding)
-    {
+    switch (settings.getMode().encoding) {
     case CameraEncoding::GRAY:
         cv::cvtColor(grayFrame, bgrFrame, cv::COLOR_GRAY2BGR);
         break;
@@ -194,12 +159,10 @@ cv::Mat &Camera::getBgrFrame()
     return bgrFrame;
 }
 
-CameraSettings &Camera::getSettings()
-{
+CameraSettings& Camera::getSettings() {
     return settings;
 }
 
-const CameraSettings &Camera::getSettings() const
-{
+const CameraSettings& Camera::getSettings() const {
     return settings;
 }

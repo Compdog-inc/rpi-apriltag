@@ -1,16 +1,15 @@
 #pragma once
 
-#include "units.h"
 #include "math/geometry/Rotation3d.h"
 #include "math/geometry/Translation3d.h"
+#include "units.h"
 
-class Pose3d; // Forward declaration of Pose3d class.
+class Pose3d;  // Forward declaration of Pose3d class.
 
 /**
  * @brief Represents a mathematical transformation in 3d space.
  */
-class Transform3d
-{
+class Transform3d {
 private:
     // The orientation of the transformation.
     Translation3d translation;
@@ -73,28 +72,28 @@ public:
      * @param other (const Transform3d&) : The specified transformation to increment by.
      * @return The sum of the transformations.
      */
-    Transform3d &operator+=(const Transform3d &other);
+    Transform3d& operator+=(const Transform3d& other);
 
     /**
      * @brief Decrements a specified transformation by another.
      * @param other (const Transform3d&) : The specified transformation to decrement by.
      * @return The difference in transformations.
      */
-    Transform3d &operator-=(const Transform3d &other);
+    Transform3d& operator-=(const Transform3d& other);
 
     /**
      * @brief Multiplies a transformation by a specified scalar.
      * @param scalar (const double&) : The specified scalar.
      * @return The scaled transformation.
      */
-    Transform3d &operator*=(const double &scalar);
+    Transform3d& operator*=(const double& scalar);
 
     /**
      * @brief Divides a transformation by a specified scalar.
      * @param scalar (const double&) : The specified scalar.
      * @return The scaled transformation.
      */
-    Transform3d &operator/=(const double &scalar);
+    Transform3d& operator/=(const double& scalar);
 
     /**
      * @brief Inverts the sign of the transformation;
@@ -110,7 +109,7 @@ public:
      * @param b (const Transform3d&) : The specified right operand.
      * @return Whether or not the transformations are equal.
      */
-    friend bool operator==(const Transform3d &a, const Transform3d &b);
+    friend bool operator==(const Transform3d& a, const Transform3d& b);
 
     /**
      * @brief Computes the sum of specified transformations.
@@ -118,7 +117,7 @@ public:
      * @param b (const Transform3d&) : The specified right operand.
      * @return The sum of the transformations.
      */
-    friend Transform3d operator+(const Transform3d &a, const Transform3d &b);
+    friend Transform3d operator+(const Transform3d& a, const Transform3d& b);
 
     /**
      * @brief Computes the difference of specified transformations.
@@ -126,7 +125,7 @@ public:
      * @param b (const Transform3d&) : The specified right operand.
      * @return The difference in transformations.
      */
-    friend Transform3d operator-(const Transform3d &a, const Transform3d &b);
+    friend Transform3d operator-(const Transform3d& a, const Transform3d& b);
 
     /**
      * @brief Multiplies a transformation by a specific scalar.
@@ -134,7 +133,7 @@ public:
      * @param b (const Transform3d&) : The specified right operand.
      * @return The scaled transformation.
      */
-    friend Transform3d operator*(const double &a, const Transform3d &b);
+    friend Transform3d operator*(const double& a, const Transform3d& b);
 
     /**
      * @brief Multiplies a transformation by a specific scalar.
@@ -142,7 +141,7 @@ public:
      * @param a (const double&) : The specified right operand.
      * @return The scaled transformation.
      */
-    friend Transform3d operator*(const Transform3d &b, const double &a);
+    friend Transform3d operator*(const Transform3d& b, const double& a);
 
     /**
      * @brief Divides a transformation by a specific scalar.
@@ -150,7 +149,7 @@ public:
      * @param b (const Transform3d&) : The specified right operand.
      * @return The scaled transformation.
      */
-    friend Transform3d operator/(const double &a, const Transform3d &b);
+    friend Transform3d operator/(const double& a, const Transform3d& b);
 
     /**
      * @brief Divides a transformation by a specific scalar.
@@ -158,5 +157,5 @@ public:
      * @param a (const double&) : The specified right operand.
      * @return The scaled transformation.
      */
-    friend Transform3d operator/(const Transform3d &b, const double &a);
+    friend Transform3d operator/(const Transform3d& b, const double& a);
 };

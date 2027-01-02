@@ -21,7 +21,7 @@ CameraPipeline::~CameraPipeline() {
 
 void CameraPipeline::start() {
     std::lock_guard lock(mutex);
-    if (settings.device.active) return;
+    if (worker.joinable()) return;
     settings.device.active = true;
     stream.registerCamera(settings.device.id, settings.device.name);
     worker = std::jthread([this](std::stop_token stopToken) { run(stopToken); });
@@ -42,6 +42,7 @@ void CameraPipeline::updateDevice(CameraDevice device) {
     if (device.id != settings.device.id)
         throw std::invalid_argument("A camera pipeline cannot change its camera identity");
     std::lock_guard lock(mutex);
+    settings.cameraSettings.device = device;
     settings.device = std::move(device);
 }
 
@@ -92,7 +93,8 @@ void CameraPipeline::publishDisconnected(RunState& state) {
     state.robotPose = nullptr;
     state.rawRobotPose = nullptr;
     std::lock_guard lock(mutex);
-    lastSnapshot = makeSnapshot(false, 0, 0, 0.0, 0.0, state.targets, state.rawRobotPose);
+    lastSnapshot = makeSnapshot(false, 0, 0, 0.0, 0.0, state.framesProcessed, state.targets,
+                                state.robotPose, state.rawRobotPose);
 }
 
 void CameraPipeline::run(std::stop_token stopToken) {

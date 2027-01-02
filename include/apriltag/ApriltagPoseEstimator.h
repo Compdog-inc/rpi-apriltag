@@ -15,14 +15,12 @@
  * @brief Represents an estimated pose of the robot on the field based on
  * detected AprilTags.
  */
-struct EstimatedTag
-{
+struct EstimatedTag {
     CameraDetectionObject detection;
     uint8_t discriminator;
 };
 
-struct EstimatedRobotPose
-{
+struct EstimatedRobotPose {
     /**
      * @brief The estimated pose of the robot on the field.
      */
@@ -50,20 +48,19 @@ struct EstimatedRobotPose
  * @brief Estimates the pose of the robot on the field based on detected
  * AprilTags and a known field layout.
  */
-class ApriltagPoseEstimator
-{
+class ApriltagPoseEstimator {
 public:
     /**
      * @brief Constructs an ApriltagPoseEstimator with a given field layout.
      */
-    ApriltagPoseEstimator(const ApriltagFieldLayout &layout)
+    ApriltagPoseEstimator(const ApriltagFieldLayout& layout)
         : fieldLayout(layout), orientationBuffer(1.0_s, Rotation2d::interpolate) {}
 
     /**
      * @brief Estimates the poses of the detected AprilTags in the camera frame.
      */
-    std::vector<ApriltagPoseEstimate> estimateTagPoses(const CalibratedCamera &camera,
-                                                       const CameraDetectionUpdate &update);
+    std::vector<ApriltagPoseEstimate> estimateTagPoses(const CalibratedCamera& camera,
+                                                       const CameraDetectionUpdate& update);
 
     /**
      * @brief Attempts to assign discriminators to the detected tags by
@@ -75,9 +72,9 @@ public:
      * discriminators based on other program knowledge of what the robot is
      * looking at.
      */
-    bool tryAssignTagDiscriminators(std::vector<ApriltagPoseEstimate> &tagPoses,
-                                    const CalibratedCamera &camera,
-                                    const CameraDetectionUpdate &update, const Pose2d &robotPose);
+    bool tryAssignTagDiscriminators(std::vector<ApriltagPoseEstimate>& tagPoses,
+                                    const CalibratedCamera& camera,
+                                    const CameraDetectionUpdate& update, const Pose2d& robotPose);
 
     /**
      * @brief Estimates the pose of the robot on the field based on the detected
@@ -85,8 +82,8 @@ public:
      * @note Strategy - Only use the lowest ambiguity tag pose
      */
     std::optional<EstimatedRobotPose> estimateLowestAmbiguity(
-        const CalibratedCamera &camera, const CameraDetectionUpdate &update,
-        const std::vector<ApriltagPoseEstimate> &tagPoses);
+        const CalibratedCamera& camera, const CameraDetectionUpdate& update,
+        const std::vector<ApriltagPoseEstimate>& tagPoses);
     /**
      * @brief Estimates the pose of the robot on the field based on the detected
      * AprilTags, field layout, and their estimated poses in the camera frame.
@@ -94,8 +91,8 @@ public:
      * floor (z = 0)
      */
     std::optional<EstimatedRobotPose> estimateClosestToFloor(
-        const CalibratedCamera &camera, const CameraDetectionUpdate &update,
-        const std::vector<ApriltagPoseEstimate> &tagPoses);
+        const CalibratedCamera& camera, const CameraDetectionUpdate& update,
+        const std::vector<ApriltagPoseEstimate>& tagPoses);
     /**
      * @brief Estimates the pose of the robot on the field based on the detected
      * AprilTags, field layout, and their estimated poses in the camera frame.
@@ -103,8 +100,8 @@ public:
      * reference pose
      */
     std::optional<EstimatedRobotPose> estimateClosestToPose(
-        const CalibratedCamera &camera, const CameraDetectionUpdate &update,
-        const std::vector<ApriltagPoseEstimate> &tagPoses, const Pose2d &referencePose);
+        const CalibratedCamera& camera, const CameraDetectionUpdate& update,
+        const std::vector<ApriltagPoseEstimate>& tagPoses, const Pose2d& referencePose);
     /**
      * @brief Estimates the pose of the robot on the field based on the detected
      * AprilTags, field layout, and their estimated poses in the camera frame.
@@ -112,8 +109,8 @@ public:
      * by their ambiguity
      */
     std::optional<EstimatedRobotPose> estimateAveragePose(
-        const CalibratedCamera &camera, const CameraDetectionUpdate &update,
-        const std::vector<ApriltagPoseEstimate> &tagPoses);
+        const CalibratedCamera& camera, const CameraDetectionUpdate& update,
+        const std::vector<ApriltagPoseEstimate>& tagPoses);
     /**
      * @brief Estimates the pose of the robot on the field based on the detected
      * AprilTags, field layout, and their estimated poses in the camera frame.
@@ -121,8 +118,8 @@ public:
      * pose using robot heading, distance to tag, and angle to tag.
      */
     std::optional<EstimatedRobotPose> estimateDistanceTrigSolve(
-        const CalibratedCamera &camera, const CameraDetectionUpdate &update,
-        const std::vector<ApriltagPoseEstimate> &tagPoses);
+        const CalibratedCamera& camera, const CameraDetectionUpdate& update,
+        const std::vector<ApriltagPoseEstimate>& tagPoses);
 
     /**
      * @brief Estimates the pose of the robot on the field based on the detected
@@ -131,8 +128,8 @@ public:
      * robot pose using unconstrained PnP.
      */
     std::optional<EstimatedRobotPose> estimatePnp(
-        const CalibratedCamera &camera, const CameraDetectionUpdate &update,
-        const std::vector<ApriltagPoseEstimate> &tagPoses);
+        const CalibratedCamera& camera, const CameraDetectionUpdate& update,
+        const std::vector<ApriltagPoseEstimate>& tagPoses);
 
     /**
      * Copied from photonvision
@@ -141,8 +138,8 @@ public:
      * with the robot's drivebase flat on the floor.
      */
     std::optional<EstimatedRobotPose> estimatePnpConstrained(
-        const CalibratedCamera &camera, const CameraDetectionUpdate &update,
-        const std::vector<ApriltagPoseEstimate> &tagPoses, const Pose2d &seedPose, bool headingFree,
+        const CalibratedCamera& camera, const CameraDetectionUpdate& update,
+        const std::vector<ApriltagPoseEstimate>& tagPoses, const Pose2d& seedPose, bool headingFree,
         double headingScaleFactor);
 
     /**
@@ -150,19 +147,17 @@ public:
      * @param timestamp The timestamp of the update in seconds.
      * @param orientation The robot's orientation at the given timestamp.
      */
-    void updateRobotOrientation(units::time::second_t timestamp, const Rotation2d &orientation);
+    void updateRobotOrientation(units::time::second_t timestamp, const Rotation2d& orientation);
 
     /**
      * @brief Sets the field layout to use for estimating the robot's pose.
      * @param layout The field layout to use.
      */
-    void setFieldLayout(const ApriltagFieldLayout &layout)
-    {
+    void setFieldLayout(const ApriltagFieldLayout& layout) {
         fieldLayout = layout;
     }
 
-    const ApriltagFieldLayout &getFieldLayout() const
-    {
+    const ApriltagFieldLayout& getFieldLayout() const {
         return fieldLayout;
     }
 

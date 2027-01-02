@@ -2,18 +2,16 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <nlohmann/json.hpp>
 #include <optional>
 #include <string>
 #include <unordered_map>
 
-#include <nlohmann/json.hpp>
-
-class LogService
-{
+class LogService {
 public:
     explicit LogService(std::filesystem::path path);
-    nlohmann::json page(const nlohmann::json &request) const;
-    nlohmann::json live(const std::string &generation, uint64_t cursor) const;
+    nlohmann::json page(const nlohmann::json& request) const;
+    nlohmann::json live(const std::string& generation, uint64_t cursor) const;
     std::string generation() const;
     uint64_t size() const;
 
