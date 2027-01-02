@@ -37,6 +37,7 @@ public:
             {"id", id},
             {"active", true},
             {"connected", false},
+            {"displayName", "Stale pipeline name"},
             {"currentWidth", 640},
             {"currentHeight", 480},
             {"targets", nlohmann::json::array()},
@@ -126,6 +127,7 @@ int main() {
     assert(!state["availableCameras"][0].contains("discovered"));
     assert(state["availableCameras"][0]["connected"] == false);
     assert(state["availableCameras"][0]["id"] == "b");
+    assert(state["availableCameras"][0]["displayName"] == "Rear");
     assert(state["availableCameras"][0]["metrics"]["fps"] == 20.0);
     const auto discovered =
         makeDeviceState(original, pipelines, {"a"}, layout, nlohmann::json::array(), now);

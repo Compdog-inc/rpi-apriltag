@@ -46,6 +46,12 @@ void CameraPipeline::updateDevice(CameraDevice device) {
     settings.device = std::move(device);
 }
 
+void CameraPipeline::setDisplayName(std::string name) {
+    std::lock_guard lock(mutex);
+    settings.displayName = std::move(name);
+    if (lastSnapshot.is_object()) lastSnapshot["displayName"] = settings.displayName;
+}
+
 CameraSettings CameraPipeline::getCameraSettings() const {
     std::lock_guard lock(mutex);
     return settings.cameraSettings;

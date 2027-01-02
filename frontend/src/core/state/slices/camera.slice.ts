@@ -215,6 +215,17 @@ export const createCameraSlice =
                 cameraId,
                 settings,
             });
+            if (response.success)
+                set((state) => {
+                    const camera = state.availableCameras.find(
+                        (item) => item.id === cameraId,
+                    );
+                    if (camera && camera.active)
+                        camera.cameraSettings = {
+                            ...camera.cameraSettings,
+                            ...settings,
+                        };
+                });
             return response.success;
         },
         updateDetectionSettings: async (
@@ -226,6 +237,17 @@ export const createCameraSlice =
                 cameraId,
                 settings,
             });
+            if (response.success)
+                set((state) => {
+                    const camera = state.availableCameras.find(
+                        (item) => item.id === cameraId,
+                    );
+                    if (camera && camera.active)
+                        camera.detectionSettings = {
+                            ...camera.detectionSettings,
+                            ...settings,
+                        };
+                });
             return response.success;
         },
         setRobotToCamera: async (cameraId: string, robotToCamera: Pose3d) => {
@@ -242,6 +264,15 @@ export const createCameraSlice =
                 cameraId,
                 name: displayName,
             });
+            if (response.success)
+                set((state) => {
+                    const camera = state.availableCameras.find(
+                        (item) => item.id === cameraId,
+                    );
+                    if (camera) camera.displayName = displayName;
+                    if (state.selectedCamera?.id === cameraId)
+                        state.selectedCamera.displayName = displayName;
+                });
             return response.success;
         },
         findCalibration: (cameraId: string) => {

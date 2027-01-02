@@ -13,7 +13,9 @@ namespace {
                                    const PipelineMap& pipelines) {
         const auto pipeline = pipelines.find(id);
         if (pipeline != pipelines.end() && saved.device.active) {
-            return pipeline->second->snapshot();
+            auto state = pipeline->second->snapshot();
+            if (state.is_object()) state["displayName"] = saved.displayName;
+            return state;
         } else {
             return {
                 {"id", id},

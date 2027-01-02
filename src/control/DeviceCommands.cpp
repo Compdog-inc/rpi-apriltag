@@ -136,6 +136,8 @@ void DeviceController::processCameraCommand(const DeviceWebSocket::ClientMessage
     } break;
     case ClientMessageType::SET_CAMERA_DISPLAY_NAME: {
         saved.displayName = cameraDisplayNameFromJson(message.payload.at("name"));
+        if (pipeline != pipelines.end())
+            dynamic_cast<CameraPipeline&>(*pipeline->second).setDisplayName(saved.displayName);
         persist();
         message.respond(true);
         webSocket.broadcastState(snapshot());

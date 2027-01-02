@@ -34,6 +34,7 @@ public:
     nlohmann::json snapshot() const override;
 
     void updateDevice(CameraDevice device);
+    void setDisplayName(std::string name);
     CameraSettings getCameraSettings() const;
     void setCameraSettings(CameraSettings settings);
     void setRobotToCamera(Transform3d robotToCamera);

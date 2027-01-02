@@ -61,6 +61,20 @@ test("an automatically selected camera can subscribe without changing selection"
     assert.equal(state.selectedCamera, camera);
 });
 
+test("successful camera rename updates the list and current selection", async () => {
+    const slice = load("core/state/slices/camera.slice.ts", { "@/core/websocket/protocol": protocol });
+    const camera = { id: "camera", name: "Camera", active: false };
+    const state = { availableCameras: [camera], selectedCamera: camera };
+    let success = true;
+    const store = slice.createCameraSlice({ sendAsync: async () => ({ success }) })((fn) => fn(state), () => state);
+    assert.equal(await store.setCameraDisplayName("camera", "Front"), true);
+    assert.equal(state.availableCameras[0].displayName, "Front");
+    assert.equal(state.selectedCamera.displayName, "Front");
+    success = false;
+    assert.equal(await store.setCameraDisplayName("camera", "Wrong"), false);
+    assert.equal(state.selectedCamera.displayName, "Front");
+});
+
 test("slider sends at most once per 100ms while dragging and flushes release immediately", () => {
     let now = 0;
     let callback;
