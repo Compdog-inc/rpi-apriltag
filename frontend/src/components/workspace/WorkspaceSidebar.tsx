@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { Icon, type IconName } from "../shared/Icon";
 import styles from "./WorkspaceSidebar.module.css";
 import connectionStyles from "./WorkspaceConnection.module.css";
-import { useScrollDirection } from "../../lib/useScrollDirection";
+import { useScrollDirection } from "../../shared/utils/useScrollDirection";
 import { useCallback, useState } from "react";
 import { useWorkspaceStore } from "@/core/providers/WorkspaceStoreProvider";
 import { useShallow } from "zustand/react/shallow";
